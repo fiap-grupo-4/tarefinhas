@@ -4,6 +4,8 @@ export { DomainError } from './errors';
 export type { DomainErrorCode } from './errors';
 export { familySchema } from './family';
 export type { Family } from './family';
+export { closeOccurrenceForDay, creditsPoints, transitionOccurrence } from './occurrence-state';
+export type { OccurrenceEvent } from './occurrence-state';
 export { occurrenceSchema, occurrenceStatuses } from './occurrence';
 export type { Occurrence, OccurrenceStatus } from './occurrence';
 export { periodForTime, periods } from './period';

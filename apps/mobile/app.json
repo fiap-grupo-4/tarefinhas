@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Tarefinhas",
+    "slug": "tarefinhas",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "tarefinhas",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.tarefinhas.app"
+    },
+    "android": {
+      "package": "com.tarefinhas.app"
+    },
+    "plugins": ["expo-router"]
+  }
+}

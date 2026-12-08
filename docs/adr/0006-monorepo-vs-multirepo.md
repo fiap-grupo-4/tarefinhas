@@ -63,6 +63,7 @@ Essas regras são verificadas por lint (restrição de importações) no CI.
 - Um `CODEOWNERS` por pasta e as trilhas do backlog reduzem conflitos.
 - O Turborepo executa lint, testes e build apenas dos workspaces afetados por cada pull request.
 - A combinação pnpm + Expo em monorepo precisa ser validada no início. Se houver bloqueio, a alternativa é configurar o pnpm com instalação "hoisted" ou trocar para npm/yarn workspaces, sem alterar a estrutura de pastas.
+- Validação da F-03 (Expo SDK 58, pnpm isolado no Windows): `expo-doctor` passou e o bundle Android foi gerado importando `@app/tokens`; não foi necessário usar `node-linker=hoisted`.
 
 ## Critérios de revisão
 

@@ -12,12 +12,17 @@
     "./tokens.json": "./dist/tokens.json"
   },
   "scripts": {
+    "build": "tsx scripts/build.ts",
     "lint": "eslint .",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@app/config": "workspace:*",
+    "@types/node": "^24.10.0",
     "eslint": "^10.16.0",
-    "typescript": "~6.0.3"
+    "tsx": "^4.20.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.0"
   }
 }

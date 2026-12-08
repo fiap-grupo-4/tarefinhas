@@ -1,4 +1,4 @@
 {
-  "extends": "@app/config/tsconfig/library.json",
-  "include": ["src"]
+  "extends": "@app/config/tsconfig/node.json",
+  "include": ["src", "scripts", "vitest.config.ts"]
 }

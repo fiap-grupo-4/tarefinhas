@@ -1,3 +1,4 @@
+import { t } from '@app/i18n';
 import { semantic, themes } from '@app/tokens';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View } from 'react-native';
@@ -9,9 +10,9 @@ export default function HomeScreen() {
     <View style={styles.page}>
       <StatusBar style="dark" />
       <View style={styles.card}>
-        <Text style={styles.eyebrow}>Fundação · M0</Text>
-        <Text style={styles.title}>Tarefinhas</Text>
-        <Text style={styles.body}>A rotina da família, no ritmo de cada um.</Text>
+        <Text style={styles.eyebrow}>{t('home.eyebrow')}</Text>
+        <Text style={styles.title}>{t('home.title')}</Text>
+        <Text style={styles.body}>{t('common.app.tagline')}</Text>
       </View>
     </View>
   );

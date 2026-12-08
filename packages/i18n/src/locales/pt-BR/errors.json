@@ -1,0 +1,12 @@
+{
+  "NOT_FOUND": "Não encontramos este endereço. Volte e tente outro caminho.",
+  "VALIDATION_ERROR": "Revise os dados informados e tente novamente.",
+  "INTERNAL_ERROR": "Algo não saiu como esperado. Tente novamente.",
+  "INSUFFICIENT_BALANCE": "Ainda faltam pontos para essa troca.",
+  "OCCURRENCE_ALREADY_APPROVED": "Esta tarefa já foi aprovada.",
+  "INVALID_TRANSITION": "Esta ação não está disponível agora. Atualize a tela e tente novamente.",
+  "INVALID_POINTS": "Os pontos devem ser um número inteiro de 0 a 100.",
+  "INVALID_PERIOD": "O horário não pertence a este período.",
+  "INVALID_RECURRENCE": "Escolha uma recorrência válida.",
+  "INVALID_TASK": "Revise os dados obrigatórios da tarefa."
+}

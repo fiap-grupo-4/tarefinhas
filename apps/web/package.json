@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@app/i18n": "workspace:*",
     "@app/tokens": "workspace:*",
     "next": "^16.0.0",
     "react": "19.3.0",

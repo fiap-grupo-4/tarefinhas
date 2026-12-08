@@ -22,6 +22,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@app/i18n": "workspace:*",
     "@app/tokens": "workspace:*",
     "expo": "^58.0.0",
     "expo-constants": "~58.0.0",

@@ -1,0 +1,14 @@
+{
+  "app": {
+    "name": "Tarefinhas",
+    "tagline": "A rotina da família, no ritmo de cada um."
+  },
+  "actions": {
+    "back": "Voltar",
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "confirm": "Confirmar",
+    "continue": "Continuar",
+    "save": "Salvar"
+  }
+}

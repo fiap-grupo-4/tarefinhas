@@ -1,3 +1,4 @@
+import type { IconName } from '@app/icons';
 import type { FieldProps } from './common';
 
 export interface TextFieldProps extends FieldProps {
@@ -49,7 +50,7 @@ export interface TimeFieldProps extends FieldProps {
 }
 
 export interface IconPickerProps extends FieldProps {
-  value?: string;
-  options: string[];
-  onValueChange: (value: string) => void;
+  value?: IconName;
+  options: IconName[];
+  onValueChange: (value: IconName) => void;
 }

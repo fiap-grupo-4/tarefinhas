@@ -1,3 +1,4 @@
+import type { IconName } from '@app/icons';
 import type { AccessibleName, AccessibilityProps, BaseProps } from './common';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
@@ -9,14 +10,14 @@ export type ButtonProps = BaseProps &
     onPress: () => void;
     variant?: ButtonVariant;
     size?: ButtonSize;
-    iconName?: string;
+    iconName?: IconName;
     loading?: boolean;
     disabled?: boolean;
   };
 
 export interface IconButtonProps extends BaseProps, AccessibilityProps {
   accessibilityLabel: string;
-  iconName: string;
+  iconName: IconName;
   onPress: () => void;
   variant?: ButtonVariant;
   size?: ButtonSize;

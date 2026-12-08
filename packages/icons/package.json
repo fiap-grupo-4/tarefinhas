@@ -7,15 +7,42 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./web": {
+      "types": "./src/web.tsx",
+      "default": "./src/web.tsx"
+    },
+    "./native": {
+      "types": "./src/native.tsx",
+      "default": "./src/native.tsx"
     }
   },
   "scripts": {
     "lint": "eslint .",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lucide-react": "^1.0.0",
+    "lucide-react-native": "^1.0.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-native": ">=0.72.0",
+    "react-native-svg": "^15.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react-native": { "optional": true },
+    "react-native-svg": { "optional": true }
   },
   "devDependencies": {
     "@app/config": "workspace:*",
+    "@types/react": "^19.3.0",
     "eslint": "^9.39.5",
-    "typescript": "~6.0.3"
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-svg": "^15.12.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.0"
   }
 }

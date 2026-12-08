@@ -1,3 +1,4 @@
+import type { IconName } from '@app/icons';
 import type { ReactNode } from 'react';
 import type { BaseProps, ContainerProps, SpaceToken } from './common';
 
@@ -14,7 +15,7 @@ export interface HeadingProps extends Omit<TextProps, 'variant'> {
 }
 
 export interface IconProps extends BaseProps {
-  name: string;
+  name: IconName;
   size?: 24 | 32 | 64 | 96;
   accessibilityLabel?: string;
 }

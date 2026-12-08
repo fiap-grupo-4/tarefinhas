@@ -16,8 +16,12 @@
   "dependencies": {
     "@app/icons": "workspace:*"
   },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
   "devDependencies": {
     "@app/config": "workspace:*",
+    "@types/react": "^19.3.0",
     "eslint": "^9.39.5",
     "typescript": "~6.0.3"
   }

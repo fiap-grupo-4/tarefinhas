@@ -1,0 +1,27 @@
+import type { ReactNode } from 'react';
+
+export type SpaceToken = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
+export interface BaseProps {
+  testID?: string;
+}
+
+export interface AccessibilityProps {
+  accessibilityHint?: string;
+}
+
+export type AccessibleName =
+  | { label: string; accessibilityLabel?: string }
+  | { label?: string; accessibilityLabel: string };
+
+export interface ContainerProps extends BaseProps {
+  children: ReactNode;
+}
+
+export interface FieldProps extends BaseProps, AccessibilityProps {
+  label: string;
+  disabled?: boolean;
+  error?: string;
+  helperText?: string;
+  required?: boolean;
+}

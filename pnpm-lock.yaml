@@ -278,10 +278,16 @@ importers:
       '@app/icons':
         specifier: workspace:*
         version: link:../icons
+      react:
+        specifier: ^19.0.0
+        version: 19.3.0
     devDependencies:
       '@app/config':
         specifier: workspace:*
         version: link:../config
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.3
       eslint:
         specifier: ^9.39.5
         version: 9.39.5

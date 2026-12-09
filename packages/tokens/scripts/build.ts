@@ -30,6 +30,12 @@ const numericGroups = [
   ['breakpoint', semantic.breakpoint, 'px'],
 ] as const;
 
+const webFontFamilies = {
+  default: "var(--font-nunito), 'Nunito Sans', sans-serif",
+  readable: "var(--font-atkinson), 'Atkinson Hyperlegible', sans-serif",
+  dyslexia: "var(--font-opendyslexic), OpenDyslexic, sans-serif",
+} as const;
+
 const rootVariables = [
   ...numericGroups.map(([name, values, unit]) => declarations(flatten(values, name), unit)),
   declarations([
@@ -40,7 +46,7 @@ const rootVariables = [
     ['motion-curve', semantic.motion.curve],
     ['motion-enabled', semantic.motion.enabled],
     ['density', semantic.density],
-    ['font-family', semantic.typography.family.default],
+    ['font-family', webFontFamilies.default],
     ['line-height', semantic.typography.lineHeight.default],
     ['letter-spacing', `${semantic.typography.letterSpacing.default}em`],
     ['word-spacing', `${semantic.typography.wordSpacing.default}em`],
@@ -49,9 +55,9 @@ const rootVariables = [
   ]),
 ].join('\n');
 
-const fontBlocks = Object.entries(semantic.typography.family).map(([font, family]) => {
+const fontBlocks = Object.keys(semantic.typography.family).map((font) => {
   const key = font as keyof typeof semantic.typography.family;
-  return `[data-font='${font}'] {\n  --font-family: '${family}', sans-serif;\n  --line-height: ${semantic.typography.lineHeight[key]};\n  --letter-spacing: ${semantic.typography.letterSpacing[key]}em;\n  --word-spacing: ${semantic.typography.wordSpacing[key]}em;\n}`;
+  return `[data-font='${font}'] {\n  --font-family: ${webFontFamilies[key]};\n  --line-height: ${semantic.typography.lineHeight[key]};\n  --letter-spacing: ${semantic.typography.letterSpacing[key]}em;\n  --word-spacing: ${semantic.typography.wordSpacing[key]}em;\n}`;
 });
 
 const css = [

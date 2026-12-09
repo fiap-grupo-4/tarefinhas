@@ -20,9 +20,7 @@ export const moduleBoundaries = [
       'no-restricted-imports': [
         'error',
         {
-          paths: [
-            { name: 'node:fetch', message: 'Use an infrastructure adapter.' },
-          ],
+          paths: [{ name: 'node:fetch', message: 'Use an infrastructure adapter.' }],
           patterns: ['@supabase/*', '@supabase/**', '@/modules/*/*', '@/modules/*/**'],
         },
       ],

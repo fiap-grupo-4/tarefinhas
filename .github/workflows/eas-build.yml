@@ -43,6 +43,6 @@ jobs:
 
       - name: Start EAS Build
         working-directory: apps/mobile
-        run: pnpm exec eas build --platform "${{ inputs.platform }}" --profile "${{ inputs.profile }}" --non-interactive --no-wait
+        run: pnpm dlx eas-cli@27.11.0 build --platform "${{ inputs.platform }}" --profile "${{ inputs.profile }}" --non-interactive --no-wait
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

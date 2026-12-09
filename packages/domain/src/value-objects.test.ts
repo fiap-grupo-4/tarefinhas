@@ -43,7 +43,10 @@ describe('Period', () => {
   });
 
   it.each(['24:00', '12:60', 'noon', '12'])('rejects %s', (time) => {
-    expect(periodForTime(time)).toMatchObject({ success: false, error: { code: 'INVALID_PERIOD' } });
+    expect(periodForTime(time)).toMatchObject({
+      success: false,
+      error: { code: 'INVALID_PERIOD' },
+    });
   });
 });
 

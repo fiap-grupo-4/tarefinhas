@@ -13,7 +13,10 @@ describe('occurrence state machine', () => {
     ['IN_PROGRESS', 'CLOSE_DAY', 'NOT_DONE'],
     ['RETURNED', 'CLOSE_DAY', 'NOT_DONE'],
   ] as const)('allows %s with %s to become %s', (status, event, expected) => {
-    expect(transitionOccurrence(status, 'GUARDIAN', event)).toEqual({ success: true, data: expected });
+    expect(transitionOccurrence(status, 'GUARDIAN', event)).toEqual({
+      success: true,
+      data: expected,
+    });
   });
 
   it.each([

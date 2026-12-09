@@ -17,7 +17,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const cookieStore = await cookies();
   const preferences = parseThemePreferences(cookieStore.get(themeCookieName)?.value);
   const resolved = resolveTheme(preferences);
-  const fontClasses = [nunitoSans.variable, atkinsonHyperlegible.variable, openDyslexic.variable].join(' ');
+  const fontClasses = [
+    nunitoSans.variable,
+    atkinsonHyperlegible.variable,
+    openDyslexic.variable,
+  ].join(' ');
 
   return (
     <html

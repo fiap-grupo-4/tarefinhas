@@ -13,7 +13,12 @@ export function ThemePreview({
   return (
     <main className={styles.page}>
       <section className={styles.card}>
-        <Icon name="sunrise" size={64} color="var(--color-action-primary)" accessibilityLabel="Sol nascendo" />
+        <Icon
+          name="sunrise"
+          size={64}
+          color="var(--color-action-primary)"
+          accessibilityLabel="Sol nascendo"
+        />
         <p className={styles.eyebrow}>Manhã</p>
         <h1>{title}</h1>
         <p className={styles.description}>{description}</p>

@@ -5,15 +5,15 @@ import { themes } from './themes';
 function flatten(value: object, prefix = ''): string[] {
   return Object.entries(value).flatMap(([key, entry]) => {
     const name = prefix ? `${prefix}-${key}` : key;
-    return typeof entry === 'object' && entry !== null
-      ? flatten(entry, name)
-      : [`--${name}`];
+    return typeof entry === 'object' && entry !== null ? flatten(entry, name) : [`--${name}`];
   });
 }
 
 describe('generated tokens', () => {
   const css = readFileSync(new URL('../dist/tokens.css', import.meta.url), 'utf8');
-  const json = JSON.parse(readFileSync(new URL('../dist/tokens.json', import.meta.url), 'utf8')) as {
+  const json = JSON.parse(
+    readFileSync(new URL('../dist/tokens.json', import.meta.url), 'utf8'),
+  ) as {
     themes: typeof themes;
   };
 

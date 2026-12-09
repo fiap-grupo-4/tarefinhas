@@ -15,5 +15,11 @@ export function createPoints(value: number): Result<Points, DomainError> {
   const parsed = pointsSchema.safeParse(value);
   return parsed.success
     ? ok(parsed.data)
-    : fail(new DomainError('INVALID_POINTS', 'Points must be an integer from 0 to 100', parsed.error.issues));
+    : fail(
+        new DomainError(
+          'INVALID_POINTS',
+          'Points must be an integer from 0 to 100',
+          parsed.error.issues,
+        ),
+      );
 }

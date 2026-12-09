@@ -11,8 +11,7 @@ export interface AccessibilityProps {
 }
 
 export type AccessibleName =
-  | { label: string; accessibilityLabel?: string }
-  | { label?: string; accessibilityLabel: string };
+  { label: string; accessibilityLabel?: string } | { label?: string; accessibilityLabel: string };
 
 export interface ContainerProps extends BaseProps {
   children: ReactNode;

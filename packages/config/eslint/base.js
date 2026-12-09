@@ -12,6 +12,8 @@ export const base = tseslint.config(
       '**/.expo/**',
       '**/coverage/**',
       '**/build/**',
+      '**/storybook-static/**',
+      '**/dist-storybook/**',
     ],
   },
   js.configs.recommended,

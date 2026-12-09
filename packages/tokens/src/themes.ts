@@ -9,7 +9,12 @@ const light: ColorTokens = {
   action: { primary: c.lightPrimary, onPrimary: c.white },
   border: { default: c.lightBorder },
   focus: { outline: c.lightPrimary },
-  feedback: { success: c.lightSuccess, attention: c.lightAttention, info: c.lightInfo, danger: c.lightDanger },
+  feedback: {
+    success: c.lightSuccess,
+    attention: c.lightAttention,
+    info: c.lightInfo,
+    danger: c.lightDanger,
+  },
   accent: { points: c.lightPoints },
   period: { morning: c.lightMorning, afternoon: c.lightAfternoon, night: c.lightNight },
 };
@@ -20,7 +25,12 @@ const dark: ColorTokens = {
   action: { primary: c.darkPrimary, onPrimary: c.darkPage },
   border: { default: c.darkBorder },
   focus: { outline: c.darkPrimary },
-  feedback: { success: c.darkSuccess, attention: c.darkAttention, info: c.darkInfo, danger: c.darkDanger },
+  feedback: {
+    success: c.darkSuccess,
+    attention: c.darkAttention,
+    info: c.darkInfo,
+    danger: c.darkDanger,
+  },
   accent: { points: c.darkPoints },
   period: { morning: c.darkMorning, afternoon: c.darkAfternoon, night: c.darkNight },
 };
@@ -31,7 +41,12 @@ const lightHigh: ColorTokens = {
   action: { primary: c.highLightPrimary, onPrimary: c.white },
   border: { default: c.black },
   focus: { outline: c.highLightPrimary },
-  feedback: { success: c.highLightSuccess, attention: c.highLightAttention, info: c.highLightInfo, danger: c.highLightDanger },
+  feedback: {
+    success: c.highLightSuccess,
+    attention: c.highLightAttention,
+    info: c.highLightInfo,
+    danger: c.highLightDanger,
+  },
   accent: { points: c.highLightPrimary },
   period: { morning: c.white, afternoon: c.white, night: c.white },
 };
@@ -42,7 +57,12 @@ const darkHigh: ColorTokens = {
   action: { primary: c.highDarkPrimary, onPrimary: c.black },
   border: { default: c.white },
   focus: { outline: c.highDarkPrimary },
-  feedback: { success: c.highDarkSuccess, attention: c.highDarkAttention, info: c.highDarkInfo, danger: c.highDarkDanger },
+  feedback: {
+    success: c.highDarkSuccess,
+    attention: c.highDarkAttention,
+    info: c.highDarkInfo,
+    danger: c.highDarkDanger,
+  },
   accent: { points: c.highDarkPrimary },
   period: { morning: c.black, afternoon: c.black, night: c.black },
 };

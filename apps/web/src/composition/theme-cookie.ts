@@ -32,9 +32,7 @@ export function parseThemePreferences(value: string | undefined): ThemePreferenc
       ...(fontFamily === undefined ? {} : { fontFamily }),
       ...(fontLevel === undefined ? {} : { fontLevel }),
       ...(complexity === undefined ? {} : { complexity }),
-      ...(typeof input.reducedMotion === 'boolean'
-        ? { reducedMotion: input.reducedMotion }
-        : {}),
+      ...(typeof input.reducedMotion === 'boolean' ? { reducedMotion: input.reducedMotion } : {}),
       ...(typeof input.sounds === 'boolean' ? { sounds: input.sounds } : {}),
     };
   } catch {

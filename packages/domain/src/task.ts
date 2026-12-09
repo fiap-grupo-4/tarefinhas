@@ -26,7 +26,10 @@ export const taskSchema = z
     steps: z.array(taskStepSchema).optional(),
     recurrence: recurrenceSchema,
     period: z.enum(periods).optional(),
-    scheduledTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+    scheduledTime: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional(),
     timerMinutes: z.number().int().positive().optional(),
     confirmationLevel: z.enum(confirmationLevels),
     points: pointsSchema,

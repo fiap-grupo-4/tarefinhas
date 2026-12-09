@@ -28,7 +28,9 @@ describe('resolveTheme', () => {
                   reducedMotion,
                 });
                 expect(resolved.colors).toBe(themes[`${theme}-${contrast}`]);
-                expect(resolved.typography.fontScale).toBeCloseTo([1, 1.15, 1.3, 1.5][fontLevel - 1] ?? 1);
+                expect(resolved.typography.fontScale).toBeCloseTo(
+                  [1, 1.15, 1.3, 1.5][fontLevel - 1] ?? 1,
+                );
                 expect(resolved.motion.enabled).toBe(!reducedMotion);
                 expect(resolved.motion.duration.short).toBe(reducedMotion ? 0 : 150);
                 expect(resolved.attributes['data-font-level']).toBe(String(fontLevel));

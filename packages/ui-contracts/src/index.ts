@@ -1,4 +1,10 @@
-export type { ButtonProps, ButtonSize, ButtonVariant, HelpButtonProps, IconButtonProps } from './actions';
+export type {
+  ButtonProps,
+  ButtonSize,
+  ButtonVariant,
+  HelpButtonProps,
+  IconButtonProps,
+} from './actions';
 export type {
   AvatarProps,
   DividerProps,

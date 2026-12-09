@@ -1,11 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, AppState, PixelRatio, useColorScheme } from 'react-native';
 import {
   resolveTheme,
@@ -47,7 +40,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
     void AccessibilityInfo.isReduceMotionEnabled().then(updateMotion);
     updateFontScale();
-    const motionSubscription = AccessibilityInfo.addEventListener('reduceMotionChanged', updateMotion);
+    const motionSubscription = AccessibilityInfo.addEventListener(
+      'reduceMotionChanged',
+      updateMotion,
+    );
     const appSubscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') updateFontScale();
     });

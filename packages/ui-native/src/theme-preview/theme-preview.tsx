@@ -18,7 +18,9 @@ export function ThemePreview({
   const scale = theme.typography.levelScale;
 
   return (
-    <ScrollView contentContainerStyle={[styles.page, { backgroundColor: theme.colors.surface.page }]}>
+    <ScrollView
+      contentContainerStyle={[styles.page, { backgroundColor: theme.colors.surface.page }]}
+    >
       <View
         style={[
           styles.card,
@@ -60,7 +62,8 @@ export function ThemePreview({
             color: theme.colors.text.default,
             fontFamily: fonts.regular,
             fontSize: theme.typography.size.body * scale,
-            lineHeight: theme.typography.size.body * scale * theme.typography.lineHeight[theme.fontFamily],
+            lineHeight:
+              theme.typography.size.body * scale * theme.typography.lineHeight[theme.fontFamily],
           }}
         >
           {description}

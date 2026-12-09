@@ -15,7 +15,11 @@ type MessagePath<T> = {
 
 export type MessageKey = MessagePath<(typeof messages)['pt-BR']>;
 
-export function translate(key: MessageKey, params: MessageParams = {}, locale: Locale = 'pt-BR'): string {
+export function translate(
+  key: MessageKey,
+  params: MessageParams = {},
+  locale: Locale = 'pt-BR',
+): string {
   const value = key.split('.').reduce<unknown>((current, part) => {
     return typeof current === 'object' && current !== null
       ? (current as Record<string, unknown>)[part]

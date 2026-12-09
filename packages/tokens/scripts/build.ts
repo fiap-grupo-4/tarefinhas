@@ -33,7 +33,7 @@ const numericGroups = [
 const webFontFamilies = {
   default: "var(--font-nunito), 'Nunito Sans', sans-serif",
   readable: "var(--font-atkinson), 'Atkinson Hyperlegible', sans-serif",
-  dyslexia: "var(--font-opendyslexic), OpenDyslexic, sans-serif",
+  dyslexia: 'var(--font-opendyslexic), OpenDyslexic, sans-serif',
 } as const;
 
 const rootVariables = [
@@ -68,7 +68,7 @@ const css = [
   colorBlock("[data-theme='dark'][data-contrast='standard']", themes['dark-standard']),
   colorBlock("[data-theme='light'][data-contrast='high']", themes['light-high']),
   colorBlock("[data-theme='dark'][data-contrast='high']", themes['dark-high']),
-  "@media (prefers-color-scheme: dark) {\n  :root:not([data-theme]) {\n    color-scheme: dark;\n" +
+  '@media (prefers-color-scheme: dark) {\n  :root:not([data-theme]) {\n    color-scheme: dark;\n' +
     declarations(flatten(themes['dark-standard'], 'color')).replaceAll('\n', '\n  ') +
     '\n  }\n}',
   "[data-contrast='high'] {\n  --border-width: 2px;\n  --shadow-card: none;\n}",

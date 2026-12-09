@@ -48,7 +48,10 @@ describe('HTTP contract', () => {
   it('hides technical details from unexpected errors', async () => {
     const response = await app.inject({ method: 'GET', url: '/test-error' });
     expect(response.statusCode).toBe(500);
-    expect(response.json()).toEqual({ code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' });
+    expect(response.json()).toEqual({
+      code: 'INTERNAL_ERROR',
+      message: 'An unexpected error occurred',
+    });
     expect(response.body).not.toContain('sensitive technical detail');
   });
 });

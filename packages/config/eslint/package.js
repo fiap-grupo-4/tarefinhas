@@ -14,7 +14,10 @@ const packageNames = [
 const applicationNames = ['api', 'mobile', 'web'];
 
 export function createPackageConfig({ name, allow = [] }) {
-  const disallowed = [...packageNames.filter((entry) => entry !== name && !allow.includes(entry)), ...applicationNames];
+  const disallowed = [
+    ...packageNames.filter((entry) => entry !== name && !allow.includes(entry)),
+    ...applicationNames,
+  ];
   return [
     ...base,
     {

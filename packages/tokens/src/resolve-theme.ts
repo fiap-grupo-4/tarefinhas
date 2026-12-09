@@ -45,7 +45,11 @@ export interface ResolvedTheme {
     borderWidth: number;
     shadowCard: string;
   };
-  motion: { enabled: boolean; duration: Record<keyof typeof semantic.motion.duration, number>; curve: string };
+  motion: {
+    enabled: boolean;
+    duration: Record<keyof typeof semantic.motion.duration, number>;
+    curve: string;
+  };
   attributes: {
     'data-theme': ThemeMode;
     'data-contrast': Contrast;

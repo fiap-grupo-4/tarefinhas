@@ -17,9 +17,7 @@ describe('theme cookie', () => {
 
   it('discards malformed and unsupported values', () => {
     expect(parseThemePreferences('not-json')).toEqual({});
-    expect(
-      parseThemePreferences(serializeThemePreferences({ theme: 'dark' })).theme,
-    ).toBe('dark');
+    expect(parseThemePreferences(serializeThemePreferences({ theme: 'dark' })).theme).toBe('dark');
     expect(parseThemePreferences('%7B%22theme%22%3A%22blue%22%7D')).toEqual({});
   });
 });

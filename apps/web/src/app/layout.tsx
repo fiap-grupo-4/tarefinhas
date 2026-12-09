@@ -1,0 +1,49 @@
+import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import type { ReactNode } from 'react';
+import { resolveTheme } from '@app/tokens';
+import '@app/tokens/styles.css';
+import { ThemeProvider } from '@/composition/theme-provider';
+import { parseThemePreferences, themeCookieName } from '@/composition/theme-cookie';
+import { atkinsonHyperlegible, nunitoSans, openDyslexic } from './fonts';
+import './globals.css';
+
+export const metadata: Metadata = {
+  title: 'Tarefinhas',
+  description: 'A rotina da família, no ritmo de cada um.',
+};
+
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  const cookieStore = await cookies();
+  const preferences = parseThemePreferences(cookieStore.get(themeCookieName)?.value);
+  const resolved = resolveTheme(preferences);
+  const fontClasses = [
+    nunitoSans.variable,
+    atkinsonHyperlegible.variable,
+    openDyslexic.variable,
+  ].join(' ');
+
+  return (
+    <html
+      lang="pt-BR"
+      className={fontClasses}
+      data-theme={preferences.theme}
+      data-contrast={resolved.contrast}
+      data-font={resolved.fontFamily}
+      data-font-level={String(resolved.fontLevel)}
+      data-complexity={resolved.complexity}
+      data-motion={
+        preferences.reducedMotion === undefined
+          ? undefined
+          : resolved.reducedMotion
+            ? 'reduced'
+            : 'enabled'
+      }
+      suppressHydrationWarning
+    >
+      <body>
+        <ThemeProvider initialPreferences={preferences}>{children}</ThemeProvider>
+      </body>
+    </html>
+  );
+}

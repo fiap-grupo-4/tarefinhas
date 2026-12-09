@@ -1,0 +1,18 @@
+{
+  "theme": {
+    "label": "Preferências visuais",
+    "colorScheme": "Tema de cores",
+    "light": "Claro",
+    "dark": "Escuro",
+    "contrast": "Contraste",
+    "standard": "Padrão",
+    "high": "Alto contraste",
+    "fontFamily": "Tipo de fonte",
+    "fontDefault": "Padrão",
+    "fontReadable": "Leitura facilitada",
+    "fontDyslexia": "Dislexia",
+    "fontLevel": "Tamanho da fonte",
+    "reducedMotion": "Reduzir movimento",
+    "toggleHint": "Toque duas vezes para alternar esta preferência"
+  }
+}

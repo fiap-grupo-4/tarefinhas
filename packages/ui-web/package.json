@@ -10,6 +10,10 @@
     }
   },
   "scripts": {
+    "predev": "pnpm --filter @app/tokens build",
+    "dev": "storybook dev -p 6006",
+    "prebuild": "pnpm --filter @app/tokens build",
+    "build": "storybook build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
@@ -18,9 +22,23 @@
     "@app/tokens": "workspace:*",
     "@app/ui-contracts": "workspace:*"
   },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
   "devDependencies": {
     "@app/config": "workspace:*",
+    "@fontsource/atkinson-hyperlegible": "^5.3.0",
+    "@fontsource/nunito-sans": "^5.3.0",
+    "@fontsource/opendyslexic": "^5.3.0",
+    "@storybook/react-vite": "^11.0.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
-    "typescript": "~6.0.3"
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "storybook": "^11.0.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.0"
   }
 }

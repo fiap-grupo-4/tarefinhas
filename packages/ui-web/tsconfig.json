@@ -1,4 +1,4 @@
 {
   "extends": "@app/config/tsconfig/nextjs.json",
-  "include": ["src"]
+  "include": ["src", ".storybook"]
 }

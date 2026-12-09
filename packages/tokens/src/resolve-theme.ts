@@ -38,6 +38,7 @@ export interface ResolvedTheme {
   space: Omit<typeof semantic.space, 'touchMin'> & { touchMin: number };
   typography: typeof semantic.typography & {
     fontScale: number;
+    levelScale: number;
     fontSize: Record<keyof typeof semantic.typography.size, number>;
   };
   shape: Omit<typeof semantic.shape, 'borderWidth' | 'shadowCard'> & {
@@ -89,6 +90,7 @@ export function resolveTheme(
     typography: {
       ...semantic.typography,
       fontScale,
+      levelScale: fontLevelScales[fontLevel],
       fontSize,
     },
     shape: {

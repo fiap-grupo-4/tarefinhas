@@ -12,6 +12,7 @@
     "fontReadable": "Leitura facilitada",
     "fontDyslexia": "Dislexia",
     "fontLevel": "Tamanho da fonte",
-    "reducedMotion": "Reduzir movimento"
+    "reducedMotion": "Reduzir movimento",
+    "toggleHint": "Toque duas vezes para alternar esta preferência"
   }
 }

@@ -2,8 +2,6 @@
 
 Tarefinhas é uma plataforma para organizar a rotina das crianças em família, sem cobranças ou punições. Responsáveis cadastram tarefas e acompanham a semana; crianças veem o que fazer agora, executam etapas e evoluem habilidades. Preferências de fonte, contraste, densidade e movimento tornam a experiência acessível em todas as plataformas.
 
-O projeto está no marco **M0 – Fundação**: as três aplicações já inicializam, o tema funciona na web e no mobile, e o monorepo conta com testes, CI e configuração de CD. As funcionalidades de produto serão implementadas nos próximos marcos do [backlog](docs/12-backlog.md).
-
 ## Aplicações
 
 | Aplicação     | Tecnologia                                | Responsabilidade                                                                                 |

@@ -1,0 +1,110 @@
+{
+  "nav": {
+    "myDay": "Meu dia",
+    "store": "Loja",
+    "progress": "Progresso"
+  },
+  "session": {
+    "whoIsUsing": "Quem está usando?",
+    "pickProfile": "Toque no seu nome para começar",
+    "guardianArea": "Área dos responsáveis",
+    "pinTitle": "Área dos responsáveis",
+    "pinSubtitle": "Peça a um adulto para digitar o PIN",
+    "pinWrong": "PIN incorreto. Tente de novo",
+    "pinClear": "Apagar",
+    "pairingTitle": "Ligar este aparelho",
+    "pairingSubtitle": "Digite o código de 6 números que aparece no aparelho do responsável",
+    "pairingInvalid": "Este código não vale mais. Peça um novo código",
+    "pairingHint": "O código vale por 10 minutos",
+    "pairingConnect": "Ligar"
+  },
+  "myDay": {
+    "greeting": {
+      "morning": "Bom dia, {{name}}!",
+      "afternoon": "Boa tarde, {{name}}!",
+      "night": "Boa noite, {{name}}!"
+    },
+    "periods": {
+      "morning": "Manhã",
+      "afternoon": "Tarde",
+      "night": "Noite"
+    },
+    "start": "Começar",
+    "next": "Depois: {{task}}",
+    "periodActivities": "{{count}} atividades",
+    "restTitle": "Tudo certo por agora",
+    "restSubtitle": "Depois vem {{task}}",
+    "allDoneTitle": "Você fez tudo hoje!",
+    "allDoneSubtitle": "Muito bem! Veja o quanto você evoluiu",
+    "allDoneCta": "Ver meu progresso",
+    "stepsMeta": "{{count}} etapas",
+    "minutesMeta": "{{minutes}} min"
+  },
+  "task": {
+    "stepOf": "Etapa {{current}} de {{total}}",
+    "didStep": "Fiz esta etapa",
+    "finish": "Terminei",
+    "timeAlmost": "Quase lá!",
+    "timeLeftLabel": "restantes do tempo sugerido",
+    "timeUpTitle": "O tempo acabou",
+    "timeUpSubtitle": "Quer mais um tempinho ou ajuda?",
+    "moreTime": "Mais um tempinho",
+    "evidenceTitle": "Mostre que terminou",
+    "evidenceSubtitle": "Tire uma foto da tarefa pronta",
+    "takePhoto": "Tirar foto",
+    "submittedTitle": "Enviado!",
+    "submittedSubtitle": "Aguardando a confirmação da família",
+    "backHome": "Voltar para o Meu dia",
+    "approvedTitle": "Muito bem!",
+    "earnedPoints": "Você ganhou {{points}} pontos",
+    "skillUp": "{{skill}} subiu para {{level}}"
+  },
+  "choose": {
+    "title": "Eu escolho",
+    "subtitle": "Escolha uma opção para hoje",
+    "change": "Quero trocar",
+    "orderTitle": "Escolha a ordem",
+    "orderSubtitle": "Use os botões para subir ou descer",
+    "moveUp": "Subir",
+    "moveDown": "Descer",
+    "done": "Pronto"
+  },
+  "help": {
+    "button": "Preciso de ajuda",
+    "sentTitle": "Avisamos sua família",
+    "sentSubtitle": "Pode continuar tentando ou esperar",
+    "onTheWay": "{{name}} está indo te ajudar",
+    "waiting": "Aguardando um responsável"
+  },
+  "store": {
+    "title": "Loja",
+    "balance": "{{points}} pontos",
+    "missing": "Faltam {{count}} pontos",
+    "redeem": "Trocar",
+    "confirmTitle": "Trocar {{cost}} pontos por {{reward}}?",
+    "insufficientTitle": "Quase lá!",
+    "insufficient": "Faltam {{count}} pontos. Você está quase lá",
+    "requestedTitle": "Pedido feito!",
+    "requestedSubtitle": "Combine com sua família quando vai ser",
+    "requestedBadge": "Pedido feito",
+    "keepGoing": "Continuar juntando",
+    "backToStore": "Voltar para a loja"
+  },
+  "progress": {
+    "title": "Meu progresso",
+    "balanceLabel": "Meus pontos",
+    "skillsTitle": "Minhas habilidades",
+    "achievementsTitle": "Minhas conquistas",
+    "lastDays": "Últimos dias",
+    "tasksDone": "{{count}} concluídas",
+    "levels": {
+      "EXPLORING": "Explorando",
+      "PRACTICING": "Praticando",
+      "MASTERING": "Dominando",
+      "TEACHING": "Ensinando"
+    },
+    "toNext": "Faltam {{count}} para {{level}}",
+    "skillDetail": "Tarefas que desenvolvem {{skill}}",
+    "streak": "{{count}} dias seguidos"
+  }
+}

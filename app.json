@@ -4,6 +4,9 @@
       "eas": {
         "projectId": "2098aece-5153-481f-95b6-2696b95834eb"
       }
+    },
+    "android": {
+      "package": "com.grupo4fiap.tarefinhas"
     }
   }
 }

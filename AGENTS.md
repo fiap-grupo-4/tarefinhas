@@ -104,7 +104,7 @@ pnpm --filter @app/domain run test:coverage
 
 - Web: conectar o repositório na Vercel com root `apps/web` e framework Next.js. Previews por PR são esperados.
 - API: criar o blueprint `render.yaml` no Render; deploy automático da `main` e health check `/health` já configurados.
-- Migrations: configurar `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` e `SUPABASE_PROJECT_ID` nos segredos do GitHub.
+- Migrations: configurar `SUPABASE_DB_URL` nos segredos do GitHub com a string do pooler em modo sessão (Dashboard → Connect → Session pooler, porta 5432), que é IPv4 e funciona no Actions.
 - EAS: rodar `pnpm --dir apps/mobile dlx eas-cli@27.11.0 init` para ligar o projeto Expo e preencher o `projectId` gerado em `app.json`. Configurar `EXPO_TOKEN` no GitHub e executar o workflow manual `EAS Build`.
 - Substituir `@fiap-grupo-4/tarefinhas-maintainers` em `.github/CODEOWNERS` pelo time real do grupo.
 - Variáveis de produção seguem os `.env.example`; a chave de serviço do Supabase existe apenas na API.

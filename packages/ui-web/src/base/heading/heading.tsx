@@ -8,7 +8,7 @@ const levelConfig: Record<number, { element: 'h1' | 'h2' | 'h3'; variant: TextVa
 };
 
 export function Heading({ children, level = 1, accessibilityLabel, testID }: HeadingProps) {
-  const config = levelConfig[level] ?? levelConfig[1];
+  const config = levelConfig[level] ?? levelConfig[1]!;
   const Component = config.element;
   return (
     <Component

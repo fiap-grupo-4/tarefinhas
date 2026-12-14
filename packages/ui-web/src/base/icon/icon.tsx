@@ -7,8 +7,8 @@ export function Icon({ name, size = 24, accessibilityLabel, testID }: IconProps)
       name={name}
       size={size}
       color="currentColor"
-      accessibilityLabel={accessibilityLabel}
-      testID={testID}
+      {...(accessibilityLabel ? { accessibilityLabel } : {})}
+      {...(testID ? { testID } : {})}
     />
   );
 }

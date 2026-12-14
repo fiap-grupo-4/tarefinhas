@@ -1,7 +1,8 @@
+import type { ElementType } from 'react';
 import type { TextProps, TextVariant } from '@app/ui-contracts';
 import styles from './text.module.scss';
 
-const variantElement: Record<TextVariant, keyof JSX.IntrinsicElements> = {
+const variantElement: Record<TextVariant, ElementType> = {
   display: 'span',
   title: 'h2',
   subtitle: 'h3',

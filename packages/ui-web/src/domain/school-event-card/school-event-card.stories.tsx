@@ -4,6 +4,24 @@ import { SchoolEventCard } from './school-event-card';
 const meta = {
   title: 'Domain/SchoolEventCard',
   component: SchoolEventCard,
+  parameters: {
+    docs: {
+      description: {
+        component: `Card for school events and reminders such as tests, fairs and homework deadlines.
+
+**Usage**
+
+\`\`\`tsx
+<SchoolEventCard
+  title="Science fair"
+  kindLabel="Event"
+  dateLabel="Friday, 10 AM"
+  description="Bring the project poster."
+/>
+\`\`\``,
+      },
+    },
+  },
   args: {
     title: 'Science fair',
     kindLabel: 'Event',

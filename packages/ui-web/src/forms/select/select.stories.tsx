@@ -4,6 +4,24 @@ import { Select } from './select';
 const meta = {
   title: 'Forms/Select',
   component: Select,
+  parameters: {
+    docs: {
+      description: {
+        component: `Dropdown for choosing one option among many, such as the child a task is assigned to.
+
+**Usage**
+
+\`\`\`tsx
+<Select
+  label="Child"
+  options={children.map(c => ({ label: c.name, value: c.id }))}
+  value={childId}
+  onValueChange={setChildId}
+/>
+\`\`\``,
+      },
+    },
+  },
   args: {
     label: 'Period',
     value: 'MORNING',

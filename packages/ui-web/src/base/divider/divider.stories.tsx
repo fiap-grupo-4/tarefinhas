@@ -5,6 +5,20 @@ import { Divider } from './divider';
 const meta = {
   title: 'Base/Divider',
   component: Divider,
+  parameters: {
+    docs: {
+      description: {
+        component: `Separates content sections with a subtle rule. Horizontal by default; vertical works inside row layouts.
+
+**Usage**
+
+\`\`\`tsx
+<Divider />
+<Divider orientation="vertical" inset={2} />
+\`\`\``,
+      },
+    },
+  },
   decorators: [
     (Story) => (
       <Stack gap={4}>

@@ -4,6 +4,24 @@ import { ListItem } from './list-item';
 const meta = {
   title: 'Navigation/ListItem',
   component: ListItem,
+  parameters: {
+    docs: {
+      description: {
+        component: `Row for navigable lists — profiles, settings, task entries — with optional leading icon or avatar and a trailing chevron. Becomes a button when onPress is provided.
+
+**Usage**
+
+\`\`\`tsx
+<ListItem
+  title="Brush teeth"
+  description="Morning routine"
+  leadingIconName="bath"
+  onPress={openTask}
+/>
+\`\`\``,
+      },
+    },
+  },
   args: {
     title: 'Brush teeth',
     description: 'Morning routine',

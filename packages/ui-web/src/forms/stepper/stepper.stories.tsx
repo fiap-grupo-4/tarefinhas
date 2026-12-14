@@ -4,6 +4,19 @@ import { Stepper } from './stepper';
 const meta = {
   title: 'Forms/Stepper',
   component: Stepper,
+  parameters: {
+    docs: {
+      description: {
+        component: `Numeric input with increment and decrement buttons, clamped to min/max. Good for point values and step counts.
+
+**Usage**
+
+\`\`\`tsx
+<Stepper label="Points" value={points} min={0} max={50} step={5} onValueChange={setPoints} />
+\`\`\``,
+      },
+    },
+  },
   args: {
     label: 'Points',
     value: 10,

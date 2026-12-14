@@ -4,6 +4,24 @@ import { VisualTimer } from './visual-timer';
 const meta = {
   title: 'Domain/VisualTimer',
   component: VisualTimer,
+  parameters: {
+    docs: {
+      description: {
+        component: `Countdown-style progress bar for timed tasks. Keep valueText child-friendly, e.g. "1 minute left".
+
+**Usage**
+
+\`\`\`tsx
+<VisualTimer
+  totalSeconds={120}
+  remainingSeconds={60}
+  label="Time left"
+  valueText="1 minute left"
+/>
+\`\`\``,
+      },
+    },
+  },
   args: {
     totalSeconds: 120,
     remainingSeconds: 60,

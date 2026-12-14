@@ -4,6 +4,24 @@ import { TopBar } from './top-bar';
 const meta = {
   title: 'Navigation/TopBar',
   component: TopBar,
+  parameters: {
+    docs: {
+      description: {
+        component: `Screen header with a title, an optional back button and trailing icon actions.
+
+**Usage**
+
+\`\`\`tsx
+<TopBar
+  title="Today's tasks"
+  onBack={goBack}
+  backLabel="Back"
+  actions={[{ iconName: 'settings', accessibilityLabel: 'Settings', onPress: openSettings }]}
+/>
+\`\`\``,
+      },
+    },
+  },
   args: {
     title: "Today's tasks",
   },

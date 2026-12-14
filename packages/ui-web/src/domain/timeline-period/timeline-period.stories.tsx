@@ -5,6 +5,21 @@ import { TimelinePeriod } from './timeline-period';
 const meta = {
   title: 'Domain/TimelinePeriod',
   component: TimelinePeriod,
+  parameters: {
+    docs: {
+      description: {
+        component: `Groups tasks under a period heading — morning, afternoon or night — with an optional progress summary.
+
+**Usage**
+
+\`\`\`tsx
+<TimelinePeriod period="MORNING" label="Morning" summaryLabel="2 of 3 done">
+  <TaskCard ... />
+</TimelinePeriod>
+\`\`\``,
+      },
+    },
+  },
   args: {
     period: 'MORNING',
     label: 'Morning',

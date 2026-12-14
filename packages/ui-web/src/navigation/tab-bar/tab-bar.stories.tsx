@@ -11,6 +11,24 @@ const items = [
 const meta = {
   title: 'Navigation/TabBar',
   component: TabBar,
+  parameters: {
+    docs: {
+      description: {
+        component: `Bottom navigation between top-level sections. The active item receives aria-current="page" on web and a selected state on native.
+
+**Usage**
+
+\`\`\`tsx
+<TabBar
+  items={[{ key: 'home', label: 'Home', iconName: 'home' }]}
+  activeKey={key}
+  onChange={setKey}
+  accessibilityLabel="Main navigation"
+/>
+\`\`\``,
+      },
+    },
+  },
   args: {
     items,
     activeKey: 'home',

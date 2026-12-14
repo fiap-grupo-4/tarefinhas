@@ -4,6 +4,19 @@ import { ThemePreview } from './theme-preview';
 const meta = {
   title: 'Foundation/ThemePreview',
   component: ThemePreview,
+  parameters: {
+    docs: {
+      description: {
+        component: `Internal helper that renders a live preview of the resolved theme tokens. Used by the design-system showcase; not part of the product component API.
+
+**Usage**
+
+\`\`\`tsx
+<ThemePreview />
+\`\`\``,
+      },
+    },
+  },
   args: {
     title: 'Tarefinhas',
     description: 'A rotina da família, no ritmo de cada um.',

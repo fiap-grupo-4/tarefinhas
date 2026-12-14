@@ -4,6 +4,19 @@ import { TimeField } from './time-field';
 const meta = {
   title: 'Forms/TimeField',
   component: TimeField,
+  parameters: {
+    docs: {
+      description: {
+        component: `Time input formatted as HH:mm for schedules and routines.
+
+**Usage**
+
+\`\`\`tsx
+<TimeField label="Start time" value={time} onValueChange={setTime} />
+\`\`\``,
+      },
+    },
+  },
   args: {
     label: 'Start time',
     value: '07:30',

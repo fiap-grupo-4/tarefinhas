@@ -4,6 +4,19 @@ import { ProgressBar } from './progress-bar';
 const meta = {
   title: 'Feedback/ProgressBar',
   component: ProgressBar,
+  parameters: {
+    docs: {
+      description: {
+        component: `Linear progress indicator with an accessible label and optional value text for precise announcements.
+
+**Usage**
+
+\`\`\`tsx
+<ProgressBar value={3} max={5} label="Tasks done" valueText="3 of 5" />
+\`\`\``,
+      },
+    },
+  },
   args: {
     value: 3,
     max: 5,

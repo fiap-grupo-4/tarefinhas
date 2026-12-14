@@ -4,6 +4,26 @@ import { SkillMeter } from './skill-meter';
 const meta = {
   title: 'Domain/SkillMeter',
   component: SkillMeter,
+  parameters: {
+    docs: {
+      description: {
+        component: `Skill progress display combining an icon, the current level and a progress bar toward the next one.
+
+**Usage**
+
+\`\`\`tsx
+<SkillMeter
+  name="Reading"
+  iconName="book-open"
+  level={3}
+  progress={40}
+  max={100}
+  valueText="40 of 100 to level 4"
+/>
+\`\`\``,
+      },
+    },
+  },
   args: {
     name: 'Reading',
     iconName: 'book-open',

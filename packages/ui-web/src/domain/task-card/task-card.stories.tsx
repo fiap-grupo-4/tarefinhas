@@ -4,6 +4,27 @@ import { TaskCard } from './task-card';
 const meta = {
   title: 'Domain/TaskCard',
   component: TaskCard,
+  parameters: {
+    docs: {
+      description: {
+        component: `The main task/occurrence card: icon, title, status pill, points and an optional contextual action. Becomes pressable when onPress is provided.
+
+**Usage**
+
+\`\`\`tsx
+<TaskCard
+  title="Brush teeth"
+  iconName="bath"
+  status="PENDING"
+  statusLabel="Pending"
+  points={10}
+  pointsLabel="+10 pts"
+  onPress={open}
+/>
+\`\`\``,
+      },
+    },
+  },
   args: {
     title: 'Brush teeth',
     iconName: 'bath',

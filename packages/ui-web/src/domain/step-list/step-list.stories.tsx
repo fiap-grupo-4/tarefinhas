@@ -10,6 +10,24 @@ const steps = [
 const meta = {
   title: 'Domain/StepList',
   component: StepList,
+  parameters: {
+    docs: {
+      description: {
+        component: `Ordered task steps showing done and current states. Pass onToggleStep to let the child check steps off.
+
+**Usage**
+
+\`\`\`tsx
+<StepList
+  steps={[{ id: 'a', label: 'Wet the toothbrush', done: true }]}
+  currentStepId="b"
+  onToggleStep={toggle}
+  accessibilityLabel="Task steps"
+/>
+\`\`\``,
+      },
+    },
+  },
   args: {
     steps,
     currentStepId: 'b',

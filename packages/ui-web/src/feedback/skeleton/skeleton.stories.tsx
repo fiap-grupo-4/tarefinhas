@@ -4,6 +4,21 @@ import { Skeleton } from './skeleton';
 const meta = {
   title: 'Feedback/Skeleton',
   component: Skeleton,
+  parameters: {
+    docs: {
+      description: {
+        component: `Loading placeholder that mimics the shape of incoming content. Hidden from assistive technology and static when reduced motion is on.
+
+**Usage**
+
+\`\`\`tsx
+<Skeleton shape="rect" height={96} />
+<Skeleton shape="text" width="70%" />
+<Skeleton shape="circle" width={56} height={56} />
+\`\`\``,
+      },
+    },
+  },
   args: { shape: 'rect' },
 } satisfies Meta<typeof Skeleton>;
 

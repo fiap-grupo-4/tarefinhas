@@ -4,6 +4,19 @@ import { HelpButton } from './help-button';
 const meta = {
   title: 'Actions/HelpButton',
   component: HelpButton,
+  parameters: {
+    docs: {
+      description: {
+        component: `Opens contextual help or an explanation. Pair it with a heading or field that may need clarification.
+
+**Usage**
+
+\`\`\`tsx
+<HelpButton label="How points work" onPress={openHelp} />
+\`\`\``,
+      },
+    },
+  },
   args: {
     label: 'I need help',
     onPress: () => {},

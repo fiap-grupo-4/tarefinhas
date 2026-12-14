@@ -4,6 +4,23 @@ import { Banner } from './banner';
 const meta = {
   title: 'Feedback/Banner',
   component: Banner,
+  parameters: {
+    docs: {
+      description: {
+        component: `Persistent, prominent message rendered inside the page flow for states the user should notice and possibly act on.
+
+**Usage**
+
+\`\`\`tsx
+<Banner
+  title="All caught up"
+  message="Every task for today was reviewed."
+  tone="success"
+/>
+\`\`\``,
+      },
+    },
+  },
   args: {
     title: 'All caught up',
     message: 'Every task for today was reviewed.',

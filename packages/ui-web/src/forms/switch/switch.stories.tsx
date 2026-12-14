@@ -4,6 +4,19 @@ import { Switch } from './switch';
 const meta = {
   title: 'Forms/Switch',
   component: Switch,
+  parameters: {
+    docs: {
+      description: {
+        component: `Toggle for preferences that take effect immediately, like enabling sounds or notifications.
+
+**Usage**
+
+\`\`\`tsx
+<Switch label="Enable sounds" value={sounds} onValueChange={setSounds} />
+\`\`\``,
+      },
+    },
+  },
   args: {
     label: 'Enable sounds',
     value: false,

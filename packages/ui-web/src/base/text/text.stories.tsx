@@ -4,6 +4,19 @@ import { Text } from './text';
 const meta = {
   title: 'Base/Text',
   component: Text,
+  parameters: {
+    docs: {
+      description: {
+        component: `Renders text with the theme typography scale. Use body for paragraphs, bodyChild for child-facing text, label for short UI labels and caption for supporting text.
+
+**Usage**
+
+\`\`\`tsx
+<Text variant="body">Every approved task earns points.</Text>
+\`\`\``,
+      },
+    },
+  },
   args: {
     children: 'The quick brown fox jumps over the lazy dog.',
     variant: 'body',

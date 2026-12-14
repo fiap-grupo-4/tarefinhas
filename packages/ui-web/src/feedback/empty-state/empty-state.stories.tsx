@@ -4,6 +4,25 @@ import { EmptyState } from './empty-state';
 const meta = {
   title: 'Feedback/EmptyState',
   component: EmptyState,
+  parameters: {
+    docs: {
+      description: {
+        component: `Placeholder shown when a list or screen has no content yet, optionally with a call to action.
+
+**Usage**
+
+\`\`\`tsx
+<EmptyState
+  title="No tasks yet"
+  description="Create the first task and assign it to a child."
+  iconName="notebook-pen"
+  actionLabel="Create task"
+  onAction={create}
+/>
+\`\`\``,
+      },
+    },
+  },
   args: {
     title: 'No tasks yet',
     description: 'Create the first task and assign it to a child.',

@@ -4,6 +4,19 @@ import { Checkbox } from './checkbox';
 const meta = {
   title: 'Forms/Checkbox',
   component: Checkbox,
+  parameters: {
+    docs: {
+      description: {
+        component: `Boolean field for independent toggles such as "repeat weekly". Use Switch for settings that apply immediately.
+
+**Usage**
+
+\`\`\`tsx
+<Checkbox label="Repeat every week" checked={repeat} onCheckedChange={setRepeat} />
+\`\`\``,
+      },
+    },
+  },
   args: {
     label: 'Mark step as done',
     checked: false,

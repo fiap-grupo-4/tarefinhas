@@ -4,6 +4,24 @@ import { ChoiceCard } from './choice-card';
 const meta = {
   title: 'Domain/ChoiceCard',
   component: ChoiceCard,
+  parameters: {
+    docs: {
+      description: {
+        component: `Large selectable card for single-choice fields, such as picking a task template. Exposes radio semantics and supports reorder buttons for editable lists.
+
+**Usage**
+
+\`\`\`tsx
+<ChoiceCard
+  title="Take a shower"
+  iconName="shower-head"
+  selected={selected}
+  onPress={select}
+/>
+\`\`\``,
+      },
+    },
+  },
   args: {
     title: 'Take a shower',
     iconName: 'shower-head',

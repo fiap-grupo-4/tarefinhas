@@ -4,6 +4,20 @@ import { Button } from './button';
 const meta = {
   title: 'Actions/Button',
   component: Button,
+  parameters: {
+    docs: {
+      description: {
+        component: `Primary action control. Use primary for the main action, secondary for alternatives, quiet for low-emphasis actions and danger for destructive ones. The child and large sizes give kids a bigger touch target.
+
+**Usage**
+
+\`\`\`tsx
+<Button label="Save task" onPress={save} />
+<Button iconName="plus" accessibilityLabel="Add task" onPress={add} />
+\`\`\``,
+      },
+    },
+  },
   args: {
     label: 'Save task',
     onPress: () => {},

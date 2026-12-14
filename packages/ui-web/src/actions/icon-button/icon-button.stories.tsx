@@ -4,6 +4,19 @@ import { IconButton } from './icon-button';
 const meta = {
   title: 'Actions/IconButton',
   component: IconButton,
+  parameters: {
+    docs: {
+      description: {
+        component: `Icon-only action button for compact toolbars and card headers. Always provide accessibilityLabel — it is the only accessible name.
+
+**Usage**
+
+\`\`\`tsx
+<IconButton iconName="pencil" accessibilityLabel="Edit task" onPress={edit} />
+\`\`\``,
+      },
+    },
+  },
   args: {
     accessibilityLabel: 'Add',
     iconName: 'plus',

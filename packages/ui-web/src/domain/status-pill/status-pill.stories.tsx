@@ -4,6 +4,19 @@ import { StatusPill } from './status-pill';
 const meta = {
   title: 'Domain/StatusPill',
   component: StatusPill,
+  parameters: {
+    docs: {
+      description: {
+        component: `Small pill that communicates an occurrence status — PENDING, IN_PROGRESS, SUBMITTED, APPROVED, RETURNED or NOT_DONE — with color and icon.
+
+**Usage**
+
+\`\`\`tsx
+<StatusPill status="SUBMITTED" label="Submitted" />
+\`\`\``,
+      },
+    },
+  },
   args: {
     status: 'PENDING',
     label: 'Pending',

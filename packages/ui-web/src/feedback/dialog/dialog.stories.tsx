@@ -24,6 +24,27 @@ function DialogDemo() {
 const meta = {
   title: 'Feedback/Dialog',
   component: Dialog,
+  parameters: {
+    docs: {
+      description: {
+        component: `Modal dialog that traps focus for confirmations and short flows. Control visibility with the open prop; Escape and the scrim call onClose.
+
+**Usage**
+
+\`\`\`tsx
+<Dialog
+  open={open}
+  title="Remove task"
+  description="This cannot be undone."
+  closeLabel="Close"
+  onClose={close}
+  primaryAction={{ label: 'Remove', onPress: remove }}
+  secondaryAction={{ label: 'Keep', onPress: close }}
+/>
+\`\`\``,
+      },
+    },
+  },
   args: {
     open: false,
     title: 'Remove task',

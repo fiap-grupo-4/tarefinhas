@@ -4,6 +4,24 @@ import { TextField } from './text-field';
 const meta = {
   title: 'Forms/TextField',
   component: TextField,
+  parameters: {
+    docs: {
+      description: {
+        component: `Single-line text input with label, hint and error states. All visible text arrives via props.
+
+**Usage**
+
+\`\`\`tsx
+<TextField
+  label="Task name"
+  value={name}
+  onChangeText={setName}
+  placeholder="Brush teeth"
+/>
+\`\`\``,
+      },
+    },
+  },
   args: {
     label: 'Task name',
     value: 'Brush teeth',

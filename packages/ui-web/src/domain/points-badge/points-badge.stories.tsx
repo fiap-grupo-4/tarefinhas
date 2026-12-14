@@ -4,6 +4,19 @@ import { PointsBadge } from './points-badge';
 const meta = {
   title: 'Domain/PointsBadge',
   component: PointsBadge,
+  parameters: {
+    docs: {
+      description: {
+        component: `Compact badge that shows a point balance with a star. The full accessible name arrives via accessibilityLabel.
+
+**Usage**
+
+\`\`\`tsx
+<PointsBadge points={120} accessibilityLabel="120 points" />
+\`\`\``,
+      },
+    },
+  },
   args: {
     points: 120,
     accessibilityLabel: '120 points',

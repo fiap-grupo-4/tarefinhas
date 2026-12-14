@@ -1,0 +1,34 @@
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border-default);
+  border-left-width: var(--space-1);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-card);
+  color: var(--color-text-default);
+  font-family: var(--font-family);
+}
+
+.icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.content {
+  flex: 1;
+}
+
+.title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height);
+}
+
+.message {
+  margin: 0;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height);
+}

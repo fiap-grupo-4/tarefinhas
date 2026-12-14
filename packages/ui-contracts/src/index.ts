@@ -20,9 +20,36 @@ export type {
   AccessibilityProps,
   BaseProps,
   ContainerProps,
+  FeedbackTone,
   FieldProps,
   SpaceToken,
 } from './common';
+export type {
+  ChoiceFieldProps,
+  OccurrenceStatusView,
+  PeriodView,
+  PointsBadgeProps,
+  RewardCardProps,
+  SchoolEventCardProps,
+  SkillMeterProps,
+  StatusPillProps,
+  StepListProps,
+  StepListStep,
+  TaskCardProps,
+  TimelinePeriodProps,
+  VisualTimerProps,
+  ChoiceCardProps,
+} from './domain';
+export type {
+  BannerProps,
+  DialogAction,
+  DialogProps,
+  EmptyStateProps,
+  ProgressBarProps,
+  SkeletonProps,
+  ToastProps,
+  ToastViewportProps,
+} from './feedback';
 export type {
   CheckboxProps,
   IconPickerProps,
@@ -34,3 +61,4 @@ export type {
   TextFieldProps,
   TimeFieldProps,
 } from './forms';
+export type { ListItemProps, TabBarItem, TabBarProps, TopBarProps } from './navigation';

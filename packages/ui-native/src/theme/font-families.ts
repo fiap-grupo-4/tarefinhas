@@ -1,6 +1,8 @@
 import type { FontFamily } from '@app/tokens';
 
-export const storybookFontFamilies = {
+export type NativeFontWeight = 'regular' | 'semibold' | 'bold' | 'extrabold';
+
+export const nativeFontFamilies = {
   default: {
     regular: 'NunitoSans_400Regular',
     semibold: 'NunitoSans_600SemiBold',
@@ -19,4 +21,4 @@ export const storybookFontFamilies = {
     bold: 'OpenDyslexic_700Bold',
     extrabold: 'OpenDyslexic_700Bold',
   },
-} as const satisfies Record<FontFamily, Record<string, string>>;
+} as const satisfies Record<FontFamily, Record<NativeFontWeight, string>>;

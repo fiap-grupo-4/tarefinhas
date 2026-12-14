@@ -1,0 +1,23 @@
+.row {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-min);
+}
+
+.input {
+  width: var(--space-5);
+  height: var(--space-5);
+  margin: 0;
+  accent-color: var(--color-action-primary);
+  cursor: pointer;
+}
+
+.input:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

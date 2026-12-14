@@ -6,6 +6,7 @@ import {
   type SystemPreferences,
   type ThemePreferences,
 } from '@app/tokens';
+import { UiThemeProvider } from '@app/ui-native';
 import { useAppFonts } from './fonts';
 import { loadThemePreferences, saveThemePreferences } from './theme-storage';
 
@@ -73,7 +74,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 
   if (!preferencesLoaded || (!fontsLoaded && !fontError)) return null;
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      <UiThemeProvider theme={theme}>{children}</UiThemeProvider>
+    </ThemeContext.Provider>
+  );
 }
 
 export function useTheme(): ThemeContextValue {

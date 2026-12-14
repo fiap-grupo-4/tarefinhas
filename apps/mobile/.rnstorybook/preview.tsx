@@ -1,6 +1,34 @@
-import type { Preview } from '@storybook/react-native';
+import type { Decorator, Preview } from '@storybook/react-native';
+import {
+  resolveTheme,
+  type Complexity,
+  type Contrast,
+  type FontFamily,
+  type FontLevel,
+  type ThemeMode,
+} from '@app/tokens';
+import { UiThemeProvider } from '@app/ui-native';
+
+const withTheme: Decorator = (Story, context) => {
+  const globals = context.globals as Record<string, string | number | boolean>;
+  const theme = resolveTheme({
+    theme: (globals.theme ?? 'light') as ThemeMode,
+    contrast: (globals.contrast ?? 'standard') as Contrast,
+    fontFamily: (globals.fontFamily ?? 'default') as FontFamily,
+    fontLevel: Number(globals.fontLevel ?? 1) as FontLevel,
+    complexity: (globals.complexity ?? 'standard') as Complexity,
+    reducedMotion: globals.motion === 'reduced',
+  });
+
+  return (
+    <UiThemeProvider theme={theme}>
+      <Story />
+    </UiThemeProvider>
+  );
+};
 
 const preview: Preview = {
+  decorators: [withTheme],
   initialGlobals: {
     theme: 'light',
     contrast: 'standard',

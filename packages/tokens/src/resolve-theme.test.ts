@@ -73,9 +73,12 @@ describe('theme contrast', () => {
 
     assertContrast(colors.text.default, colors.surface.page, textMinimum);
     assertContrast(colors.text.default, colors.surface.card, textMinimum);
+    assertContrast(colors.text.default, colors.surface.muted, textMinimum);
     assertContrast(colors.text.muted, colors.surface.page, textMinimum);
     assertContrast(colors.text.muted, colors.surface.card, textMinimum);
+    assertContrast(colors.text.muted, colors.surface.muted, textMinimum);
     assertContrast(colors.action.onPrimary, colors.action.primary, textMinimum);
+    assertContrast(colors.action.onDanger, colors.feedback.danger, textMinimum);
     assertContrast(colors.action.primary, colors.surface.page, interfaceMinimum);
     assertContrast(colors.action.primary, colors.surface.card, interfaceMinimum);
     assertContrast(colors.border.default, colors.surface.page, interfaceMinimum);

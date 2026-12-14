@@ -1,4 +1,7 @@
 {
   "extends": "@app/config/tsconfig/expo.json",
+  "compilerOptions": {
+    "types": ["jest", "node"]
+  },
   "include": ["src"]
 }

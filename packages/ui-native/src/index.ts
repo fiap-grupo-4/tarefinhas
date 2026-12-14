@@ -1,7 +1,24 @@
+export { Avatar } from './base/avatar/avatar';
+export { Divider } from './base/divider/divider';
+export { Heading } from './base/heading/heading';
+export { Icon } from './base/icon/icon';
+export { Stack } from './base/stack/stack';
+export { Surface } from './base/surface/surface';
+export { Text } from './base/text/text';
 export { nativeFontFamilies } from './theme/font-families';
 export { UiThemeProvider, useUiTheme } from './theme/ui-theme-provider';
 export { textStyle } from './theme/text-style';
+export { ThemePreview } from './theme-preview/theme-preview';
+export type {
+  AvatarProps,
+  DividerProps,
+  HeadingProps,
+  IconProps,
+  StackProps,
+  SurfaceProps,
+  TextProps,
+  TextVariant,
+} from '@app/ui-contracts';
 export type { NativeFontWeight } from './theme/font-families';
 export type { UiThemeProviderProps } from './theme/ui-theme-provider';
-export { ThemePreview } from './theme-preview/theme-preview';
 export type { ThemePreviewProps } from './theme-preview/theme-preview';

@@ -1,5 +1,6 @@
+import { cleanup } from '@testing-library/react';
 import type { AxeResults, Result } from 'axe-core';
-import { expect } from 'vitest';
+import { afterEach, expect } from 'vitest';
 
 function formatViolations(violations: Result[]): string {
   return violations
@@ -19,6 +20,10 @@ expect.extend({
         : `accessibility violations found:\n\n${formatViolations(received.violations)}`;
     return { pass, message, actual: received, expected: received };
   },
+});
+
+afterEach(() => {
+  cleanup();
 });
 
 interface CustomMatchers<R extends void | Promise<void> = void> {

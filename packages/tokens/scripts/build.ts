@@ -23,12 +23,17 @@ function colorBlock(selector: string, colors: object): string {
 
 const numericGroups = [
   ['space', semantic.space, 'px'],
-  ['font-size', semantic.typography.size, 'px'],
   ['font-weight', semantic.typography.weight, ''],
   ['radius', semantic.shape.radius, 'px'],
   ['motion-duration', semantic.motion.duration, 'ms'],
   ['breakpoint', semantic.breakpoint, 'px'],
 ] as const;
+
+function fontSizeDeclarations(sizes: typeof semantic.typography.size): string {
+  return Object.entries(sizes)
+    .map(([key, value]) => `  --font-size-${key}: ${Number(value) / 16}rem;`)
+    .join('\n');
+}
 
 const webFontFamilies = {
   default: "var(--font-nunito), 'Nunito Sans', sans-serif",
@@ -38,6 +43,7 @@ const webFontFamilies = {
 
 const rootVariables = [
   ...numericGroups.map(([name, values, unit]) => declarations(flatten(values, name), unit)),
+  fontSizeDeclarations(semantic.typography.size),
   declarations([
     ['border-width', `${semantic.shape.borderWidth}px`],
     ['focus-width', `${semantic.shape.focusWidth}px`],

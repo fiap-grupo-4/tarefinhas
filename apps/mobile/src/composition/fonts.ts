@@ -9,32 +9,12 @@ import {
   NunitoSans_800ExtraBold,
 } from '@expo-google-fonts/nunito-sans';
 import { useFonts } from 'expo-font';
-import type { FontFamily } from '@app/tokens';
+import { nativeFontFamilies } from '@app/ui-native';
 import openDyslexicBold from '../../../../packages/tokens/assets/fonts/OpenDyslexic-Bold.otf';
 import openDyslexicRegular from '../../../../packages/tokens/assets/fonts/OpenDyslexic-Regular.otf';
 
-export const nativeFontFamilies = {
-  default: {
-    regular: 'NunitoSans_400Regular',
-    semibold: 'NunitoSans_600SemiBold',
-    bold: 'NunitoSans_700Bold',
-    extrabold: 'NunitoSans_800ExtraBold',
-  },
-  readable: {
-    regular: 'AtkinsonHyperlegible_400Regular',
-    semibold: 'AtkinsonHyperlegible_700Bold',
-    bold: 'AtkinsonHyperlegible_700Bold',
-    extrabold: 'AtkinsonHyperlegible_700Bold',
-  },
-  dyslexia: {
-    regular: 'OpenDyslexic_400Regular',
-    semibold: 'OpenDyslexic_700Bold',
-    bold: 'OpenDyslexic_700Bold',
-    extrabold: 'OpenDyslexic_700Bold',
-  },
-} as const;
-
-export type NativeFontWeight = keyof (typeof nativeFontFamilies)[FontFamily];
+export { nativeFontFamilies };
+export type { NativeFontWeight } from '@app/ui-native';
 
 export function useAppFonts() {
   return useFonts({

@@ -1,20 +1,22 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@app/icons/native';
 import type { ResolvedTheme } from '@app/tokens';
-import { storybookFontFamilies } from './font-families';
+import { nativeFontFamilies } from '../theme/font-families';
+import { useUiTheme } from '../theme/ui-theme-provider';
 
 export interface ThemePreviewProps {
-  theme: ResolvedTheme;
+  theme?: ResolvedTheme;
   title?: string;
   description?: string;
 }
 
 export function ThemePreview({
-  theme,
+  theme: themeProp,
   title = 'Tarefinhas',
   description = 'A rotina da família, no ritmo de cada um.',
 }: ThemePreviewProps) {
-  const fonts = storybookFontFamilies[theme.fontFamily];
+  const theme = themeProp ?? useUiTheme();
+  const fonts = nativeFontFamilies[theme.fontFamily];
   const scale = theme.typography.levelScale;
 
   return (

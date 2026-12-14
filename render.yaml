@@ -12,13 +12,13 @@ services:
       - key: NODE_VERSION
         value: 24
       - key: COREPACK_ENABLE_DOWNLOAD_PROMPT
-        value: "0"
+        value: '0'
       - key: NODE_ENV
         value: production
       - key: API_HOST
         value: 0.0.0.0
       - key: API_PORT
-        value: "10000"
+        value: '10000'
       - key: LOG_LEVEL
         value: info
       - key: SUPABASE_URL

@@ -1,0 +1,77 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-field);
+  font-family: var(--font-family);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-short) var(--motion-curve),
+    border-color var(--motion-duration-short) var(--motion-curve),
+    color var(--motion-duration-short) var(--motion-curve);
+}
+
+.button:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.primary {
+  background: var(--color-action-primary);
+  color: var(--color-action-onPrimary);
+}
+
+.secondary {
+  background: var(--color-surface-card);
+  border-color: var(--color-border-default);
+  color: var(--color-text-default);
+}
+
+.quiet {
+  background: transparent;
+  color: var(--color-text-default);
+}
+
+.danger {
+  background: var(--color-feedback-danger);
+  color: var(--color-action-onDanger);
+}
+
+.large {
+  min-height: var(--space-touchChildMin);
+  padding: 0 var(--space-5);
+}
+
+.child {
+  min-height: var(--space-touchChildMin);
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-card);
+  font-size: var(--font-size-bodyChild);
+}
+
+.spinner {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin var(--motion-duration-celebrate) linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

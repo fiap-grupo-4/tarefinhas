@@ -1,3 +1,6 @@
+export { Button } from './actions/button/button';
+export { HelpButton } from './actions/help-button/help-button';
+export { IconButton } from './actions/icon-button/icon-button';
 export { Avatar } from './base/avatar/avatar';
 export { Divider } from './base/divider/divider';
 export { Heading } from './base/heading/heading';

@@ -1,6 +1,14 @@
 export { Button } from './actions/button/button';
 export { HelpButton } from './actions/help-button/help-button';
 export { IconButton } from './actions/icon-button/icon-button';
+export { Checkbox } from './forms/checkbox/checkbox';
+export { IconPicker } from './forms/icon-picker/icon-picker';
+export { SegmentedControl } from './forms/segmented-control/segmented-control';
+export { Select } from './forms/select/select';
+export { Stepper } from './forms/stepper/stepper';
+export { Switch } from './forms/switch/switch';
+export { TextField } from './forms/text-field/text-field';
+export { TimeField } from './forms/time-field/time-field';
 export { Avatar } from './base/avatar/avatar';
 export { Divider } from './base/divider/divider';
 export { Heading } from './base/heading/heading';

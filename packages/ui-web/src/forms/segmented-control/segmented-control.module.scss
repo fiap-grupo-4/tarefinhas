@@ -1,0 +1,44 @@
+.group {
+  display: inline-flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-border-default);
+  border-radius: var(--radius-field);
+  background: var(--color-surface-muted);
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--touch-min) - var(--space-2));
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-field);
+  background: transparent;
+  color: var(--color-text-default);
+  font-family: var(--font-family);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-short) var(--motion-curve),
+    color var(--motion-duration-short) var(--motion-curve);
+}
+
+.option:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.option:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.selected {
+  background: var(--color-surface-page);
+  border-color: var(--color-action-primary);
+  color: var(--color-action-primary);
+}

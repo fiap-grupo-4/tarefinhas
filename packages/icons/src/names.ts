@@ -9,6 +9,7 @@ export const iconNames = [
   'plus',
   'x',
   'menu',
+  'minus',
   'search',
   'settings',
   'bell',

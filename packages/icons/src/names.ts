@@ -35,6 +35,8 @@ export const iconNames = [
   'gift',
   'shopping-bag',
   'heart-handshake',
+  'info',
+  'triangle-alert',
   'school',
   'book-open',
   'notebook-pen',

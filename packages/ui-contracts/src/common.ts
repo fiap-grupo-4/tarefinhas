@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 export type SpaceToken = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
-export type FeedbackTone = 'success' | 'attention' | 'info' | 'danger';
+export type FeedbackTone = 'success' | 'attention' | 'warning' | 'info' | 'danger';
 
 export interface BaseProps {
   testID?: string;

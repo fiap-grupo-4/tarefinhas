@@ -1,0 +1,18 @@
+import type { Meta, StoryObj } from '@storybook/react-native';
+import { PointsBadge } from './points-badge';
+
+const meta = {
+  title: 'Domain/PointsBadge',
+  component: PointsBadge,
+  args: {
+    points: 120,
+    accessibilityLabel: '120 points',
+  },
+} satisfies Meta<typeof PointsBadge>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = {};
+
+export const Zero: Story = { args: { points: 0, accessibilityLabel: '0 points' } };

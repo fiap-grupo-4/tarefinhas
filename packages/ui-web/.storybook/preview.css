@@ -1,3 +1,9 @@
+:root {
+  --font-nunito: 'Nunito Sans';
+  --font-atkinson: 'Atkinson Hyperlegible';
+  --font-opendyslexic: 'OpenDyslexic';
+}
+
 body {
   margin: 0;
 }

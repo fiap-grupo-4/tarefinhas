@@ -142,7 +142,12 @@ export function Icon({ name, size = 24, color, accessibilityLabel, testID }: Ico
       {...(color === undefined ? {} : { color })}
       {...(accessibilityLabel === undefined
         ? { accessible: false }
-        : { accessible: true, accessibilityLabel, accessibilityRole: 'image' as const })}
+        : {
+            accessible: true,
+            accessibilityLabel,
+            accessibilityRole: 'image' as const,
+            'aria-hidden': false,
+          })}
       {...(testID === undefined ? {} : { testID })}
     />
   );

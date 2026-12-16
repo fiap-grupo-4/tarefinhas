@@ -1,0 +1,223 @@
+import { isPairingCodeFormat, ok, fail, validateGuardianPin } from '@app/domain';
+import type { ChildRepository } from '../children';
+import { appError, fromDomain, type AppResult, type UseCase } from '../shared';
+import type {
+  AccountGateway,
+  ActiveChildStore,
+  AuthGateway,
+  AuthUser,
+  ChildProfile,
+  FamilyGateway,
+  GuardianSummary,
+  InviteSummary,
+} from './ports';
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 8;
+
+function validateCredentials(email: string, password: string): AppResult<void> {
+  if (!emailPattern.test(email)) return fail(appError('INVALID_EMAIL', 'Email is invalid'));
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return fail(
+      appError('WEAK_PASSWORD', `Password needs at least ${MIN_PASSWORD_LENGTH} characters`),
+    );
+  }
+  return ok(undefined);
+}
+
+export interface CreateFamilyInput {
+  email: string;
+  password: string;
+  displayName: string;
+  familyName: string;
+  acceptedTerms: boolean;
+}
+
+export class CreateFamily implements UseCase<
+  CreateFamilyInput,
+  { familyId: string; user: AuthUser }
+> {
+  constructor(private readonly deps: { auth: AuthGateway; families: FamilyGateway }) {}
+
+  async execute(input: CreateFamilyInput) {
+    if (!input.acceptedTerms)
+      return fail(appError('TERMS_REQUIRED', 'Consent is required to create an account'));
+    if (!input.displayName.trim() || !input.familyName.trim()) {
+      return fail(appError('INVALID_FAMILY', 'Family and guardian names are required'));
+    }
+    const credentials = validateCredentials(input.email, input.password);
+    if (!credentials.success) return credentials;
+    const user = await this.deps.auth.signUp({ email: input.email, password: input.password });
+    if (!user.success) return user;
+    const family = await this.deps.families.createFamily({
+      familyName: input.familyName.trim(),
+      displayName: input.displayName.trim(),
+    });
+    return family.success ? ok({ familyId: family.data.familyId, user: user.data }) : family;
+  }
+}
+
+export class SignIn implements UseCase<{ email: string; password: string }, AuthUser> {
+  constructor(private readonly auth: AuthGateway) {}
+
+  async execute(input: { email: string; password: string }) {
+    if (!emailPattern.test(input.email) || !input.password) {
+      return fail(appError('INVALID_CREDENTIALS', 'Email or password is invalid'));
+    }
+    return this.auth.signIn(input);
+  }
+}
+
+export class SignOut implements UseCase<void, void> {
+  constructor(private readonly deps: { auth: AuthGateway; activeChild: ActiveChildStore }) {}
+
+  async execute() {
+    await this.deps.activeChild.set(undefined);
+    await this.deps.auth.signOut();
+    return ok(undefined);
+  }
+}
+
+export class RequestPasswordReset implements UseCase<{ email: string }, void> {
+  constructor(private readonly auth: AuthGateway) {}
+
+  async execute(input: { email: string }) {
+    if (!emailPattern.test(input.email)) return fail(appError('INVALID_EMAIL', 'Email is invalid'));
+    return this.auth.requestPasswordReset(input.email);
+  }
+}
+
+export class SetGuardianPin implements UseCase<{ pin: string }, void> {
+  constructor(private readonly account: AccountGateway) {}
+
+  async execute(input: { pin: string }) {
+    const pin = fromDomain(validateGuardianPin(input.pin));
+    return pin.success ? this.account.setGuardianPin(pin.data) : pin;
+  }
+}
+
+export class OpenChildMode implements UseCase<{ childId: string }, void> {
+  constructor(
+    private readonly deps: { children: ChildRepository; activeChild: ActiveChildStore },
+  ) {}
+
+  async execute(input: { childId: string }) {
+    const child = await this.deps.children.get(input.childId);
+    if (!child || child.archived) return fail(appError('NOT_FOUND', 'Child not found'));
+    await this.deps.activeChild.set(child.id);
+    return ok(undefined);
+  }
+}
+
+export class ExitChildMode implements UseCase<{ pin: string }, void> {
+  constructor(private readonly deps: { account: AccountGateway; activeChild: ActiveChildStore }) {}
+
+  async execute(input: { pin: string }) {
+    const pin = fromDomain(validateGuardianPin(input.pin));
+    if (!pin.success) return pin;
+    const verified = await this.deps.account.verifyGuardianPin(pin.data);
+    if (!verified.success) return verified;
+    await this.deps.activeChild.set(undefined);
+    return ok(undefined);
+  }
+}
+
+export class CreatePairingCode implements UseCase<
+  { childId: string },
+  { code: string; expiresAt: string }
+> {
+  constructor(private readonly account: AccountGateway) {}
+
+  execute(input: { childId: string }) {
+    return this.account.createPairingCode(input.childId);
+  }
+}
+
+export class PairDevice implements UseCase<{ code: string }, ChildProfile> {
+  constructor(private readonly deps: { auth: AuthGateway; account: AccountGateway }) {}
+
+  async execute(input: { code: string }) {
+    const code = input.code.replace(/\s/g, '');
+    if (!isPairingCodeFormat(code))
+      return fail(appError('PAIRING_CODE_INVALID', 'Pairing code is invalid'));
+    const current = await this.deps.auth.currentUser();
+    if (!current?.isAnonymous) {
+      const session = await this.deps.auth.signInAnonymously();
+      if (!session.success) return session;
+    }
+    return this.deps.account.redeemPairingCode(code);
+  }
+}
+
+export class RevokeDevice implements UseCase<{ deviceId: string }, void> {
+  constructor(private readonly account: AccountGateway) {}
+
+  execute(input: { deviceId: string }) {
+    return this.account.revokeDevice(input.deviceId);
+  }
+}
+
+export class InviteGuardian implements UseCase<
+  { email?: string | undefined },
+  { id: string; url: string; expiresAt: string }
+> {
+  constructor(private readonly account: AccountGateway) {}
+
+  async execute(input: { email?: string | undefined }) {
+    const email = input.email?.trim() || undefined;
+    if (email && !emailPattern.test(email))
+      return fail(appError('INVALID_EMAIL', 'Email is invalid'));
+    return this.account.createInvite(email);
+  }
+}
+
+export class ListInvites implements UseCase<void, InviteSummary[]> {
+  constructor(private readonly account: AccountGateway) {}
+
+  execute() {
+    return this.account.listInvites();
+  }
+}
+
+export class CancelInvite implements UseCase<{ inviteId: string }, void> {
+  constructor(private readonly account: AccountGateway) {}
+
+  execute(input: { inviteId: string }) {
+    return this.account.cancelInvite(input.inviteId);
+  }
+}
+
+export class AcceptInvite implements UseCase<
+  { token: string; displayName: string },
+  { familyId: string }
+> {
+  constructor(private readonly account: AccountGateway) {}
+
+  async execute(input: { token: string; displayName: string }) {
+    const displayName = input.displayName.trim();
+    if (!displayName) return fail(appError('INVALID_GUARDIAN', 'Display name is required'));
+    return this.account.acceptInvite(input.token, displayName);
+  }
+}
+
+export class ListGuardians implements UseCase<void, GuardianSummary[]> {
+  constructor(private readonly families: FamilyGateway) {}
+
+  async execute() {
+    return ok(await this.families.listGuardians());
+  }
+}
+
+export class DeleteFamily implements UseCase<{ pin: string; confirmation: boolean }, void> {
+  constructor(private readonly deps: { account: AccountGateway; auth: AuthGateway }) {}
+
+  async execute(input: { pin: string; confirmation: boolean }) {
+    if (!input.confirmation)
+      return fail(appError('CONFIRMATION_REQUIRED', 'Deletion must be confirmed'));
+    const pin = fromDomain(validateGuardianPin(input.pin));
+    if (!pin.success) return pin;
+    const deleted = await this.deps.account.deleteFamily(pin.data);
+    if (deleted.success) await this.deps.auth.signOut();
+    return deleted;
+  }
+}

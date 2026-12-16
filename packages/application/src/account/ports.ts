@@ -1,0 +1,67 @@
+import type { AppResult } from '../shared';
+
+export interface AuthUser {
+  id: string;
+  email?: string | undefined;
+  isAnonymous: boolean;
+}
+
+export interface AuthGateway {
+  signUp(input: { email: string; password: string }): Promise<AppResult<AuthUser>>;
+  signIn(input: { email: string; password: string }): Promise<AppResult<AuthUser>>;
+  signInAnonymously(): Promise<AppResult<AuthUser>>;
+  signOut(): Promise<void>;
+  requestPasswordReset(email: string): Promise<AppResult<void>>;
+  currentUser(): Promise<AuthUser | undefined>;
+}
+
+export interface GuardianSummary {
+  id: string;
+  displayName: string;
+  isCurrentUser: boolean;
+}
+
+export interface FamilyGateway {
+  createFamily(input: {
+    familyName: string;
+    displayName: string;
+  }): Promise<AppResult<{ familyId: string }>>;
+  listGuardians(): Promise<GuardianSummary[]>;
+}
+
+export interface ChildProfile {
+  childId: string;
+  familyId: string;
+  nickname: string;
+  avatar: string;
+}
+
+export type InviteStatus = 'PENDING' | 'ACCEPTED' | 'CANCELLED' | 'EXPIRED';
+
+export interface InviteSummary {
+  id: string;
+  email?: string | undefined;
+  status: InviteStatus;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface AccountGateway {
+  setGuardianPin(pin: string): Promise<AppResult<void>>;
+  verifyGuardianPin(pin: string): Promise<AppResult<void>>;
+  createPairingCode(childId: string): Promise<AppResult<{ code: string; expiresAt: string }>>;
+  redeemPairingCode(code: string): Promise<AppResult<ChildProfile>>;
+  revokeDevice(deviceId: string): Promise<AppResult<void>>;
+  createInvite(
+    email: string | undefined,
+  ): Promise<AppResult<{ id: string; url: string; expiresAt: string }>>;
+  listInvites(): Promise<AppResult<InviteSummary[]>>;
+  cancelInvite(inviteId: string): Promise<AppResult<void>>;
+  acceptInvite(token: string, displayName: string): Promise<AppResult<{ familyId: string }>>;
+  deleteFamily(pin: string): Promise<AppResult<void>>;
+}
+
+export interface ActiveChildStore {
+  get(): Promise<string | undefined>;
+  set(childId: string | undefined): Promise<void>;
+}

@@ -1,4 +1,5 @@
 import { base } from './base.js';
+import { internalModulesPlugin } from './internal-modules.js';
 
 const packageNames = [
   'application',
@@ -22,7 +23,9 @@ export function createPackageConfig({ name, allow = [] }) {
     ...base,
     {
       files: ['src/**/*.{ts,tsx}'],
+      plugins: { 'internal-modules': internalModulesPlugin },
       rules: {
+        'internal-modules/internal-module-boundaries': 'error',
         'no-restricted-imports': [
           'error',
           {

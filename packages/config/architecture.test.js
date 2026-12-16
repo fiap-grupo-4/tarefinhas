@@ -48,6 +48,30 @@ describe('package boundaries', () => {
   });
 });
 
+describe('internal business module boundaries', () => {
+  const config = createPackageConfig({ name: 'application', allow: ['domain'] });
+
+  it('rejects deep imports into another business module', async () => {
+    const messages = await lint(
+      config,
+      'src/tasks/use-cases/create-task.ts',
+      "import { value } from '../../children/ports/child-repository'; export { value };",
+    );
+    expect(
+      messages.some((message) => message.ruleId === 'internal-modules/internal-module-boundaries'),
+    ).toBe(true);
+  });
+
+  it('allows the public index of another module, shared code and own internals', async () => {
+    const messages = await lint(
+      config,
+      'src/tasks/use-cases/create-task.ts',
+      "import { a } from '../../children'; import { b } from '../../shared/use-case'; import { c } from '../ports/task-repository'; import { d } from '../../children/index'; export { a, b, c, d };",
+    );
+    expect(messages).toEqual([]);
+  });
+});
+
 describe('application module boundaries', () => {
   const config = [...base, ...moduleBoundaries];
 

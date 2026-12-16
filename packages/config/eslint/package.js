@@ -14,7 +14,7 @@ const packageNames = [
 ];
 const applicationNames = ['api', 'mobile', 'web'];
 
-export function createPackageConfig({ name, allow = [] }) {
+export function createPackageConfig({ name, allow = [], internalModules = true }) {
   const disallowed = [
     ...packageNames.filter((entry) => entry !== name && !allow.includes(entry)),
     ...applicationNames,
@@ -25,7 +25,7 @@ export function createPackageConfig({ name, allow = [] }) {
       files: ['src/**/*.{ts,tsx}'],
       plugins: { 'internal-modules': internalModulesPlugin },
       rules: {
-        'internal-modules/internal-module-boundaries': 'error',
+        ...(internalModules ? { 'internal-modules/internal-module-boundaries': 'error' } : {}),
         'no-restricted-imports': [
           'error',
           {

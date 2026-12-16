@@ -1,0 +1,30 @@
+import type { FamilyGateway, GuardianSummary } from '@app/application';
+import { remoteError } from '../supabase';
+import { fail, ok } from '@app/domain';
+import type { DbClient } from '../supabase';
+
+export class SupabaseFamilyGateway implements FamilyGateway {
+  constructor(private readonly supabase: DbClient) {}
+
+  async createFamily(input: { familyName: string; displayName: string }) {
+    const { data, error } = await this.supabase.rpc('create_family', {
+      p_family_name: input.familyName,
+      p_display_name: input.displayName,
+    });
+    if (error) return fail(remoteError(error));
+    return ok({ familyId: data });
+  }
+
+  async listGuardians(): Promise<GuardianSummary[]> {
+    const [{ data, error }, { data: auth }] = await Promise.all([
+      this.supabase.from('guardian').select('id, display_name, auth_user_id'),
+      this.supabase.auth.getUser(),
+    ]);
+    if (error) return [];
+    return (data ?? []).map((guardian) => ({
+      id: guardian.id,
+      displayName: guardian.display_name,
+      isCurrentUser: guardian.auth_user_id === auth.user?.id,
+    }));
+  }
+}

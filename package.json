@@ -21,7 +21,8 @@
     "format:check": "prettier --check .",
     "lint": "turbo run lint",
     "test": "turbo run test",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "generate:api-client": "pnpm --filter @app/infrastructure run generate:api-client"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

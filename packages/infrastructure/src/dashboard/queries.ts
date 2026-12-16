@@ -1,0 +1,86 @@
+import type { MyDayEntry, MyDayQuery, WeeklyPanelQuery } from '@app/application';
+import type { ConfirmationLevel, OccurrenceStatus, Period, SchoolEventType } from '@app/domain';
+import type { DbClient } from '../supabase';
+
+type MyDayRow = {
+  id: string | null;
+  item_type: string | null;
+  family_id: string | null;
+  child_id: string | null;
+  day: string | null;
+  title: string | null;
+  icon: string | null;
+  period: string | null;
+  scheduled_time: string | null;
+  status: string | null;
+  position: number | null;
+  current_step: number | null;
+  step_count: number | null;
+  timer_minutes: number | null;
+  confirmation_level: string | null;
+  free_order: boolean | null;
+  choice_group_id: string | null;
+  points: number | null;
+  task_id: string | null;
+  school_event_type: string | null;
+};
+
+function toEntry(row: MyDayRow): MyDayEntry {
+  const base = {
+    id: row.id ?? '',
+    title: row.title ?? '',
+    icon: row.icon ?? 'check',
+    period: (row.period ?? 'MORNING') as Period,
+    scheduledTime: row.scheduled_time ?? undefined,
+  };
+  if (row.item_type === 'SCHOOL_EVENT') {
+    return {
+      ...base,
+      kind: 'SCHOOL_EVENT',
+      schoolEventType: (row.school_event_type ?? 'EVENT') as SchoolEventType,
+    };
+  }
+  return {
+    ...base,
+    kind: 'OCCURRENCE',
+    status: (row.status ?? 'PENDING') as OccurrenceStatus,
+    position: row.position ?? 0,
+    currentStep: row.current_step ?? undefined,
+    stepCount: row.step_count ?? undefined,
+    timerMinutes: row.timer_minutes ?? undefined,
+    confirmationLevel: (row.confirmation_level ?? undefined) as ConfirmationLevel | undefined,
+    freeOrder: row.free_order ?? undefined,
+    choiceGroupId: row.choice_group_id ?? undefined,
+    points: row.points ?? undefined,
+    taskId: row.task_id ?? undefined,
+  };
+}
+
+export class SupabaseMyDayQuery implements MyDayQuery {
+  constructor(private readonly supabase: DbClient) {}
+
+  async items(childId: string, day: string) {
+    const { data } = await this.supabase
+      .from('my_day')
+      .select('*')
+      .eq('child_id', childId)
+      .eq('day', day)
+      .order('scheduled_time', { nullsFirst: false })
+      .order('position');
+    return ((data ?? []) as MyDayRow[]).map(toEntry);
+  }
+}
+
+export class SupabaseWeeklyPanelQuery implements WeeklyPanelQuery {
+  constructor(private readonly supabase: DbClient) {}
+
+  async occurrences(childId: string, from: string, to: string) {
+    const { data } = await this.supabase
+      .from('occurrence')
+      .select('day, status')
+      .eq('child_id', childId)
+      .gte('day', from)
+      .lte('day', to);
+    return (data ?? []).map((row) => ({ day: row.day, status: row.status as OccurrenceStatus }));
+  }
+}

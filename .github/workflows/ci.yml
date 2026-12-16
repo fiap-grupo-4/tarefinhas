@@ -79,6 +79,12 @@ jobs:
           pnpm --filter @app/api exec kysely-codegen --dialect postgres --url postgresql://postgres:postgres@127.0.0.1:54322/postgres --include-pattern "public.*" --date-parser string --camel-case --out-file src/shared/db-schema.ts --verify
           git diff --exit-code -- packages/infrastructure/src/database.types.ts
 
+      - name: Verify generated API client
+        run: |
+          pnpm --filter @app/api run openapi:export
+          pnpm --filter @app/infrastructure run generate:api-client
+          git diff --exit-code -- packages/infrastructure/src/api-client/openapi.json packages/infrastructure/src/api-client/schema.d.ts
+
       - name: Stop Supabase
         if: always()
         run: pnpm exec supabase stop --no-backup

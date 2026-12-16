@@ -1,6 +1,5 @@
-import { DomainError } from './errors';
 import type { OccurrenceStatus } from './occurrence';
-import { fail, ok, type Result } from './result';
+import { DomainError, fail, ok, type Result } from '../shared';
 import type { ConfirmationLevel } from './task';
 
 export type OccurrenceEvent = 'START' | 'SUBMIT' | 'APPROVE' | 'RETURN' | 'CLOSE_DAY';

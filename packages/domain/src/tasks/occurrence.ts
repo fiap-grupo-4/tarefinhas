@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { pointsSchema } from './points';
+import { pointsSchema } from '../shared';
 
 export const occurrenceStatuses = [
   'PENDING',
@@ -10,6 +10,8 @@ export const occurrenceStatuses = [
   'NOT_DONE',
 ] as const;
 export type OccurrenceStatus = (typeof occurrenceStatuses)[number];
+
+export const openOccurrenceStatuses = ['PENDING', 'IN_PROGRESS', 'RETURNED'] as const;
 
 export const occurrenceSchema = z.object({
   id: z.uuid(),
@@ -25,3 +27,7 @@ export const occurrenceSchema = z.object({
 });
 
 export type Occurrence = z.infer<typeof occurrenceSchema>;
+
+export function isOpenOccurrence(status: OccurrenceStatus): boolean {
+  return (openOccurrenceStatuses as readonly OccurrenceStatus[]).includes(status);
+}

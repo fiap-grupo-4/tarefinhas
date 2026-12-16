@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { DomainError } from './errors';
-import { fail, ok, type Result } from './result';
+import { DomainError, fail, ok, type Result } from '../shared';
 
 export const recurrenceSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ONCE'), date: z.iso.date() }),

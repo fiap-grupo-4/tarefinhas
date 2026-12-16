@@ -1,5 +1,4 @@
-import { DomainError } from './errors';
-import { fail, ok, type Result } from './result';
+import { DomainError, fail, ok, type Result } from '../shared';
 
 export const periods = ['MORNING', 'AFTERNOON', 'NIGHT'] as const;
 export type Period = (typeof periods)[number];

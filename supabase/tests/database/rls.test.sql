@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(42);
+select plan(55);
 
 -- Fixture: two families, a guardian each, a paired device for child A1 and an outsider account.
 
@@ -55,9 +55,30 @@ insert into public.points_ledger (family_id, child_id, amount, reason, reference
 insert into public.approval_log (family_id, occurrence_id, child_id, guardian_id, decision) values
   ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-5555-0000-0000-000000000001', 'aaaaaaaa-2222-0000-0000-000000000001', 'aaaaaaaa-1111-0000-0000-000000000000', 'APPROVE');
 
-insert into public.reward (family_id, title, icon, cost, archived) values
-  ('aaaaaaaa-0000-0000-0000-000000000000', 'Movie night', 'film', 50, false),
-  ('aaaaaaaa-0000-0000-0000-000000000000', 'Old reward', 'gift', 20, true);
+insert into public.reward (id, family_id, title, icon, cost, archived) values
+  ('aaaaaaaa-6666-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000000', 'Movie night', 'film', 50, false),
+  ('aaaaaaaa-6666-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000000', 'Old reward', 'gift', 20, true),
+  ('bbbbbbbb-6666-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000000', 'Family B reward', 'gift', 10, false);
+
+insert into public.redemption (family_id, reward_id, child_id, title_snapshot, cost_snapshot, status) values
+  ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-6666-0000-0000-000000000001',
+   'aaaaaaaa-2222-0000-0000-000000000001', 'Movie night', 50, 'REQUESTED'),
+  ('bbbbbbbb-0000-0000-0000-000000000000', 'bbbbbbbb-6666-0000-0000-000000000001', 'bbbbbbbb-2222-0000-0000-000000000001',
+   'Other family reward', 10, 'REQUESTED');
+
+insert into public.help_request (family_id, occurrence_id, child_id, status) values
+  ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-5555-0000-0000-000000000001',
+   'aaaaaaaa-2222-0000-0000-000000000001', 'OPEN'),
+  ('bbbbbbbb-0000-0000-0000-000000000000', 'bbbbbbbb-5555-0000-0000-000000000001',
+   'bbbbbbbb-2222-0000-0000-000000000001', 'OPEN');
+
+insert into public.notification (family_id, guardian_id, kind, payload) values
+  ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-1111-0000-0000-000000000000', 'HELP_REQUESTED', '{}'),
+  ('bbbbbbbb-0000-0000-0000-000000000000', 'bbbbbbbb-1111-0000-0000-000000000000', 'HELP_REQUESTED', '{}');
+
+insert into storage.objects (bucket_id, name) values
+  ('evidence', 'aaaaaaaa-0000-0000-0000-000000000000/aaaaaaaa-2222-0000-0000-000000000001/occ/photo.jpg'),
+  ('evidence', 'bbbbbbbb-0000-0000-0000-000000000000/bbbbbbbb-2222-0000-0000-000000000001/occ/photo.jpg');
 
 insert into public.school_event (family_id, child_id, type, title, day) values
   ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-2222-0000-0000-000000000001', 'EXAM', 'Math exam', current_date),
@@ -95,6 +116,15 @@ select throws_ok(
 );
 select throws_ok($$select * from public.pairing_code$$, '42501', null, 'pairing codes are API only');
 select throws_ok($$select * from public.invite$$, '42501', null, 'invites are API only');
+select throws_ok($$select * from public.digest_log$$, '42501', null, 'digest log is API only');
+select throws_ok($$select * from public.idempotency_key$$, '42501', null, 'idempotency keys are API only');
+select is((select count(*) from public.help_request)::int, 1, 'guardian sees help requests of the own family');
+select is((select count(*) from public.redemption)::int, 1, 'guardian sees redemptions of the own family');
+select is((select count(*) from public.notification)::int, 1, 'guardian sees only own notifications');
+select is(
+  (select count(*) from storage.objects where bucket_id = 'evidence')::int, 1,
+  'guardian reads evidence files only from the own family folder'
+);
 select throws_ok(
   $$select public.create_family('Second family', 'Ana')$$, '23505', null,
   'a guardian cannot create a second family'
@@ -127,6 +157,18 @@ select is_empty(
   $$update public.child set nickname = 'Hacked' where family_id = 'aaaaaaaa-0000-0000-0000-000000000000' returning id$$,
   'other family children cannot be updated'
 );
+select is(
+  (select count(*) from public.help_request where family_id = 'aaaaaaaa-0000-0000-0000-000000000000')::int, 0,
+  'other family help requests are invisible'
+);
+select is(
+  (select count(*) from public.redemption where family_id = 'aaaaaaaa-0000-0000-0000-000000000000')::int, 0,
+  'other family redemptions are invisible'
+);
+select is(
+  (select count(*) from public.notification where family_id = 'aaaaaaaa-0000-0000-0000-000000000000')::int, 0,
+  'other family notifications are invisible'
+);
 
 -- Paired device of child A1.
 
@@ -153,6 +195,13 @@ select throws_ok(
 select throws_ok(
   $$select public.create_family('Kid family', 'Kid')$$, '42501', null,
   'anonymous sessions cannot create families'
+);
+select is((select count(*) from public.help_request)::int, 1, 'child sees own help requests');
+select is((select count(*) from public.redemption)::int, 1, 'child sees own redemptions');
+select is((select count(*) from public.notification)::int, 0, 'child does not see guardian notifications');
+select is(
+  (select count(*) from storage.objects where bucket_id = 'evidence')::int, 1,
+  'child reads evidence files only from the own folder'
 );
 
 -- Outsider without family.

@@ -8,7 +8,7 @@ Tarefinhas é uma plataforma para organizar a rotina das crianças em família, 
 | ------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `apps/web`    | Next.js, App Router e TypeScript          | Áreas dos responsáveis e da criança no navegador, com preferências aplicadas já no HTML inicial. |
 | `apps/mobile` | React Native, Expo e Expo Router          | Experiência mobile com os mesmos tokens, textos e regras da web.                                 |
-| `apps/api`    | Fastify e Zod                             | API para comandos sensíveis. No M0 expõe `GET /health` e o formato único de erros.               |
+| `apps/api`    | Fastify, Zod e Kysely                     | API para comandos sensíveis, autenticada por JWT do Supabase, com Swagger em `/docs`.            |
 | Supabase      | PostgreSQL, Auth, RLS, Realtime e Storage | Banco local por CLI, migrations e, nos próximos marcos, autenticação e dados da família.         |
 
 ## Arquitetura do repositório
@@ -90,6 +90,28 @@ pnpm --filter @app/mobile start
 - Mobile: use o QR Code do Expo ou `pnpm --filter @app/mobile android` / `ios`
 
 Também é possível iniciar os processos de desenvolvimento do monorepo com `pnpm dev`. O Supabase continua sendo iniciado separadamente.
+
+### Documentação da API (Swagger)
+
+A API expõe o Swagger UI em `http://localhost:3333/docs`, gerado a partir dos schemas Zod de cada rota. Ele fica habilitado fora de produção; em produção, defina `ENABLE_API_DOCS=true` para expô-lo.
+
+```sh
+pnpm db:start              # sobe o Supabase local (Auth incluso)
+pnpm --filter @app/api dev # API em http://localhost:3333
+```
+
+Para testar os endpoints pelo Swagger:
+
+1. Abra `http://localhost:3333/docs`.
+2. Clique em **Authorize** e informe um JWT do Supabase (`Bearer <token>`). O seed local cria a responsável `ana@demo.dev` / `demo1234`; o token pode ser obtido com `curl -X POST http://127.0.0.1:54321/auth/v1/token?grant_type=password -H "apikey: <anon-key>" -d '{"email":"ana@demo.dev","password":"demo1234"}'`, usando a anon key exibida por `pnpm db:start` (`pnpm exec supabase status -o env` lista `ANON_KEY`).
+3. Comandos sensíveis exigem o cabeçalho `Idempotency-Key`; no modo criança, envie também `X-Active-Child-Id`. Rotas `/jobs/*` usam o segredo `x-jobs-secret`.
+
+O contrato pode ser exportado e usado para regenerar o cliente tipado de `packages/infrastructure`:
+
+```sh
+pnpm --filter @app/api run openapi:export
+pnpm generate:api-client
+```
 
 ### Storybook
 

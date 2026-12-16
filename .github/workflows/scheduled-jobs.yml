@@ -1,0 +1,48 @@
+name: Scheduled jobs
+
+on:
+  schedule:
+    - cron: '15 * * * *'
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Job to run
+        required: true
+        type: choice
+        options:
+          - generate-occurrences
+          - close-day
+          - daily-digest
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-jobs
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Select jobs
+        id: select
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "jobs=${{ inputs.job }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "jobs=close-day generate-occurrences daily-digest" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Call API
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
+        run: |
+          for job in ${{ steps.select.outputs.jobs }}; do
+            echo "Running $job"
+            curl --fail-with-body --silent --show-error --retry 3 --retry-delay 20 --max-time 120 \
+              -X POST "$API_URL/jobs/$job" -H "x-jobs-secret: $JOBS_SECRET"
+            echo
+          done

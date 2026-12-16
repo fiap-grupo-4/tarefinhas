@@ -6,6 +6,8 @@ export async function healthRoutes(app: FastifyInstance) {
     '/health',
     {
       schema: {
+        tags: ['health'],
+        security: [],
         response: {
           200: z.object({ status: z.literal('ok') }),
         },

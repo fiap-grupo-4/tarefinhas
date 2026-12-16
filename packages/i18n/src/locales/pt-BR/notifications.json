@@ -1,0 +1,26 @@
+{
+  "helpRequested": {
+    "title": "Pedido de ajuda",
+    "body": "{{child}} pediu ajuda em {{task}}."
+  },
+  "helpOnTheWay": {
+    "title": "Ajuda a caminho",
+    "body": "{{guardian}} está indo te ajudar."
+  },
+  "helpResolved": {
+    "title": "Tudo certo",
+    "body": "Seu pedido de ajuda foi resolvido."
+  },
+  "occurrenceApproved": {
+    "title": "Tarefa confirmada",
+    "body": "{{task}} foi confirmada. Muito bem!"
+  },
+  "occurrenceReturned": {
+    "title": "Vamos tentar de novo",
+    "body": "{{task}} voltou com uma orientação para você."
+  },
+  "dailyDigest": {
+    "title": "Resumo do dia",
+    "body": "Confirmações pendentes: {{confirmations}}. Trocas a entregar: {{redemptions}}. Eventos escolares próximos: {{events}}."
+  }
+}

@@ -1,7 +1,7 @@
 import { redemptionStatuses } from '@app/domain';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { requireChild, requireGuardian } from '../../shared/actor';
+import { activeChildHeaders, requireChild, requireGuardian } from '../../shared/actor';
 import { errorResponseSchema } from '../../shared/http-error';
 import { unwrap } from '../../shared/result';
 import type { StoreUseCases } from './use-cases/store-use-cases';
@@ -25,6 +25,7 @@ export function storeRoutes(deps: { useCases: StoreUseCases }): FastifyPluginAsy
       '/redemptions',
       {
         schema: {
+          headers: activeChildHeaders,
           tags: ['store'],
           summary: 'Solicita a troca e debita os pontos (RN-39)',
           body: z.object({ rewardId: z.uuid() }),

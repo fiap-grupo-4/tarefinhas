@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { createRemoteJWKSet, decodeProtectedHeader, jwtVerify, type JWTPayload } from 'jose';
-import type { Actor } from '../shared/actor';
+import { ACTIVE_CHILD_HEADER, type Actor } from '../shared/actor';
+
+export { ACTIVE_CHILD_HEADER };
 import { ApiError } from '../shared/http-error';
 
 declare module 'fastify' {
@@ -22,8 +24,6 @@ export interface ActorResolver {
   resolve(token: VerifiedToken): Promise<Actor>;
   isChildOfFamily(childId: string, familyId: string): Promise<boolean>;
 }
-
-export const ACTIVE_CHILD_HEADER = 'x-active-child-id';
 
 function toVerifiedToken(payload: JWTPayload): VerifiedToken {
   if (typeof payload.sub !== 'string' || payload.role !== 'authenticated') {

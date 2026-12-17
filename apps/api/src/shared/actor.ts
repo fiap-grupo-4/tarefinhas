@@ -1,4 +1,11 @@
+import { z } from 'zod';
 import { ApiError } from './http-error';
+
+export const ACTIVE_CHILD_HEADER = 'x-active-child-id';
+
+export const activeChildHeaders = z.object({
+  [ACTIVE_CHILD_HEADER]: z.uuid().optional(),
+});
 
 export type Actor =
   | {

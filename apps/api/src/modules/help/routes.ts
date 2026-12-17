@@ -1,7 +1,7 @@
 import { helpAnswers, helpRequestStatuses } from '@app/domain';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { requireChild, requireGuardian } from '../../shared/actor';
+import { activeChildHeaders, requireChild, requireGuardian } from '../../shared/actor';
 import { errorResponseSchema } from '../../shared/http-error';
 import { unwrap } from '../../shared/result';
 import type { HelpUseCases } from './use-cases/help-use-cases';
@@ -23,6 +23,7 @@ export function helpRoutes(deps: { useCases: HelpUseCases }): FastifyPluginAsync
       '/occurrences/:occurrenceId/help',
       {
         schema: {
+          headers: activeChildHeaders,
           tags: ['help'],
           summary: 'Abre um pedido de ajuda e avisa todos os responsáveis (RN-42 a RN-45)',
           params: z.object({ occurrenceId: z.uuid() }),

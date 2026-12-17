@@ -1,7 +1,7 @@
 import { occurrenceStatuses, periods } from '@app/domain';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { requireChild, requireGuardian } from '../../shared/actor';
+import { activeChildHeaders, requireChild, requireGuardian } from '../../shared/actor';
 import { errorResponseSchema } from '../../shared/http-error';
 import { unwrap } from '../../shared/result';
 import type { TasksUseCases } from './use-cases/tasks-use-cases';
@@ -25,6 +25,7 @@ export function tasksRoutes(deps: { useCases: TasksUseCases }): FastifyPluginAsy
       '/occurrences/:occurrenceId/start',
       {
         schema: {
+          headers: activeChildHeaders,
           tags: ['tasks'],
           summary: 'Inicia a ocorrência (RN-16)',
           params: occurrenceParams,
@@ -44,6 +45,7 @@ export function tasksRoutes(deps: { useCases: TasksUseCases }): FastifyPluginAsy
       '/occurrences/:occurrenceId/steps/:position/complete',
       {
         schema: {
+          headers: activeChildHeaders,
           tags: ['tasks'],
           summary: 'Conclui a próxima etapa da tarefa guiada (RN-19)',
           params: occurrenceParams.extend({ position: z.coerce.number().int().positive() }),
@@ -64,6 +66,7 @@ export function tasksRoutes(deps: { useCases: TasksUseCases }): FastifyPluginAsy
       '/occurrences/:occurrenceId/submit',
       {
         schema: {
+          headers: activeChildHeaders,
           tags: ['tasks'],
           summary: 'Envia a ocorrência; aprova direto no nível Confiança (RN-25 a RN-27)',
           params: occurrenceParams,
@@ -94,6 +97,7 @@ export function tasksRoutes(deps: { useCases: TasksUseCases }): FastifyPluginAsy
       '/occurrences/reorder',
       {
         schema: {
+          headers: activeChildHeaders,
           tags: ['tasks'],
           summary: 'Reordena tarefas de ordem livre do período (RN-22)',
           body: z.object({
@@ -115,6 +119,7 @@ export function tasksRoutes(deps: { useCases: TasksUseCases }): FastifyPluginAsy
       '/choice-groups/:choiceGroupId/choose',
       {
         schema: {
+          headers: activeChildHeaders,
           tags: ['tasks'],
           summary: 'Registra ou troca a escolha do dia (RN-23, RN-24)',
           params: z.object({ choiceGroupId: z.uuid() }),
@@ -166,6 +171,7 @@ export function tasksRoutes(deps: { useCases: TasksUseCases }): FastifyPluginAsy
       '/evidence/upload-url',
       {
         schema: {
+          headers: activeChildHeaders,
           tags: ['tasks'],
           summary: 'URL assinada para enviar a foto de evidência (RN-25)',
           body: z.object({

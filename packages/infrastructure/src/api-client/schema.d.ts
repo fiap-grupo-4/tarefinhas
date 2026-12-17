@@ -1177,7 +1177,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "x-active-child-id"?: string;
+                };
                 path: {
                     occurrenceId: string;
                 };
@@ -1272,7 +1274,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "x-active-child-id"?: string;
+                };
                 path: {
                     occurrenceId: string;
                     position: number;
@@ -1368,7 +1372,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "x-active-child-id"?: string;
+                };
                 path: {
                     occurrenceId: string;
                 };
@@ -1472,7 +1478,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "x-active-child-id"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1573,7 +1581,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "x-active-child-id"?: string;
+                };
                 path: {
                     choiceGroupId: string;
                 };
@@ -1769,7 +1779,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "x-active-child-id"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -2226,7 +2238,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "x-active-child-id"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -2516,7 +2530,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "x-active-child-id"?: string;
+                };
                 path: {
                     occurrenceId: string;
                 };

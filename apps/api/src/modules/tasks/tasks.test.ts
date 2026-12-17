@@ -160,12 +160,24 @@ describe('Guided task flow (B-05, RN-16 to RN-19)', () => {
 
   it('hides occurrences of other children', async () => {
     await setup((ctx) => seedOccurrence(ctx, { childId: ids.childB, familyId: ids.familyB }));
-    const response = await app.inject({
+    for (const action of ['start', 'steps/1/complete', 'submit']) {
+      const response = await app.inject({
+        method: 'POST',
+        url: occurrenceUrl(action),
+        headers: auth.deviceA,
+        payload: {},
+      });
+      expect(response.statusCode).toBe(404);
+      expect(response.json().code).toBe('NOT_FOUND');
+    }
+    const upload = await app.inject({
       method: 'POST',
-      url: occurrenceUrl('start'),
+      url: '/evidence/upload-url',
       headers: auth.deviceA,
+      payload: { occurrenceId: ids.occurrence },
     });
-    expect(response.statusCode).toBe(404);
+    expect(upload.statusCode).toBe(404);
+    expect(upload.json().code).toBe('NOT_FOUND');
   });
 
   it('rejects invalid transitions', async () => {
@@ -236,6 +248,27 @@ describe('I choose (B-16)', () => {
     });
     expect(response.json().code).toBe('CHOICE_LOCKED');
   });
+
+  it('rejects unknown groups and options not planned for the day', async () => {
+    await setup(seedGroup);
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/choice-groups/0a000000-0000-4000-8000-000000000099/choose',
+      headers: auth.deviceA,
+      payload: { day: '2026-12-16', taskId: taskA },
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json().code).toBe('NOT_FOUND');
+
+    const notPlanned = await app.inject({
+      method: 'POST',
+      url: `/choice-groups/${groupId}/choose`,
+      headers: auth.deviceA,
+      payload: { day: '2026-12-16', taskId: ids.task },
+    });
+    expect(notPlanned.statusCode).toBe(400);
+    expect(notPlanned.json().code).toBe('INVALID_CHOICE');
+  });
 });
 
 describe('Free order (RN-22)', () => {
@@ -260,6 +293,31 @@ describe('Free order (RN-22)', () => {
       { id: second, position: 1 },
       { id: first, position: 2 },
     ]);
+  });
+
+  it('rejects orderings that do not match the free-order occurrences of the period', async () => {
+    const free = '0a000000-0000-4000-8000-0000000000b1';
+    await setup((ctx) => {
+      seedOccurrence(ctx, { id: free, freeOrder: true });
+      seedOccurrence(ctx, { id: ids.occurrence });
+    });
+    const withFixedOrder = await app.inject({
+      method: 'POST',
+      url: '/occurrences/reorder',
+      headers: auth.deviceA,
+      payload: { day: '2026-12-16', period: 'MORNING', orderedIds: [free, ids.occurrence] },
+    });
+    expect(withFixedOrder.statusCode).toBe(400);
+    expect(withFixedOrder.json().code).toBe('INVALID_ORDER');
+
+    const wrongPeriod = await app.inject({
+      method: 'POST',
+      url: '/occurrences/reorder',
+      headers: auth.deviceA,
+      payload: { day: '2026-12-16', period: 'NIGHT', orderedIds: [free] },
+    });
+    expect(wrongPeriod.statusCode).toBe(400);
+    expect(wrongPeriod.json().code).toBe('INVALID_ORDER');
   });
 });
 

@@ -112,6 +112,14 @@ describe('Approvals (B-05, RN-28 to RN-31)', () => {
       { occurrenceId: pending, outcome: 'FAILED', errorCode: 'INVALID_TRANSITION' },
       { occurrenceId: unknown, outcome: 'FAILED', errorCode: 'NOT_FOUND' },
     ]);
+    const denied = await app.inject({
+      method: 'POST',
+      url: '/approvals/batch',
+      headers: auth.deviceA,
+      payload: { occurrenceIds: [ids.occurrence] },
+    });
+    expect(denied.statusCode).toBe(403);
+    expect(denied.json().code).toBe('FORBIDDEN');
   });
 
   it('does not let another family decide', async () => {
@@ -145,6 +153,13 @@ describe('Approvals (B-05, RN-28 to RN-31)', () => {
       headers: auth.guardianB,
     });
     expect(other.json()).toHaveLength(0);
+    const denied = await app.inject({
+      method: 'GET',
+      url: '/approvals/history',
+      headers: auth.deviceA,
+    });
+    expect(denied.statusCode).toBe(403);
+    expect(denied.json().code).toBe('FORBIDDEN');
   });
 });
 
@@ -178,5 +193,24 @@ describe('Gamification read endpoints', () => {
       headers: auth.guardianB,
     });
     expect(denied.statusCode).toBe(403);
+  });
+
+  it('denies read access outside the family and to other children', async () => {
+    await setup();
+    for (const url of [
+      `/children/${ids.childA}/points-statement`,
+      `/children/${ids.childA}/progress`,
+    ]) {
+      const otherFamily = await app.inject({ method: 'GET', url, headers: auth.guardianB });
+      expect(otherFamily.statusCode).toBe(403);
+      expect(otherFamily.json().code).toBe('FORBIDDEN');
+    }
+    const otherChild = await app.inject({
+      method: 'GET',
+      url: `/children/${ids.childB}/points-statement`,
+      headers: auth.deviceA,
+    });
+    expect(otherChild.statusCode).toBe(403);
+    expect(otherChild.json().code).toBe('FORBIDDEN');
   });
 });

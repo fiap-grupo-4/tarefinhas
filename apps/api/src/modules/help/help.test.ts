@@ -83,6 +83,50 @@ describe('Help requests (B-14, RN-42 to RN-45)', () => {
     expect(response.json().code).toBe('HELP_NOT_ALLOWED');
   });
 
+  it('is only available for the own occurrences', async () => {
+    context = createTestContext();
+    seedOccurrence(context, { childId: ids.childB, familyId: ids.familyB });
+    ({ app } = await createTestServer(context));
+    const response = await app.inject({
+      method: 'POST',
+      url: `/occurrences/${ids.occurrence}/help`,
+      headers: auth.deviceA,
+    });
+    expect(response.statusCode).toBe(404);
+    expect(response.json().code).toBe('NOT_FOUND');
+  });
+
+  it('does not let another family answer', async () => {
+    await setup();
+    await app.inject({
+      method: 'POST',
+      url: `/occurrences/${ids.occurrence}/help`,
+      headers: auth.deviceA,
+    });
+    const [stored] = [...context.repositories.help.requests.values()];
+    const helpRequestId = '0a000000-0000-4000-8000-000000000202';
+    context.repositories.help.requests.delete(stored!.id);
+    context.repositories.help.requests.set(helpRequestId, { ...stored!, id: helpRequestId });
+
+    const otherFamily = await app.inject({
+      method: 'POST',
+      url: `/help-requests/${helpRequestId}/answer`,
+      headers: auth.guardianB,
+      payload: { answer: 'ON_THE_WAY' },
+    });
+    expect(otherFamily.statusCode).toBe(404);
+    expect(otherFamily.json().code).toBe('NOT_FOUND');
+
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/help-requests/0a000000-0000-4000-8000-000000000299/answer',
+      headers: auth.guardianA,
+      payload: { answer: 'ON_THE_WAY' },
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json().code).toBe('NOT_FOUND');
+  });
+
   it('tells the child that a guardian is on the way', async () => {
     await setup();
     await app.inject({

@@ -84,6 +84,7 @@ describe('Store (B-11, RN-38 to RN-41)', () => {
       headers: auth.guardianA,
     });
     expect(again.statusCode).toBe(409);
+    expect(again.json().code).toBe('INVALID_REDEMPTION_TRANSITION');
   });
 
   it('delivers requested redemptions for the family only', async () => {
@@ -102,6 +103,51 @@ describe('Store (B-11, RN-38 to RN-41)', () => {
       headers: auth.guardianA,
     });
     expect(delivered.json()).toMatchObject({ status: 'DELIVERED', balance: 20 });
+  });
+
+  it('cannot deliver a redemption that is no longer requested', async () => {
+    await setup(100);
+    const { redemptionId } = (await requestRedemption()).json();
+    await app.inject({
+      method: 'POST',
+      url: `/redemptions/${redemptionId}/cancel`,
+      headers: auth.guardianA,
+    });
+    const response = await app.inject({
+      method: 'POST',
+      url: `/redemptions/${redemptionId}/deliver`,
+      headers: auth.guardianA,
+    });
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      code: 'INVALID_REDEMPTION_TRANSITION',
+      details: { status: 'CANCELLED' },
+    });
+  });
+
+  it('does not sell unknown or other-family rewards', async () => {
+    await setup(100);
+    context.repositories.store.rewards.set('0a000000-0000-4000-8000-000000000198', {
+      id: '0a000000-0000-4000-8000-000000000198',
+      familyId: ids.familyB,
+      title: 'Recompensa da família B',
+      icon: 'film',
+      cost: 10,
+      archived: false,
+    });
+    for (const id of [
+      '0a000000-0000-4000-8000-000000000198',
+      '0a000000-0000-4000-8000-000000000199',
+    ]) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/redemptions',
+        headers: auth.deviceA,
+        payload: { rewardId: id },
+      });
+      expect(response.statusCode).toBe(404);
+      expect(response.json().code).toBe('NOT_FOUND');
+    }
   });
 
   it('does not sell archived experiences', async () => {

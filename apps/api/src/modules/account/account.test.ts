@@ -140,6 +140,21 @@ describe('Device pairing (B-04, RN-06)', () => {
     expect(response.json().code).toBe('PAIRING_CODE_EXPIRED');
   });
 
+  it('rate limits repeated redeem attempts', async () => {
+    await setup();
+    let last;
+    for (let attempt = 0; attempt < 11; attempt += 1) {
+      last = await app.inject({
+        method: 'POST',
+        url: '/pairing/redeem',
+        headers: auth.anonymous,
+        payload: { code: 'bad' },
+      });
+    }
+    expect(last!.statusCode).toBe(429);
+    expect(last!.json().code).toBe('RATE_LIMITED');
+  });
+
   it('requires an anonymous session and a child of the family', async () => {
     await setup();
     const { code } = await createCode();
@@ -172,6 +187,31 @@ describe('Device pairing (B-04, RN-06)', () => {
     expect((await context.repositories.account.resolveActor(ids.deviceUserA, true)).role).toBe(
       'UNLINKED',
     );
+  });
+
+  it('only revokes known devices of the own family', async () => {
+    await setup();
+    const url = '/child-devices/0a000000-0000-4000-8000-0000000000e1';
+    context.repositories.account.devices[0]!.id = '0a000000-0000-4000-8000-0000000000e1';
+
+    const otherFamily = await app.inject({ method: 'DELETE', url, headers: auth.guardianB });
+    expect(otherFamily.statusCode).toBe(404);
+    expect(otherFamily.json().code).toBe('NOT_FOUND');
+
+    const missing = await app.inject({
+      method: 'DELETE',
+      url: '/child-devices/0a000000-0000-4000-8000-0000000000e2',
+      headers: auth.guardianA,
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json().code).toBe('NOT_FOUND');
+
+    expect((await app.inject({ method: 'DELETE', url, headers: auth.guardianA })).statusCode).toBe(
+      204,
+    );
+    const again = await app.inject({ method: 'DELETE', url, headers: auth.guardianA });
+    expect(again.statusCode).toBe(404);
+    expect(again.json().code).toBe('NOT_FOUND');
   });
 });
 
@@ -246,6 +286,52 @@ describe('Invites (B-13, RN-03, RN-04)', () => {
     ]);
   });
 
+  it('rejects an invalid email and non-guardian actors', async () => {
+    await setup();
+    const invalid = await app.inject({
+      method: 'POST',
+      url: '/invites',
+      headers: auth.guardianA,
+      payload: { email: 'not-an-email' },
+    });
+    expect(invalid.statusCode).toBe(400);
+    expect(invalid.json().code).toBe('VALIDATION_ERROR');
+    const denied = await app.inject({
+      method: 'POST',
+      url: '/invites',
+      headers: auth.deviceA,
+      payload: {},
+    });
+    expect(denied.statusCode).toBe(403);
+    expect(denied.json().code).toBe('FORBIDDEN');
+  });
+
+  it('only cancels pending invites of the own family', async () => {
+    await setup();
+    await createInvite();
+    context.repositories.account.invites[0]!.id = '0a000000-0000-4000-8000-0000000000f2';
+    const url = '/invites/0a000000-0000-4000-8000-0000000000f2/cancel';
+
+    const otherFamily = await app.inject({ method: 'POST', url, headers: auth.guardianB });
+    expect(otherFamily.statusCode).toBe(404);
+    expect(otherFamily.json().code).toBe('NOT_FOUND');
+
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/invites/0a000000-0000-4000-8000-0000000000f3/cancel',
+      headers: auth.guardianA,
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json().code).toBe('NOT_FOUND');
+
+    expect((await app.inject({ method: 'POST', url, headers: auth.guardianA })).statusCode).toBe(
+      204,
+    );
+    const again = await app.inject({ method: 'POST', url, headers: auth.guardianA });
+    expect(again.statusCode).toBe(409);
+    expect(again.json().code).toBe('INVITE_CANCELLED');
+  });
+
   it('does not let a guardian join a second family', async () => {
     await setup();
     const invite = await createInvite();
@@ -271,6 +357,7 @@ describe('Family deletion (B-18)', () => {
       payload: { pin: '0000' },
     });
     expect(wrong.statusCode).toBe(422);
+    expect(wrong.json().code).toBe('INVALID_PIN');
     const response = await app.inject({
       method: 'DELETE',
       url: '/family',

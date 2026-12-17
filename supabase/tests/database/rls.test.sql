@@ -1,0 +1,229 @@
+begin;
+
+create extension if not exists pgtap with schema extensions;
+set search_path = public, extensions;
+
+select plan(55);
+
+-- Fixture: two families, a guardian each, a paired device for child A1 and an outsider account.
+
+insert into auth.users (id, email, aud, role) values
+  ('11111111-1111-1111-1111-111111111111', 'guardian-a@test.dev', 'authenticated', 'authenticated'),
+  ('22222222-2222-2222-2222-222222222222', 'guardian-b@test.dev', 'authenticated', 'authenticated'),
+  ('33333333-3333-3333-3333-333333333333', null, 'authenticated', 'authenticated'),
+  ('44444444-4444-4444-4444-444444444444', 'outsider@test.dev', 'authenticated', 'authenticated');
+
+insert into public.family (id, name, guardian_pin_hash) values
+  ('aaaaaaaa-0000-0000-0000-000000000000', 'Family A', 'hash-a'),
+  ('bbbbbbbb-0000-0000-0000-000000000000', 'Family B', 'hash-b');
+
+insert into public.guardian (id, family_id, auth_user_id, display_name) values
+  ('aaaaaaaa-1111-0000-0000-000000000000', 'aaaaaaaa-0000-0000-0000-000000000000', '11111111-1111-1111-1111-111111111111', 'Ana'),
+  ('bbbbbbbb-1111-0000-0000-000000000000', 'bbbbbbbb-0000-0000-0000-000000000000', '22222222-2222-2222-2222-222222222222', 'Bia');
+
+insert into public.child (id, family_id, nickname, avatar, school_stage) values
+  ('aaaaaaaa-2222-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000000', 'Lia', 'fox', 'ELEMENTARY_1'),
+  ('aaaaaaaa-2222-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000000', 'Theo', 'owl', 'ELEMENTARY_2'),
+  ('bbbbbbbb-2222-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000000', 'Davi', 'cat', 'ELEMENTARY_1');
+
+insert into public.child_device (id, family_id, child_id, auth_user_id) values
+  ('aaaaaaaa-3333-0000-0000-000000000000', 'aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-2222-0000-0000-000000000001', '33333333-3333-3333-3333-333333333333');
+
+insert into public.task (id, family_id, category_id, title, icon, recurrence, period, confirmation_level, points)
+select v.id, v.family_id, (select id from public.category where family_id is null limit 1), v.title, 'tooth',
+  '{"type":"DAILY"}'::jsonb, 'MORNING', 'GUARDIAN', 10
+from (values
+  ('aaaaaaaa-4444-0000-0000-000000000001'::uuid, 'aaaaaaaa-0000-0000-0000-000000000000'::uuid, 'Task A1'),
+  ('aaaaaaaa-4444-0000-0000-000000000002'::uuid, 'aaaaaaaa-0000-0000-0000-000000000000'::uuid, 'Task A2'),
+  ('bbbbbbbb-4444-0000-0000-000000000001'::uuid, 'bbbbbbbb-0000-0000-0000-000000000000'::uuid, 'Task B1')
+) as v (id, family_id, title);
+
+insert into public.task_assignment (task_id, child_id, family_id) values
+  ('aaaaaaaa-4444-0000-0000-000000000001', 'aaaaaaaa-2222-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000000'),
+  ('aaaaaaaa-4444-0000-0000-000000000002', 'aaaaaaaa-2222-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000000'),
+  ('bbbbbbbb-4444-0000-0000-000000000001', 'bbbbbbbb-2222-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000000');
+
+insert into public.occurrence (id, family_id, task_id, child_id, day, status, points_snapshot, title_snapshot) values
+  ('aaaaaaaa-5555-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-4444-0000-0000-000000000001', 'aaaaaaaa-2222-0000-0000-000000000001', current_date, 'SUBMITTED', 10, 'Task A1'),
+  ('aaaaaaaa-5555-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-4444-0000-0000-000000000002', 'aaaaaaaa-2222-0000-0000-000000000002', current_date, 'PENDING', 10, 'Task A2'),
+  ('bbbbbbbb-5555-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000000', 'bbbbbbbb-4444-0000-0000-000000000001', 'bbbbbbbb-2222-0000-0000-000000000001', current_date, 'SUBMITTED', 10, 'Task B1');
+
+insert into public.points_ledger (family_id, child_id, amount, reason, reference_id) values
+  ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-2222-0000-0000-000000000001', 10, 'CREDIT_APPROVAL', gen_random_uuid()),
+  ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-2222-0000-0000-000000000002', 5, 'CREDIT_APPROVAL', gen_random_uuid());
+
+insert into public.approval_log (family_id, occurrence_id, child_id, guardian_id, decision) values
+  ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-5555-0000-0000-000000000001', 'aaaaaaaa-2222-0000-0000-000000000001', 'aaaaaaaa-1111-0000-0000-000000000000', 'APPROVE');
+
+insert into public.reward (id, family_id, title, icon, cost, archived) values
+  ('aaaaaaaa-6666-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000000', 'Movie night', 'film', 50, false),
+  ('aaaaaaaa-6666-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000000', 'Old reward', 'gift', 20, true),
+  ('bbbbbbbb-6666-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000000', 'Family B reward', 'gift', 10, false);
+
+insert into public.redemption (family_id, reward_id, child_id, title_snapshot, cost_snapshot, status) values
+  ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-6666-0000-0000-000000000001',
+   'aaaaaaaa-2222-0000-0000-000000000001', 'Movie night', 50, 'REQUESTED'),
+  ('bbbbbbbb-0000-0000-0000-000000000000', 'bbbbbbbb-6666-0000-0000-000000000001', 'bbbbbbbb-2222-0000-0000-000000000001',
+   'Other family reward', 10, 'REQUESTED');
+
+insert into public.help_request (family_id, occurrence_id, child_id, status) values
+  ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-5555-0000-0000-000000000001',
+   'aaaaaaaa-2222-0000-0000-000000000001', 'OPEN'),
+  ('bbbbbbbb-0000-0000-0000-000000000000', 'bbbbbbbb-5555-0000-0000-000000000001',
+   'bbbbbbbb-2222-0000-0000-000000000001', 'OPEN');
+
+insert into public.notification (family_id, guardian_id, kind, payload) values
+  ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-1111-0000-0000-000000000000', 'HELP_REQUESTED', '{}'),
+  ('bbbbbbbb-0000-0000-0000-000000000000', 'bbbbbbbb-1111-0000-0000-000000000000', 'HELP_REQUESTED', '{}');
+
+insert into storage.objects (bucket_id, name) values
+  ('evidence', 'aaaaaaaa-0000-0000-0000-000000000000/aaaaaaaa-2222-0000-0000-000000000001/occ/photo.jpg'),
+  ('evidence', 'bbbbbbbb-0000-0000-0000-000000000000/bbbbbbbb-2222-0000-0000-000000000001/occ/photo.jpg');
+
+insert into public.school_event (family_id, child_id, type, title, day) values
+  ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-2222-0000-0000-000000000001', 'EXAM', 'Math exam', current_date),
+  ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-2222-0000-0000-000000000002', 'EVENT', 'School party', current_date);
+
+-- Guardian of family A.
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+
+select is((select count(*) from public.family)::int, 1, 'guardian sees only the own family');
+select is((select count(*) from public.guardian)::int, 1, 'guardian sees only guardians of the own family');
+select is((select count(*) from public.child)::int, 2, 'guardian sees the children of the own family');
+select is((select count(*) from public.task)::int, 2, 'guardian sees the tasks of the own family');
+select is((select count(*) from public.occurrence)::int, 2, 'guardian sees the occurrences of the own family');
+select is((select count(*) from public.preferences)::int, 3, 'guardian sees preferences of every family profile');
+select is((select count(*) from public.my_day)::int, 4, 'my_day lists occurrences and school events of the own family');
+select is((select count(*) from public.confirmation_queue)::int, 1, 'confirmation queue is scoped to the family');
+select is((select count(*) from public.child_balance)::int, 2, 'balances are scoped to the family');
+select is((select count(*) from public.weekly_panel)::int, 2, 'weekly panel is scoped to the family');
+select is((select count(*) from public.child_progress)::int, 10, 'progress lists each skill of each family child');
+select throws_ok(
+  $$insert into public.child (family_id, nickname, avatar, school_stage)
+    values ('bbbbbbbb-0000-0000-0000-000000000000', 'Intruder', 'fox', 'X')$$,
+  '42501', null, 'guardian cannot create a child in another family'
+);
+select throws_ok($$select guardian_pin_hash from public.family$$, '42501', null, 'PIN hash is never readable');
+select throws_ok(
+  $$update public.occurrence set status = 'APPROVED'$$, '42501', null, 'occurrence status is API only'
+);
+select throws_ok(
+  $$insert into public.points_ledger (family_id, child_id, amount, reason, reference_id)
+    values ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-2222-0000-0000-000000000001', 100, 'CREDIT_APPROVAL', gen_random_uuid())$$,
+  '42501', null, 'points ledger is written only by the API'
+);
+select throws_ok($$select * from public.pairing_code$$, '42501', null, 'pairing codes are API only');
+select throws_ok($$select * from public.invite$$, '42501', null, 'invites are API only');
+select throws_ok($$select * from public.digest_log$$, '42501', null, 'digest log is API only');
+select throws_ok($$select * from public.idempotency_key$$, '42501', null, 'idempotency keys are API only');
+select is((select count(*) from public.help_request)::int, 1, 'guardian sees help requests of the own family');
+select is((select count(*) from public.redemption)::int, 1, 'guardian sees redemptions of the own family');
+select is((select count(*) from public.notification)::int, 1, 'guardian sees only own notifications');
+select is(
+  (select count(*) from storage.objects where bucket_id = 'evidence')::int, 1,
+  'guardian reads evidence files only from the own family folder'
+);
+select throws_ok(
+  $$select public.create_family('Second family', 'Ana')$$, '23505', null,
+  'a guardian cannot create a second family'
+);
+
+-- Guardian of family B cannot see nor change family A.
+
+set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
+
+select is(
+  (select count(*) from public.child where family_id = 'aaaaaaaa-0000-0000-0000-000000000000')::int, 0,
+  'other family children are invisible'
+);
+select is(
+  (select count(*) from public.occurrence where family_id = 'aaaaaaaa-0000-0000-0000-000000000000')::int, 0,
+  'other family occurrences are invisible'
+);
+select is(
+  (select count(*) from public.my_day where family_id = 'aaaaaaaa-0000-0000-0000-000000000000')::int, 0,
+  'other family my_day rows are invisible'
+);
+select is(
+  (select count(*) from public.approval_log)::int, 0, 'other family approval history is invisible'
+);
+select is(
+  (select count(*) from public.reward where family_id = 'aaaaaaaa-0000-0000-0000-000000000000')::int, 0,
+  'other family rewards are invisible'
+);
+select is_empty(
+  $$update public.child set nickname = 'Hacked' where family_id = 'aaaaaaaa-0000-0000-0000-000000000000' returning id$$,
+  'other family children cannot be updated'
+);
+select is(
+  (select count(*) from public.help_request where family_id = 'aaaaaaaa-0000-0000-0000-000000000000')::int, 0,
+  'other family help requests are invisible'
+);
+select is(
+  (select count(*) from public.redemption where family_id = 'aaaaaaaa-0000-0000-0000-000000000000')::int, 0,
+  'other family redemptions are invisible'
+);
+select is(
+  (select count(*) from public.notification where family_id = 'aaaaaaaa-0000-0000-0000-000000000000')::int, 0,
+  'other family notifications are invisible'
+);
+
+-- Paired device of child A1.
+
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated","is_anonymous":true}';
+
+select results_eq($$select nickname from public.child$$, $$values ('Lia'::text)$$, 'child sees only the own profile');
+select is((select count(*) from public.task)::int, 1, 'child sees only assigned tasks');
+select is((select count(*) from public.occurrence)::int, 1, 'child sees only own occurrences');
+select is((select count(*) from public.my_day)::int, 2, 'child my_day has own occurrence and school event');
+select is((select count(*) from public.family)::int, 0, 'child cannot read the family');
+select is((select count(*) from public.guardian)::int, 0, 'child cannot read guardians');
+select is((select count(*) from public.child_device)::int, 0, 'child cannot read devices');
+select is((select count(*) from public.preferences)::int, 1, 'child reads only own preferences');
+select is((select count(*) from public.reward)::int, 1, 'child sees only active rewards');
+select is((select count(*) from public.points_ledger)::int, 1, 'child sees only own ledger');
+select lives_ok(
+  $$update public.occurrence set current_step = 1 where id = 'aaaaaaaa-5555-0000-0000-000000000001'$$,
+  'child may update the step progress'
+);
+select throws_ok(
+  $$update public.occurrence set status = 'APPROVED' where id = 'aaaaaaaa-5555-0000-0000-000000000001'$$,
+  '42501', null, 'child cannot change the status'
+);
+select throws_ok(
+  $$select public.create_family('Kid family', 'Kid')$$, '42501', null,
+  'anonymous sessions cannot create families'
+);
+select is((select count(*) from public.help_request)::int, 1, 'child sees own help requests');
+select is((select count(*) from public.redemption)::int, 1, 'child sees own redemptions');
+select is((select count(*) from public.notification)::int, 0, 'child does not see guardian notifications');
+select is(
+  (select count(*) from storage.objects where bucket_id = 'evidence')::int, 1,
+  'child reads evidence files only from the own folder'
+);
+
+-- Outsider without family.
+
+set local request.jwt.claims = '{"sub":"44444444-4444-4444-4444-444444444444","role":"authenticated"}';
+
+select is((select count(*) from public.child)::int, 0, 'outsider sees no children');
+select isnt(public.create_family('New family', 'Carla'), null, 'registered users can create a family');
+
+-- History is append-only and the revoked device loses access.
+
+reset role;
+
+select throws_ok($$update public.points_ledger set amount = 0$$, '42501', null, 'ledger rows cannot be updated');
+select throws_ok($$delete from public.approval_log$$, '42501', null, 'approval log rows cannot be deleted');
+
+update public.child_device set revoked_at = now() where id = 'aaaaaaaa-3333-0000-0000-000000000000';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated","is_anonymous":true}';
+select is((select count(*) from public.occurrence)::int, 0, 'revoked device loses access');
+
+reset role;
+
+select * from finish();
+rollback;

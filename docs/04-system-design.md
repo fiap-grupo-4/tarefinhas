@@ -174,6 +174,7 @@ erDiagram
   FAMILY {
     uuid id PK
     string name
+    string timezone
     string guardian_pin_hash
   }
   GUARDIAN {

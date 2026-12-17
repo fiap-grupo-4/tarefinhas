@@ -7,10 +7,20 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./testing": {
+      "types": "./src/testing/index.ts",
+      "default": "./src/testing/index.ts"
+    },
+    "./testing/contracts": {
+      "types": "./src/testing/contracts/index.ts",
+      "default": "./src/testing/contracts/index.ts"
     }
   },
   "scripts": {
     "lint": "eslint .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -18,7 +28,9 @@
   },
   "devDependencies": {
     "@app/config": "workspace:*",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.39.5",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }

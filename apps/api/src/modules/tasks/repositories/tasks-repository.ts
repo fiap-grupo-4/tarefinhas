@@ -1,0 +1,336 @@
+import type {
+  ChoiceGroup,
+  ConfirmationLevel,
+  DailyChoice,
+  Occurrence,
+  OccurrenceStatus,
+  Period,
+  PlannedOccurrence,
+  Points,
+  Recurrence,
+  Task,
+} from '@app/domain';
+import { sql } from 'kysely';
+import type { DbExecutor } from '../../../shared/db';
+
+export interface OccurrenceRecord {
+  id: string;
+  familyId: string;
+  childId: string;
+  taskId: string;
+  day: string;
+  status: OccurrenceStatus;
+  currentStep: number;
+  position: number;
+  evidencePath?: string | undefined;
+  pointsSnapshot: number;
+  titleSnapshot: string;
+  helpRequested: boolean;
+  confirmationLevel: ConfirmationLevel;
+  stepCount: number;
+  skillId: string;
+  period: Period;
+  freeOrder: boolean;
+}
+
+export interface OccurrencePatch {
+  status?: OccurrenceStatus;
+  currentStep?: number;
+  position?: number;
+  evidencePath?: string;
+  helpRequested?: boolean;
+  submittedAt?: Date;
+  decidedAt?: Date;
+}
+
+export interface TaskAggregate {
+  task: Task;
+  childIds: string[];
+  archivedChildIds: string[];
+}
+
+export interface TasksRepository {
+  familyTimezone(familyId: string): Promise<string | undefined>;
+  findOccurrence(
+    id: string,
+    options?: { forUpdate?: boolean },
+  ): Promise<OccurrenceRecord | undefined>;
+  findOccurrenceByTask(
+    taskId: string,
+    childId: string,
+    day: string,
+  ): Promise<OccurrenceRecord | undefined>;
+  listChildDayOccurrences(childId: string, day: string): Promise<OccurrenceRecord[]>;
+  updateOccurrence(id: string, patch: OccurrencePatch): Promise<void>;
+  findTask(taskId: string): Promise<TaskAggregate | undefined>;
+  listTaskOccurrences(taskId: string, fromDay: string): Promise<Occurrence[]>;
+  insertOccurrences(familyId: string, occurrences: PlannedOccurrence[]): Promise<number>;
+  updateOccurrenceSnapshots(
+    occurrences: Pick<Occurrence, 'id' | 'titleSnapshot' | 'pointsSnapshot'>[],
+  ): Promise<void>;
+  deleteOccurrences(ids: string[]): Promise<void>;
+  findChoiceGroup(id: string): Promise<ChoiceGroup | undefined>;
+  findDailyChoice(groupId: string, childId: string, day: string): Promise<DailyChoice | undefined>;
+  saveDailyChoice(choice: DailyChoice & { familyId: string }): Promise<void>;
+}
+
+const derivedPeriod = sql<Period>`coalesce(t.period, case when t.scheduled_time < time '12:00' then 'MORNING' when t.scheduled_time < time '18:00' then 'AFTERNOON' else 'NIGHT' end)`;
+
+function occurrenceQuery(db: DbExecutor) {
+  return db
+    .selectFrom('occurrence as o')
+    .innerJoin('task as t', 't.id', 'o.taskId')
+    .innerJoin('category as c', 'c.id', 't.categoryId')
+    .select([
+      'o.id',
+      'o.familyId',
+      'o.childId',
+      'o.taskId',
+      'o.day',
+      'o.status',
+      'o.currentStep',
+      'o.position',
+      'o.evidencePath',
+      'o.pointsSnapshot',
+      'o.titleSnapshot',
+      'o.helpRequested',
+      't.confirmationLevel',
+      't.freeOrder',
+      'c.skillId',
+      derivedPeriod.as('period'),
+      sql<number>`(select count(*)::integer from task_step s where s.task_id = t.id)`.as(
+        'stepCount',
+      ),
+    ]);
+}
+
+type OccurrenceRow = Awaited<
+  ReturnType<ReturnType<typeof occurrenceQuery>['executeTakeFirstOrThrow']>
+>;
+
+function toRecord(row: OccurrenceRow): OccurrenceRecord {
+  return {
+    ...row,
+    status: row.status as OccurrenceStatus,
+    confirmationLevel: row.confirmationLevel as ConfirmationLevel,
+    evidencePath: row.evidencePath ?? undefined,
+  };
+}
+
+function toTime(value: string | null): string | undefined {
+  return value ? value.slice(0, 5) : undefined;
+}
+
+export function createTasksRepository(db: DbExecutor): TasksRepository {
+  return {
+    async familyTimezone(familyId) {
+      const row = await db
+        .selectFrom('family')
+        .select('timezone')
+        .where('id', '=', familyId)
+        .executeTakeFirst();
+      return row?.timezone;
+    },
+
+    async findOccurrence(id, options) {
+      let query = occurrenceQuery(db).where('o.id', '=', id);
+      if (options?.forUpdate) query = query.forUpdate();
+      const row = await query.executeTakeFirst();
+      return row ? toRecord(row) : undefined;
+    },
+
+    async findOccurrenceByTask(taskId, childId, day) {
+      const row = await occurrenceQuery(db)
+        .where('o.taskId', '=', taskId)
+        .where('o.childId', '=', childId)
+        .where('o.day', '=', day)
+        .executeTakeFirst();
+      return row ? toRecord(row) : undefined;
+    },
+
+    async listChildDayOccurrences(childId, day) {
+      const rows = await occurrenceQuery(db)
+        .where('o.childId', '=', childId)
+        .where('o.day', '=', day)
+        .execute();
+      return rows.map(toRecord);
+    },
+
+    async updateOccurrence(id, patch) {
+      await db
+        .updateTable('occurrence')
+        .set({ ...patch, updatedAt: sql`now()` })
+        .where('id', '=', id)
+        .execute();
+    },
+
+    async findTask(taskId) {
+      const task = await db
+        .selectFrom('task')
+        .selectAll()
+        .where('id', '=', taskId)
+        .executeTakeFirst();
+      if (!task) return undefined;
+      const [steps, assignments] = await Promise.all([
+        db
+          .selectFrom('taskStep')
+          .selectAll()
+          .where('taskId', '=', taskId)
+          .orderBy('position')
+          .execute(),
+        db
+          .selectFrom('taskAssignment as a')
+          .innerJoin('child as c', 'c.id', 'a.childId')
+          .select(['a.childId', 'c.archived'])
+          .where('a.taskId', '=', taskId)
+          .execute(),
+      ]);
+      return {
+        task: {
+          id: task.id,
+          familyId: task.familyId,
+          categoryId: task.categoryId,
+          choiceGroupId: task.choiceGroupId ?? undefined,
+          schoolEventId: task.schoolEventId ?? undefined,
+          title: task.title,
+          icon: task.icon,
+          steps: steps.map((step) => ({
+            id: step.id,
+            position: step.position,
+            text: step.text,
+            image: step.image ?? undefined,
+          })),
+          recurrence: task.recurrence as unknown as Recurrence,
+          period: (task.period as Period | null) ?? undefined,
+          scheduledTime: toTime(task.scheduledTime),
+          timerMinutes: task.timerMinutes ?? undefined,
+          confirmationLevel: task.confirmationLevel as ConfirmationLevel,
+          points: task.points as Points,
+          freeOrder: task.freeOrder,
+          archived: task.archived,
+        } as Task,
+        childIds: assignments.map((assignment) => assignment.childId),
+        archivedChildIds: assignments
+          .filter((assignment) => assignment.archived)
+          .map((a) => a.childId),
+      };
+    },
+
+    async listTaskOccurrences(taskId, fromDay) {
+      const rows = await db
+        .selectFrom('occurrence')
+        .select([
+          'id',
+          'taskId',
+          'childId',
+          'day',
+          'status',
+          'position',
+          'currentStep',
+          'evidencePath',
+          'pointsSnapshot',
+          'titleSnapshot',
+        ])
+        .where('taskId', '=', taskId)
+        .where('day', '>=', fromDay)
+        .execute();
+      return rows.map((row) => ({
+        ...row,
+        status: row.status as OccurrenceStatus,
+        evidencePath: row.evidencePath ?? undefined,
+        pointsSnapshot: row.pointsSnapshot as Points,
+      })) as Occurrence[];
+    },
+
+    async insertOccurrences(familyId, occurrences) {
+      if (occurrences.length === 0) return 0;
+      const inserted = await db
+        .insertInto('occurrence')
+        .values(
+          occurrences.map((occurrence) => ({
+            familyId,
+            taskId: occurrence.taskId,
+            childId: occurrence.childId,
+            day: occurrence.day,
+            status: occurrence.status,
+            position: occurrence.position,
+            currentStep: occurrence.currentStep,
+            pointsSnapshot: occurrence.pointsSnapshot,
+            titleSnapshot: occurrence.titleSnapshot,
+          })),
+        )
+        .onConflict((oc) => oc.columns(['taskId', 'childId', 'day']).doNothing())
+        .returning('id')
+        .execute();
+      return inserted.length;
+    },
+
+    async updateOccurrenceSnapshots(occurrences) {
+      for (const occurrence of occurrences) {
+        await db
+          .updateTable('occurrence')
+          .set({
+            titleSnapshot: occurrence.titleSnapshot,
+            pointsSnapshot: occurrence.pointsSnapshot,
+            updatedAt: sql`now()`,
+          })
+          .where('id', '=', occurrence.id)
+          .where('status', '=', 'PENDING')
+          .execute();
+      }
+    },
+
+    async deleteOccurrences(ids) {
+      if (ids.length === 0) return;
+      await db
+        .deleteFrom('occurrence')
+        .where('id', 'in', ids)
+        .where('status', '=', 'PENDING')
+        .execute();
+    },
+
+    async findChoiceGroup(id) {
+      const group = await db
+        .selectFrom('choiceGroup')
+        .selectAll()
+        .where('id', '=', id)
+        .executeTakeFirst();
+      if (!group) return undefined;
+      const tasks = await db
+        .selectFrom('task')
+        .select('id')
+        .where('choiceGroupId', '=', id)
+        .where('archived', '=', false)
+        .execute();
+      return {
+        id: group.id,
+        familyId: group.familyId,
+        title: group.title,
+        taskIds: tasks.map((task) => task.id),
+      };
+    },
+
+    async findDailyChoice(groupId, childId, day) {
+      const row = await db
+        .selectFrom('dailyChoice')
+        .select(['choiceGroupId', 'childId', 'day', 'chosenTaskId'])
+        .where('choiceGroupId', '=', groupId)
+        .where('childId', '=', childId)
+        .where('day', '=', day)
+        .executeTakeFirst();
+      return row ?? undefined;
+    },
+
+    async saveDailyChoice(choice) {
+      await db
+        .insertInto('dailyChoice')
+        .values(choice)
+        .onConflict((oc) =>
+          oc
+            .columns(['choiceGroupId', 'childId', 'day'])
+            .doUpdateSet({ chosenTaskId: choice.chosenTaskId, updatedAt: sql`now()` }),
+        )
+        .execute();
+    },
+  };
+}

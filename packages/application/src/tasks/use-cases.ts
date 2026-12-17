@@ -1,0 +1,216 @@
+import {
+  archiveTask,
+  createTask,
+  fail,
+  moveOccurrence,
+  ok,
+  updateTask,
+  type Period,
+  type Task,
+} from '@app/domain';
+import {
+  appError,
+  fromDomain,
+  type IdempotencyKeyFactory,
+  type IdGenerator,
+  type UseCase,
+} from '../shared';
+import type {
+  EvidenceFile,
+  EvidenceUploader,
+  OccurrenceCommandGateway,
+  OccurrenceState,
+  SubmissionResult,
+  TaskRepository,
+  TaskWithAssignments,
+} from './ports';
+
+export type TaskInput = Omit<Task, 'id' | 'familyId' | 'archived'>;
+
+function requireChildren(childIds: string[]) {
+  return childIds.length > 0
+    ? ok(undefined)
+    : fail(appError('INVALID_TASK', 'A task needs at least one child', [{ path: ['childIds'] }]));
+}
+
+export class CreateTask implements UseCase<
+  { familyId: string; task: TaskInput; childIds: string[] },
+  Task
+> {
+  constructor(
+    private readonly deps: {
+      tasks: TaskRepository;
+      commands: OccurrenceCommandGateway;
+      ids: IdGenerator;
+    },
+  ) {}
+
+  async execute(input: { familyId: string; task: TaskInput; childIds: string[] }) {
+    const children = requireChildren(input.childIds);
+    if (!children.success) return children;
+    const task = fromDomain(
+      createTask({
+        ...input.task,
+        id: this.deps.ids.next(),
+        familyId: input.familyId,
+        archived: false,
+      }),
+    );
+    if (!task.success) return task;
+    await this.deps.tasks.save(task.data, input.childIds);
+    const synced = await this.deps.commands.syncTaskOccurrences(task.data.id);
+    return synced.success ? task : synced;
+  }
+}
+
+export class UpdateTask implements UseCase<
+  { taskId: string; changes: Partial<TaskInput>; childIds?: string[] },
+  Task
+> {
+  constructor(
+    private readonly deps: { tasks: TaskRepository; commands: OccurrenceCommandGateway },
+  ) {}
+
+  async execute(input: { taskId: string; changes: Partial<TaskInput>; childIds?: string[] }) {
+    const current = await this.deps.tasks.get(input.taskId);
+    if (!current) return fail(appError('NOT_FOUND', 'Task not found'));
+    const childIds = input.childIds ?? current.childIds;
+    const children = requireChildren(childIds);
+    if (!children.success) return children;
+    const task = fromDomain(updateTask(current.task, input.changes));
+    if (!task.success) return task;
+    await this.deps.tasks.save(task.data, childIds);
+    const synced = await this.deps.commands.syncTaskOccurrences(task.data.id);
+    return synced.success ? task : synced;
+  }
+}
+
+export class ArchiveTask implements UseCase<{ taskId: string }, Task> {
+  constructor(
+    private readonly deps: { tasks: TaskRepository; commands: OccurrenceCommandGateway },
+  ) {}
+
+  async execute(input: { taskId: string }) {
+    const current = await this.deps.tasks.get(input.taskId);
+    if (!current) return fail(appError('NOT_FOUND', 'Task not found'));
+    const archived = archiveTask(current.task);
+    await this.deps.tasks.save(archived, current.childIds);
+    const synced = await this.deps.commands.syncTaskOccurrences(archived.id);
+    return synced.success ? ok(archived) : synced;
+  }
+}
+
+export class ListTasks implements UseCase<{ includeArchived?: boolean }, TaskWithAssignments[]> {
+  constructor(private readonly tasks: TaskRepository) {}
+
+  async execute(input: { includeArchived?: boolean } = {}) {
+    return ok(await this.tasks.list(input));
+  }
+}
+
+export class GetTask implements UseCase<{ taskId: string }, TaskWithAssignments> {
+  constructor(private readonly tasks: TaskRepository) {}
+
+  async execute(input: { taskId: string }) {
+    const task = await this.tasks.get(input.taskId);
+    return task ? ok(task) : fail(appError('NOT_FOUND', 'Task not found'));
+  }
+}
+
+export class StartOccurrence implements UseCase<{ occurrenceId: string }, OccurrenceState> {
+  constructor(
+    private readonly deps: { commands: OccurrenceCommandGateway; keys: IdempotencyKeyFactory },
+  ) {}
+
+  execute(input: { occurrenceId: string }) {
+    return this.deps.commands.start(input.occurrenceId, this.deps.keys.create());
+  }
+}
+
+export class CompleteStep implements UseCase<
+  { occurrenceId: string; position: number },
+  OccurrenceState
+> {
+  constructor(
+    private readonly deps: { commands: OccurrenceCommandGateway; keys: IdempotencyKeyFactory },
+  ) {}
+
+  execute(input: { occurrenceId: string; position: number }) {
+    return this.deps.commands.completeStep(
+      input.occurrenceId,
+      input.position,
+      this.deps.keys.create(),
+    );
+  }
+}
+
+export class SubmitOccurrence implements UseCase<
+  { occurrenceId: string; evidence?: EvidenceFile | undefined },
+  SubmissionResult
+> {
+  constructor(
+    private readonly deps: {
+      commands: OccurrenceCommandGateway;
+      uploader: EvidenceUploader;
+      keys: IdempotencyKeyFactory;
+    },
+  ) {}
+
+  async execute(input: { occurrenceId: string; evidence?: EvidenceFile | undefined }) {
+    let evidencePath: string | undefined;
+    if (input.evidence) {
+      const target = await this.deps.commands.createEvidenceUploadUrl(
+        input.occurrenceId,
+        input.evidence.extension,
+      );
+      if (!target.success) return target;
+      const uploaded = await this.deps.uploader.upload(target.data, input.evidence);
+      if (!uploaded.success) return uploaded;
+      evidencePath = target.data.path;
+    }
+    return this.deps.commands.submit(input.occurrenceId, evidencePath, this.deps.keys.create());
+  }
+}
+
+export class ChooseOption implements UseCase<
+  { choiceGroupId: string; day: string; taskId: string },
+  { chosenTaskId: string; occurrenceId: string }
+> {
+  constructor(
+    private readonly deps: { commands: OccurrenceCommandGateway; keys: IdempotencyKeyFactory },
+  ) {}
+
+  execute(input: { choiceGroupId: string; day: string; taskId: string }) {
+    return this.deps.commands.choose(
+      input.choiceGroupId,
+      { day: input.day, taskId: input.taskId },
+      this.deps.keys.create(),
+    );
+  }
+}
+
+export interface ReorderInput {
+  day: string;
+  period: Period;
+  orderedIds: string[];
+  move?: { id: string; direction: 'UP' | 'DOWN' } | undefined;
+}
+
+export class ReorderTasks implements UseCase<ReorderInput, { id: string; position: number }[]> {
+  constructor(
+    private readonly deps: { commands: OccurrenceCommandGateway; keys: IdempotencyKeyFactory },
+  ) {}
+
+  async execute(input: ReorderInput) {
+    const orderedIds = input.move
+      ? moveOccurrence(input.orderedIds, input.move.id, input.move.direction)
+      : input.orderedIds;
+    if (new Set(orderedIds).size !== orderedIds.length || orderedIds.length === 0) {
+      return fail(appError('INVALID_ORDER', 'Order must list each task once'));
+    }
+    return this.deps.commands.reorder(
+      { day: input.day, period: input.period, orderedIds },
+      this.deps.keys.create(),
+    );
+  }
+}

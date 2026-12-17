@@ -49,12 +49,26 @@ pnpm db:reset
 pnpm db:stop
 pnpm exec supabase migration new migration_name
 pnpm db:types
+pnpm db:test
+pnpm db:types:api
 ```
 
-Domínio com cobertura:
+API (Swagger em `/docs`, contratos e integração):
+
+```sh
+pnpm --filter @app/api run openapi:export
+pnpm generate:api-client
+pnpm --filter @app/api run test:integration
+pnpm --filter @app/infrastructure run test:integration
+```
+
+O seed (`supabase/seed.sql`) cria a família de demonstração com login `ana@demo.dev` / `demo1234`. As suítes de integração exigem o Supabase local de pé e aplicado com `pnpm db:reset`.
+
+Domínio e application com cobertura:
 
 ```sh
 pnpm --filter @app/domain run test:coverage
+pnpm --filter @app/application run test:coverage
 ```
 
 ## Convenções
@@ -64,6 +78,11 @@ pnpm --filter @app/domain run test:coverage
 - Rotas web atuais usam grupos `(public)`, `(family)` e `(child)`.
 - Pacotes internos exportam TypeScript diretamente de `src`; `@app/tokens` é a exceção e gera `dist/tokens.css` e `dist/tokens.json` antes dos consumidores.
 - Domínio não depende de outros pacotes; `application` só depende de `domain`; `infrastructure` depende de `application` e `domain`; pacotes nunca dependem de aplicações.
+- Módulos de negócio em inglês, iguais nos três pacotes e na API: `account`, `children`, `tasks`, `confirmation`, `dashboard`, `gamification`, `store`, `school-calendar`, `help`, `alerts`, `settings` (a API tem também `jobs`). Cada módulo expõe sua API pública por `index.ts`; imports profundos entre módulos são bloqueados por lint e teste de arquitetura.
+- `application` implementa as portas dos clientes; `@app/application/testing` (`createUseCases`, `InMemoryBackend`, `createSampleFamily`, suítes de contrato em `testing/contracts`) permite montar os apps sem backend e verifica adaptadores da infra.
+- `infrastructure` implementa as portas: leituras e CRUD simples via `supabase-js` com RLS, comandos sensíveis via cliente tipado gerado do OpenAPI (`src/api-client/`). `createInfrastructure({ supabaseUrl, supabasePublishableKey, apiUrl, storage? })` monta portas e casos de uso.
+- A API usa Kysely + `pg` com transações reais (`SELECT ... FOR UPDATE`) e exige `Idempotency-Key` nos comandos sensíveis. O cliente envia `X-Active-Child-Id` quando o modo criança está ativo.
+- Jobs agendados chamam `POST /jobs/*` com o cabeçalho `X-Jobs-Secret`; o agendador é o workflow `scheduled-jobs.yml` (GitHub Actions cron). Jobs são idempotentes.
 - Componentes visuais usam somente tokens semânticos. `ui-web` e `ui-native` não dependem do domínio.
 - Telas ficam em `modules`; rotas importam apenas a API pública do módulo. `modules` não acessam Supabase nem `fetch`.
 - Migrations pertencem à trilha Backend e recebem timestamp do Supabase CLI.

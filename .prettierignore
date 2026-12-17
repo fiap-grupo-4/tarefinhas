@@ -9,3 +9,7 @@ CHANGELOG.md
 docs/
 **/next-env.d.ts
 **/.rnstorybook/storybook.requires.ts
+packages/infrastructure/src/database.types.ts
+packages/infrastructure/src/api-client/openapi.json
+packages/infrastructure/src/api-client/schema.d.ts
+apps/api/src/shared/db-schema.ts

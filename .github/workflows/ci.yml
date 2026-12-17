@@ -45,3 +45,46 @@ jobs:
         run: pnpm exec turbo run lint typecheck test build --affected --output-logs=errors-only
         env:
           TURBO_TELEMETRY_DISABLED: '1'
+
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Start Supabase, apply migrations and seed
+        run: pnpm exec supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,realtime
+
+      - name: Run RLS tests
+        run: pnpm db:test
+
+      - name: Verify generated database types
+        run: |
+          pnpm db:types
+          pnpm --filter @app/api exec kysely-codegen --dialect postgres --url postgresql://postgres:postgres@127.0.0.1:54322/postgres --include-pattern "public.*" --date-parser string --camel-case --out-file src/shared/db-schema.ts --verify
+          git diff --exit-code -- packages/infrastructure/src/database.types.ts
+
+      - name: Verify generated API client
+        run: |
+          pnpm --filter @app/api run openapi:export
+          pnpm --filter @app/infrastructure run generate:api-client
+          git diff --exit-code -- packages/infrastructure/src/api-client/openapi.json packages/infrastructure/src/api-client/schema.d.ts
+
+      - name: Stop Supabase
+        if: always()
+        run: pnpm exec supabase stop --no-backup

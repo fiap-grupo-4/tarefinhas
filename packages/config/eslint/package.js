@@ -1,4 +1,5 @@
 import { base } from './base.js';
+import { internalModulesPlugin } from './internal-modules.js';
 
 const packageNames = [
   'application',
@@ -13,7 +14,7 @@ const packageNames = [
 ];
 const applicationNames = ['api', 'mobile', 'web'];
 
-export function createPackageConfig({ name, allow = [] }) {
+export function createPackageConfig({ name, allow = [], internalModules = true }) {
   const disallowed = [
     ...packageNames.filter((entry) => entry !== name && !allow.includes(entry)),
     ...applicationNames,
@@ -22,7 +23,9 @@ export function createPackageConfig({ name, allow = [] }) {
     ...base,
     {
       files: ['src/**/*.{ts,tsx}'],
+      plugins: { 'internal-modules': internalModulesPlugin },
       rules: {
+        ...(internalModules ? { 'internal-modules/internal-module-boundaries': 'error' } : {}),
         'no-restricted-imports': [
           'error',
           {

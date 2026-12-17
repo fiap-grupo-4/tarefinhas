@@ -66,7 +66,7 @@ Políticas por tabela:
 
 Tabelas das duas últimas linhas só recebem escrita da API, que usa a chave de serviço. Mudança de estado da ocorrência (`status`) também é exclusiva da API.
 
-Toda migration que cria tabela deve ativar RLS e incluir teste com duas famílias, verificando que uma não enxerga a outra.
+Toda migration que cria tabela deve ativar RLS e incluir teste com duas famílias, verificando que uma não enxerga a outra. A suíte pgTAP em `supabase/tests/database/` roda no job `database` do CI em cada PR e push na `main` (Supabase local + `supabase db reset` + `supabase test db`), e o mesmo job verifica que `database.types.ts`, o `db-schema.ts` da API e o cliente OpenAPI estão atualizados. O seed de demonstração (`supabase/seed.sql`) cria a família demo com login `ana@demo.dev` / `demo1234`.
 
 ## API Node.js
 
@@ -79,14 +79,20 @@ apps/api/
     plugins/
       auth.ts                   valida JWT do Supabase e monta o contexto (família, papel, criança)
       idempotency.ts            cabeçalho Idempotency-Key
+    plugins/
+      jobs-auth.ts              segredo X-Jobs-Secret das rotas /jobs/*
+      swagger.ts                OpenAPI + Swagger UI em /docs (fora de produção)
+      rate-limit.ts             limite por usuário nas rotas de comando
     modules/
-      conta/                    convites, pareamento, PIN, exclusão de conta
-      confirmacao/              enviar, aprovar, devolver, lote
-      gamificacao/              crédito de pontos, habilidades, conquistas
-      loja/                     solicitar, entregar, cancelar troca
-      ajuda/                    abrir e responder pedido de ajuda
-      alertas/                  push imediato e resumo diário
-      agendamentos/             gerar ocorrências, fechar o dia
+      account/                  convites, pareamento, PIN, exclusão da família
+      tasks/                    comandos de ocorrência, evidência, escolha, reordenação
+      confirmation/             enviar, aprovar, devolver, lote, histórico
+      gamification/             extrato de pontos e progresso da criança
+      store/                    solicitar, entregar, cancelar troca
+      school-calendar/          eventos escolares
+      help/                     abrir e responder pedido de ajuda
+      alerts/                   push imediato e resumo diário
+      jobs/                     gerar ocorrências, fechar o dia, resumo diário
         (em cada módulo)
         routes.ts               HTTP: validação de entrada e saída
         use-cases/              orquestração, usa packages/domain
@@ -94,8 +100,10 @@ apps/api/
         index.ts
     shared/
       events.ts                 barramento de eventos de domínio em memória
-      db.ts                     conexão e transações
+      db.ts                     conexão Kysely + pg e transações
 ```
+
+Os módulos usam os mesmos nomes em inglês em `packages/domain`, `packages/application` e `apps/api`. O acesso ao banco usa Kysely sobre `pg` (conexão direta), o que permite transações reais com `SELECT ... FOR UPDATE` nos comandos sensíveis. O Swagger UI em `/docs` é gerado dos schemas Zod e fica habilitado fora de produção ou com `ENABLE_API_DOCS=true`; `pnpm --filter @app/api run openapi:export` grava o contrato em `packages/infrastructure/src/api-client/openapi.json`, e `pnpm generate:api-client` regenera os tipos do cliente.
 
 A API segue a mesma Clean Architecture dos clientes: rotas (adaptador de entrada) → casos de uso → domínio; repositórios e push são adaptadores de saída. As regras de `packages/domain` (máquina de estados, política de pontos) são as mesmas usadas nos clientes.
 
@@ -128,7 +136,7 @@ Todas as rotas exigem `Authorization: Bearer <JWT do Supabase>`, exceto `/health
 | `POST /jobs/daily-digest` | Agendador | Envia resumos | RN-49 |
 | `GET /health` | Público | Verificação de disponibilidade | |
 
-Rotas `/jobs/*` exigem um segredo próprio do agendador. O contrato é descrito em OpenAPI gerado a partir dos esquemas de validação; o cliente HTTP tipado em `packages/infrastructure` é gerado a partir dele.
+Rotas `/jobs/*` exigem um segredo próprio do agendador (`X-Jobs-Secret`). O agendador é o workflow `.github/workflows/scheduled-jobs.yml` do GitHub Actions, que chama `/jobs/generate-occurrences`, `/jobs/close-day` e `/jobs/daily-digest` nos horários definidos; os jobs são idempotentes, o que tolera atrasos do cron. O contrato é descrito em OpenAPI gerado a partir dos esquemas de validação; o cliente HTTP tipado em `packages/infrastructure` é gerado a partir dele.
 
 ### Transação de aprovação
 

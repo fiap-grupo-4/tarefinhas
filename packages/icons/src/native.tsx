@@ -66,6 +66,16 @@ import {
   Utensils,
   WashingMachine,
   X,
+  Volume2,
+  RotateCcw,
+  GraduationCap,
+  LayoutDashboard,
+  List,
+  Repeat,
+  SlidersHorizontal,
+  CircleCheck,
+  CircleAlert,
+  WifiOff,
   type LucideIcon,
 } from 'lucide-react-native';
 import type { IconName } from './names';
@@ -139,6 +149,16 @@ const icons: Record<IconName, LucideIcon> = {
   sun: Sun,
   sunrise: Sunrise,
   moon: Moon,
+  'volume-2': Volume2,
+  'rotate-ccw': RotateCcw,
+  'graduation-cap': GraduationCap,
+  'layout-dashboard': LayoutDashboard,
+  'list': List,
+  'repeat': Repeat,
+  'sliders-horizontal': SlidersHorizontal,
+  'circle-check': CircleCheck,
+  'circle-alert': CircleAlert,
+  'wifi-off': WifiOff,
 };
 
 export function Icon({ name, size = 24, color, accessibilityLabel, testID }: IconProps) {

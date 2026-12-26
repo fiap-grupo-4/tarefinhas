@@ -41,7 +41,9 @@ export function ChoiceCard({
           <Text style={[textStyle('caption', theme), styles.description]}>{description}</Text>
         ) : null}
       </View>
-      {orderLabel ? <Text style={[textStyle('label', theme, 'bold'), styles.order]}>{orderLabel}</Text> : null}
+      {orderLabel ? (
+        <Text style={[textStyle('label', theme, 'bold'), styles.order]}>{orderLabel}</Text>
+      ) : null}
       {onMoveUp || onMoveDown ? (
         <View style={styles.movers}>
           {onMoveUp ? (

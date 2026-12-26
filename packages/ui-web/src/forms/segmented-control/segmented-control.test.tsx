@@ -24,7 +24,12 @@ describe('SegmentedControl', () => {
   it('calls onValueChange when an option is picked', async () => {
     const onValueChange = vi.fn();
     render(
-      <SegmentedControl label="Choice" value="ONE" options={options} onValueChange={onValueChange} />,
+      <SegmentedControl
+        label="Choice"
+        value="ONE"
+        options={options}
+        onValueChange={onValueChange}
+      />,
     );
 
     await userEvent.click(screen.getByRole('radio', { name: 'Two' }));
@@ -34,7 +39,12 @@ describe('SegmentedControl', () => {
   it('moves selection with arrow keys', async () => {
     const onValueChange = vi.fn();
     render(
-      <SegmentedControl label="Choice" value="ONE" options={options} onValueChange={onValueChange} />,
+      <SegmentedControl
+        label="Choice"
+        value="ONE"
+        options={options}
+        onValueChange={onValueChange}
+      />,
     );
 
     screen.getByRole('radio', { name: 'One' }).focus();

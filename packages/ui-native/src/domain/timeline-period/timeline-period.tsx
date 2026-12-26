@@ -21,7 +21,10 @@ export function TimelinePeriod({
     <View style={styles.container} testID={testID}>
       <View style={[styles.header, { backgroundColor: background }]}>
         <InnerIcon name={periodIcons[period]} color={theme.colors.text.default} />
-        <Text style={[textStyle('subtitle', theme, 'black'), styles.label]} accessibilityRole="header">
+        <Text
+          style={[textStyle('subtitle', theme, 'black'), styles.label]}
+          accessibilityRole="header"
+        >
           {label}
         </Text>
         {summaryLabel ? (

@@ -22,7 +22,11 @@ export function TabBar({ items, activeKey, onChange, accessibilityLabel, testID 
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             accessibilityLabel={item.label}
-            style={({ pressed }) => [styles.item, active && styles.active, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.item,
+              active && styles.active,
+              pressed && styles.pressed,
+            ]}
           >
             <View>
               <InnerIcon name={item.iconName as IconName} color={color} />
@@ -34,7 +38,9 @@ export function TabBar({ items, activeKey, onChange, accessibilityLabel, testID 
                 </View>
               ) : null}
             </View>
-            <Text style={[textStyle('caption', theme, active ? 'extrabold' : 'semibold'), { color }]}>
+            <Text
+              style={[textStyle('caption', theme, active ? 'extrabold' : 'semibold'), { color }]}
+            >
               {item.label}
             </Text>
           </Pressable>

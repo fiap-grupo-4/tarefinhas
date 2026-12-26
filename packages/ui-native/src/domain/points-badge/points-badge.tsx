@@ -12,7 +12,10 @@ export function PointsBadge({ points, accessibilityLabel, testID }: PointsBadgeP
   return (
     <View style={styles.badge} accessibilityLabel={accessibilityLabel} testID={testID}>
       <InnerIcon name="star" size={18} color={theme.colors.accent.points} />
-      <Text style={[textStyle('caption', theme, 'bold'), styles.points]} accessibilityElementsHidden>
+      <Text
+        style={[textStyle('caption', theme, 'bold'), styles.points]}
+        accessibilityElementsHidden
+      >
         {points}
       </Text>
     </View>

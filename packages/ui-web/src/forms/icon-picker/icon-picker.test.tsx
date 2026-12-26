@@ -20,7 +20,12 @@ describe('IconPicker', () => {
   it('calls onValueChange when an icon is picked', async () => {
     const onValueChange = vi.fn();
     render(
-      <IconPicker label="Task icon" value="star" options={[...options]} onValueChange={onValueChange} />,
+      <IconPicker
+        label="Task icon"
+        value="star"
+        options={[...options]}
+        onValueChange={onValueChange}
+      />,
     );
 
     await userEvent.click(screen.getByRole('radio', { name: 'gift' }));

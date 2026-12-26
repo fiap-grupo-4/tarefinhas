@@ -30,7 +30,9 @@ export function HelpButton({
       testID={testID}
     >
       <InnerIcon name="circle-help" color={theme.colors.action.onHelp} />
-      {label ? <Text style={[textStyle('label', theme, actionWeight(theme)), styles.label]}>{label}</Text> : null}
+      {label ? (
+        <Text style={[textStyle('label', theme, actionWeight(theme)), styles.label]}>{label}</Text>
+      ) : null}
     </Pressable>
   );
 }

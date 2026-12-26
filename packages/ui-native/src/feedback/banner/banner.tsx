@@ -27,12 +27,11 @@ export function Banner({
       accessibilityLiveRegion={tone === 'danger' || tone === 'warning' ? 'assertive' : 'polite'}
       testID={testID}
     >
-      <InnerIcon
-        name={(iconName as IconName | undefined) ?? toneIcons[tone]}
-        color={color}
-      />
+      <InnerIcon name={(iconName as IconName | undefined) ?? toneIcons[tone]} color={color} />
       <View style={styles.content}>
-        {title ? <Text style={[textStyle('label', theme, 'extrabold'), styles.title]}>{title}</Text> : null}
+        {title ? (
+          <Text style={[textStyle('label', theme, 'extrabold'), styles.title]}>{title}</Text>
+        ) : null}
         <Text style={[textStyle('body', theme, 'semibold'), styles.message]}>{message}</Text>
         {actionLabel && onAction ? (
           <Button label={actionLabel} onPress={onAction} variant="secondary" />

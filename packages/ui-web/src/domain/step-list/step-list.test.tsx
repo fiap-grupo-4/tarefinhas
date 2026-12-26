@@ -27,18 +27,14 @@ describe('StepList', () => {
 
   it('toggles a step when pressed', async () => {
     const onToggleStep = vi.fn();
-    render(
-      <StepList steps={steps} onToggleStep={onToggleStep} accessibilityLabel="Task steps" />,
-    );
+    render(<StepList steps={steps} onToggleStep={onToggleStep} accessibilityLabel="Task steps" />);
 
     await userEvent.click(screen.getByRole('button', { name: /rinse/i }));
     expect(onToggleStep).toHaveBeenCalledWith('c');
   });
 
   it('exposes pressed state for done steps', () => {
-    render(
-      <StepList steps={steps} onToggleStep={() => {}} accessibilityLabel="Task steps" />,
-    );
+    render(<StepList steps={steps} onToggleStep={() => {}} accessibilityLabel="Task steps" />);
 
     const done = screen.getByRole('button', { name: /wet the toothbrush/i });
     expect(done.getAttribute('aria-pressed')).toBe('true');

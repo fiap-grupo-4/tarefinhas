@@ -21,7 +21,13 @@ export function Stepper({
   const canIncrease = !disabled && value + step <= max;
 
   return (
-    <FieldShell label={label} error={error} helperText={helperText} required={required} mode="group">
+    <FieldShell
+      label={label}
+      error={error}
+      helperText={helperText}
+      required={required}
+      mode="group"
+    >
       {({ describedBy }) => (
         <div className={styles.stepper} aria-describedby={describedBy} data-testid={testID}>
           <button

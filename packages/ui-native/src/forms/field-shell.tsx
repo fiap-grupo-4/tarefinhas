@@ -13,7 +13,13 @@ interface FieldShellProps {
   children: ReactNode;
 }
 
-export function FieldShell({ label, error, helperText, required = false, children }: FieldShellProps) {
+export function FieldShell({
+  label,
+  error,
+  helperText,
+  required = false,
+  children,
+}: FieldShellProps) {
   const theme = useUiTheme();
   const styles = createFieldShellStyles(theme);
 

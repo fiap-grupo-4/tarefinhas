@@ -31,19 +31,17 @@ describe('TextField', () => {
   });
 
   it('announces errors', async () => {
-    await render(
-      <TextField label="Name" value="" onChangeText={() => {}} error="Required" />,
-      { wrapper: Wrapper },
-    );
+    await render(<TextField label="Name" value="" onChangeText={() => {}} error="Required" />, {
+      wrapper: Wrapper,
+    });
 
     expect(screen.getByText('Required')).toBeTruthy();
   });
 
   it('uses secure entry when requested', async () => {
-    await render(
-      <TextField label="PIN" value="" onChangeText={() => {}} secureTextEntry />,
-      { wrapper: Wrapper },
-    );
+    await render(<TextField label="PIN" value="" onChangeText={() => {}} secureTextEntry />, {
+      wrapper: Wrapper,
+    });
 
     expect(screen.getByLabelText('PIN').props.secureTextEntry).toBe(true);
   });

@@ -19,7 +19,13 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-export function ThemeProvider({ area = 'guardian', children }: { area?: Area; children: ReactNode }) {
+export function ThemeProvider({
+  area = 'guardian',
+  children,
+}: {
+  area?: Area;
+  children: ReactNode;
+}) {
   const [preferences, setPreferences] = useState<ThemePreferences>({});
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [system, setSystem] = useState<Omit<SystemPreferences, 'colorScheme'>>({});

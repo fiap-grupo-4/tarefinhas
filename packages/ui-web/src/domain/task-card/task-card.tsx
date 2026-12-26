@@ -35,10 +35,7 @@ export function TaskCard({
         </span>
       </span>
       {actionLabel && onAction ? (
-        <span
-          className={styles.action}
-          onClick={(event) => event.stopPropagation()}
-        >
+        <span className={styles.action} onClick={(event) => event.stopPropagation()}>
           <Button label={actionLabel} onPress={onAction} />
         </span>
       ) : null}

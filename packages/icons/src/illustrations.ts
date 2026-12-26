@@ -1,4 +1,5 @@
-export type IllustrationFill = 'none' | 'ink' | 'card' | 'lavender' | 'mint' | 'peach' | 'vanilla' | 'rose';
+export type IllustrationFill =
+  'none' | 'ink' | 'card' | 'lavender' | 'mint' | 'peach' | 'vanilla' | 'rose';
 
 export type IllustrationShape =
   | { kind: 'path'; d: string; fill?: IllustrationFill; stroke?: boolean }

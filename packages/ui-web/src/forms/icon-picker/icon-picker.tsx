@@ -25,7 +25,13 @@ export function IconPicker({
   };
 
   return (
-    <FieldShell label={label} error={error} helperText={helperText} required={required} mode="group">
+    <FieldShell
+      label={label}
+      error={error}
+      helperText={helperText}
+      required={required}
+      mode="group"
+    >
       {({ labelId, describedBy }) => (
         <div
           role="radiogroup"

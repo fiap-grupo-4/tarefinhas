@@ -42,7 +42,9 @@ export function Button({
       {loading ? <ActivityIndicator color={contentColor} /> : null}
       {!loading && iconName ? <InnerIcon name={iconName} color={contentColor} /> : null}
       {label ? (
-        <Text style={[textStyle('label', theme, actionWeight(theme)), { color: contentColor }]}>{label}</Text>
+        <Text style={[textStyle('label', theme, actionWeight(theme)), { color: contentColor }]}>
+          {label}
+        </Text>
       ) : null}
     </Pressable>
   );

@@ -2,8 +2,7 @@ import type { IconName } from '@app/icons';
 import type { ReactNode } from 'react';
 import type { BaseProps, ContainerProps, SpaceToken, SurfaceTone } from './common';
 
-export type TextVariant =
-  'display' | 'title' | 'subtitle' | 'body' | 'label' | 'caption';
+export type TextVariant = 'display' | 'title' | 'subtitle' | 'body' | 'label' | 'caption';
 
 export interface TextProps extends BaseProps {
   children: ReactNode;

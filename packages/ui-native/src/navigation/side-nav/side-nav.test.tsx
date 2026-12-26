@@ -16,7 +16,13 @@ const groups = [
     label: 'Day to day',
     items: [
       { key: 'dashboard', label: 'Dashboard', iconName: 'layout-dashboard' },
-      { key: 'queue', label: 'Confirmations', iconName: 'circle-check', count: 3, countLabel: 'waiting' },
+      {
+        key: 'queue',
+        label: 'Confirmations',
+        iconName: 'circle-check',
+        count: 3,
+        countLabel: 'waiting',
+      },
     ],
   },
 ];
@@ -25,7 +31,12 @@ describe('SideNav', () => {
   it('changes selection and labels counters', async () => {
     const onChange = jest.fn();
     await render(
-      <SideNav groups={groups} activeKey="dashboard" onChange={onChange} accessibilityLabel="Guardians" />,
+      <SideNav
+        groups={groups}
+        activeKey="dashboard"
+        onChange={onChange}
+        accessibilityLabel="Guardians"
+      />,
       { wrapper: Wrapper },
     );
     fireEvent.press(screen.getByLabelText('Confirmations, 3 waiting'));

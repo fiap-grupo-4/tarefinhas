@@ -32,9 +32,7 @@ export function EmptyState({
       {description ? (
         <Text style={[textStyle('body', theme), styles.description]}>{description}</Text>
       ) : null}
-      {actionLabel && onAction ? (
-        <Button label={actionLabel} onPress={onAction} />
-      ) : null}
+      {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} /> : null}
     </View>
   );
 }

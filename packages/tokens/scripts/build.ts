@@ -52,7 +52,8 @@ function themeDeclarations(key: ThemeKey, indent = '  '): string {
 const themeSelectors: Record<ThemeKey, string> = {
   'light-standard': ":root, [data-theme='light'][data-contrast='standard']",
   'dark-standard': "[data-theme='dark'][data-contrast='standard']",
-  'light-high': ":root:not([data-theme])[data-contrast='high'], [data-theme='light'][data-contrast='high']",
+  'light-high':
+    ":root:not([data-theme])[data-contrast='high'], [data-theme='light'][data-contrast='high']",
   'dark-high': "[data-theme='dark'][data-contrast='high']",
 };
 
@@ -125,9 +126,15 @@ const css = [
   block(':root', `  font-size: 100%;\n${rootVariables}`),
   ...themeKeys.map((key) => block(themeSelectors[key], themeDeclarations(key))),
   '@media (prefers-color-scheme: dark) {\n' +
-    block(":root:not([data-theme])", `    color-scheme: dark;\n${themeDeclarations('dark-standard', '    ')}`).replace(/^/gm, '  ') +
+    block(
+      ':root:not([data-theme])',
+      `    color-scheme: dark;\n${themeDeclarations('dark-standard', '    ')}`,
+    ).replace(/^/gm, '  ') +
     '\n' +
-    block(":root:not([data-theme])[data-contrast='high']", themeDeclarations('dark-high', '    ')).replace(/^/gm, '  ') +
+    block(
+      ":root:not([data-theme])[data-contrast='high']",
+      themeDeclarations('dark-high', '    '),
+    ).replace(/^/gm, '  ') +
     '\n}',
   block(":root, [data-area='guardian'], [data-theme], [data-contrast]", areaMapping('guardian')),
   block(

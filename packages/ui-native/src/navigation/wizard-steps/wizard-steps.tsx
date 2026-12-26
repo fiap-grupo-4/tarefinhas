@@ -66,11 +66,7 @@ export function WizardSteps({ steps, accessibilityLabel, testID }: WizardStepsPr
           >
             {index > 0 ? <View style={styles.connector} /> : null}
             <View
-              style={[
-                styles.number,
-                done && styles.numberDone,
-                current && styles.numberCurrent,
-              ]}
+              style={[styles.number, done && styles.numberDone, current && styles.numberCurrent]}
             >
               {done ? (
                 <InnerIcon name="check" size={18} color={theme.colors.feedback.success} />

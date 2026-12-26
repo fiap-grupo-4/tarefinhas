@@ -33,7 +33,12 @@ describe('ListItem', () => {
 
   it('has no accessibility violations', async () => {
     const { container } = render(
-      <ListItem title="Brush teeth" description="Morning" leadingIconName="bath" onPress={() => {}} />,
+      <ListItem
+        title="Brush teeth"
+        description="Morning"
+        leadingIconName="bath"
+        onPress={() => {}}
+      />,
     );
     expect(await axe.run(container)).toHaveNoViolations();
   });

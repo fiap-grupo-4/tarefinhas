@@ -42,9 +42,7 @@ export function TaskCard({
           ) : null}
         </View>
       </View>
-      {actionLabel && onAction ? (
-        <Button label={actionLabel} onPress={onAction} />
-      ) : null}
+      {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} /> : null}
     </>
   );
 

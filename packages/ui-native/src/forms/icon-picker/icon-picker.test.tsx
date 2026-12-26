@@ -27,7 +27,12 @@ describe('IconPicker', () => {
   it('calls onValueChange when an icon is picked', async () => {
     const onValueChange = jest.fn();
     await render(
-      <IconPicker label="Task icon" value="star" options={[...options]} onValueChange={onValueChange} />,
+      <IconPicker
+        label="Task icon"
+        value="star"
+        options={[...options]}
+        onValueChange={onValueChange}
+      />,
       { wrapper: Wrapper },
     );
 

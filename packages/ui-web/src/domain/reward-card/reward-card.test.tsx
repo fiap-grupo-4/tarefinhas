@@ -7,7 +7,13 @@ import { RewardCard } from './reward-card';
 describe('RewardCard', () => {
   it('renders title and cost label', () => {
     render(
-      <RewardCard title="Movie night" cost={100} costLabel="100 pts" requestLabel="Ask" onRequest={() => {}} />,
+      <RewardCard
+        title="Movie night"
+        cost={100}
+        costLabel="100 pts"
+        requestLabel="Ask"
+        onRequest={() => {}}
+      />,
     );
 
     expect(screen.getByText('Movie night')).toBeDefined();
@@ -17,7 +23,13 @@ describe('RewardCard', () => {
   it('calls onRequest from the request button', async () => {
     const onRequest = vi.fn();
     render(
-      <RewardCard title="Movie night" cost={100} costLabel="100 pts" requestLabel="Ask" onRequest={onRequest} />,
+      <RewardCard
+        title="Movie night"
+        cost={100}
+        costLabel="100 pts"
+        requestLabel="Ask"
+        onRequest={onRequest}
+      />,
     );
 
     await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
@@ -43,7 +55,13 @@ describe('RewardCard', () => {
 
   it('has no accessibility violations', async () => {
     const { container } = render(
-      <RewardCard title="Movie night" cost={100} costLabel="100 pts" requestLabel="Ask" onRequest={() => {}} />,
+      <RewardCard
+        title="Movie night"
+        cost={100}
+        costLabel="100 pts"
+        requestLabel="Ask"
+        onRequest={() => {}}
+      />,
     );
     expect(await axe.run(container)).toHaveNoViolations();
   });

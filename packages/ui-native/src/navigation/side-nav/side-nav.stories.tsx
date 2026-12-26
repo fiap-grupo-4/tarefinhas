@@ -14,7 +14,13 @@ const meta = {
         label: 'Day to day',
         items: [
           { key: 'dashboard', label: 'Dashboard', iconName: 'layout-dashboard' },
-          { key: 'queue', label: 'Confirmations', iconName: 'circle-check', count: 3, countLabel: 'waiting' },
+          {
+            key: 'queue',
+            label: 'Confirmations',
+            iconName: 'circle-check',
+            count: 3,
+            countLabel: 'waiting',
+          },
         ],
       },
       {

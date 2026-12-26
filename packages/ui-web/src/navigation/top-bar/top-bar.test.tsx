@@ -32,7 +32,9 @@ describe('TopBar', () => {
   });
 
   it('has no accessibility violations', async () => {
-    const { container } = render(<TopBar title="Today's tasks" onBack={() => {}} backLabel="Back" />);
+    const { container } = render(
+      <TopBar title="Today's tasks" onBack={() => {}} backLabel="Back" />,
+    );
     expect(await axe.run(container)).toHaveNoViolations();
   });
 });

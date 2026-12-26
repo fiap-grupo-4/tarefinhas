@@ -21,14 +21,34 @@ export function StepList({
         const current = step.id === currentStepId;
         const row = (
           <>
-            <View style={[styles.marker, step.done && styles.markerDone]}>
+            <View
+              style={[
+                styles.marker,
+                current && styles.markerCurrent,
+                step.done && styles.markerDone,
+              ]}
+            >
               {step.done ? (
-                <InnerIcon name="check" color={theme.colors.action.onPrimary} />
+                <InnerIcon name="check" size={18} color={theme.colors.feedback.success} />
               ) : (
-                <Text style={[textStyle('label', theme), styles.markerText]}>{index + 1}</Text>
+                <Text
+                  style={[
+                    textStyle('caption', theme, 'extrabold'),
+                    styles.markerText,
+                    current && styles.markerTextCurrent,
+                  ]}
+                >
+                  {index + 1}
+                </Text>
               )}
             </View>
-            <Text style={[textStyle('body', theme), styles.label, step.done && styles.labelDone]}>
+            <Text
+              style={[
+                textStyle('body', theme, current ? 'extrabold' : undefined),
+                styles.label,
+                step.done && styles.labelDone,
+              ]}
+            >
               {step.label}
             </Text>
           </>

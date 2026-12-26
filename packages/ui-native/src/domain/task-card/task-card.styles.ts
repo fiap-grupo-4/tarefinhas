@@ -1,41 +1,42 @@
 import { StyleSheet } from 'react-native';
 import type { ResolvedTheme } from '@app/tokens';
+import { shadowStyle } from '../../theme/shadow';
 
 export function createTaskCardStyles(theme: ResolvedTheme) {
   return StyleSheet.create({
     card: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       gap: theme.space[3],
-      padding: theme.space[3],
+      padding: theme.space[4],
       borderWidth: theme.shape.borderWidth,
-      borderColor: theme.colors.border.default,
+      borderColor: theme.colors.border.subtle,
       borderRadius: theme.shape.radius.card,
       backgroundColor: theme.colors.surface.card,
+      ...shadowStyle(theme.shape.shadow.card),
     },
     highlighted: {
-      borderColor: theme.colors.action.primary,
-      borderWidth: theme.space[1],
-      padding: theme.space[3] - theme.space[1] + theme.shape.borderWidth,
+      borderColor: theme.colors.focus.outline,
+      backgroundColor: theme.colors.surface.pastel.peach,
     },
     pressed: {
-      backgroundColor: theme.colors.surface.muted,
+      opacity: 0.85,
     },
     iconWrap: {
       alignItems: 'center',
       justifyContent: 'center',
       width: theme.space.touchMin,
       height: theme.space.touchMin,
-      borderRadius: theme.shape.radius.field,
-      backgroundColor: theme.colors.surface.muted,
+      borderWidth: theme.shape.borderWidth,
+      borderColor: theme.colors.border.subtle,
+      borderRadius: theme.shape.radius.pill,
+      backgroundColor: theme.colors.surface.card,
     },
     content: {
       flex: 1,
+      minWidth: 160,
       gap: theme.space[1],
-    },
-    title: {
-      color: theme.colors.text.default,
-      fontWeight: '600',
     },
     meta: {
       color: theme.colors.text.muted,
@@ -48,7 +49,6 @@ export function createTaskCardStyles(theme: ResolvedTheme) {
     },
     points: {
       color: theme.colors.accent.points,
-      fontWeight: '700',
     },
   });
 }

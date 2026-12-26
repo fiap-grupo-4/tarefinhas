@@ -6,5 +6,8 @@ export function createTextStyles(theme: ResolvedTheme) {
     text: {
       color: theme.colors.text.default,
     },
+    caption: {
+      color: theme.colors.text.muted,
+    },
   });
 }

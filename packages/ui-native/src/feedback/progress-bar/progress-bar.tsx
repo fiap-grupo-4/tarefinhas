@@ -20,7 +20,7 @@ export function ProgressBar({ value, max, label, valueText, testID }: ProgressBa
       >
         <View style={[styles.fill, { width: `${percent}%` }]} />
       </View>
-      {valueText ? <Text style={[textStyle('label', theme), styles.valueText]}>{valueText}</Text> : null}
+      {valueText ? <Text style={[textStyle('caption', theme, 'bold'), styles.valueText]}>{valueText}</Text> : null}
     </View>
   );
 }

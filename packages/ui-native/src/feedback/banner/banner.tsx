@@ -5,7 +5,7 @@ import type { BannerProps } from '@app/ui-contracts';
 import { useUiTheme } from '../../theme/ui-theme-provider';
 import { textStyle } from '../../theme/text-style';
 import { Button } from '../../actions/button/button';
-import { toneIcons, toneColor } from '../tone';
+import { toneColor, toneIcons, toneSurface } from '../tone';
 import { createBannerStyles } from './banner.styles';
 
 export function Banner({
@@ -23,18 +23,17 @@ export function Banner({
 
   return (
     <View
-      style={[styles.banner, { borderColor: color }]}
+      style={[styles.banner, { borderColor: color, backgroundColor: toneSurface(tone, theme) }]}
       accessibilityLiveRegion={tone === 'danger' || tone === 'warning' ? 'assertive' : 'polite'}
       testID={testID}
     >
       <InnerIcon
         name={(iconName as IconName | undefined) ?? toneIcons[tone]}
-        size={32}
         color={color}
       />
       <View style={styles.content}>
-        {title ? <Text style={[textStyle('label', theme), styles.title]}>{title}</Text> : null}
-        <Text style={[textStyle('body', theme), styles.message]}>{message}</Text>
+        {title ? <Text style={[textStyle('label', theme, 'extrabold'), styles.title]}>{title}</Text> : null}
+        <Text style={[textStyle('body', theme, 'semibold'), styles.message]}>{message}</Text>
         {actionLabel && onAction ? (
           <Button label={actionLabel} onPress={onAction} variant="secondary" />
         ) : null}

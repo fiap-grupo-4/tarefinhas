@@ -6,24 +6,38 @@ export const statusIcons: Record<OccurrenceStatusView, IconName> = {
   PENDING: 'clock',
   IN_PROGRESS: 'play',
   SUBMITTED: 'send',
-  APPROVED: 'check-check',
-  RETURNED: 'triangle-alert',
-  NOT_DONE: 'x',
+  APPROVED: 'check',
+  RETURNED: 'rotate-ccw',
+  NOT_DONE: 'minus',
 };
 
 export function statusColor(status: OccurrenceStatusView, theme: ResolvedTheme): string {
   switch (status) {
     case 'PENDING':
+    case 'NOT_DONE':
       return theme.colors.text.muted;
     case 'IN_PROGRESS':
+    case 'SUBMITTED':
     case 'RETURNED':
       return theme.colors.feedback.attention;
-    case 'SUBMITTED':
-      return theme.colors.feedback.info;
     case 'APPROVED':
       return theme.colors.feedback.success;
+  }
+}
+
+export function statusSurface(status: OccurrenceStatusView, theme: ResolvedTheme): string {
+  const pastel = theme.colors.surface.pastel;
+  switch (status) {
+    case 'PENDING':
+      return pastel.lavender;
+    case 'IN_PROGRESS':
+    case 'SUBMITTED':
+    case 'RETURNED':
+      return pastel.vanilla;
+    case 'APPROVED':
+      return pastel.mint;
     case 'NOT_DONE':
-      return theme.colors.feedback.danger;
+      return theme.colors.surface.muted;
   }
 }
 

@@ -48,7 +48,7 @@ export function SegmentedControl<T extends string = string>({
               <Text
                 style={[
                   styles.optionText,
-                  textStyle('label', theme),
+                  textStyle('label', theme, 'bold'),
                   selected ? styles.optionTextSelected : undefined,
                 ]}
               >

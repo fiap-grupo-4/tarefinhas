@@ -17,7 +17,7 @@ export function Heading({ children, level = 1, accessibilityLabel, testID }: Hea
 
   return (
     <RNText
-      style={[styles.heading, textStyle(config.variant, theme)]}
+      style={[styles.heading, textStyle(config.variant, theme, level === 1 ? 'black' : undefined)]}
       accessibilityRole="header"
       accessibilityLabel={accessibilityLabel}
       testID={testID}

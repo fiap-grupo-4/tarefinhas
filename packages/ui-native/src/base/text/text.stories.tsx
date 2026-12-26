@@ -27,10 +27,6 @@ export const Subtitle: Story = {
   args: { variant: 'subtitle' },
 };
 
-export const BodyChild: Story = {
-  args: { variant: 'bodyChild' },
-};
-
 export const Label: Story = {
   args: { variant: 'label' },
 };

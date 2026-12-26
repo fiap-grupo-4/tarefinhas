@@ -6,9 +6,9 @@ export function createSchoolEventCardStyles(theme: ResolvedTheme) {
     card: {
       flexDirection: 'row',
       gap: theme.space[3],
-      padding: theme.space[3],
+      padding: theme.space[4],
       borderWidth: theme.shape.borderWidth,
-      borderColor: theme.colors.border.default,
+      borderColor: theme.colors.border.subtle,
       borderRadius: theme.shape.radius.card,
       backgroundColor: theme.colors.surface.card,
     },
@@ -17,8 +17,8 @@ export function createSchoolEventCardStyles(theme: ResolvedTheme) {
       justifyContent: 'center',
       width: theme.space.touchMin,
       height: theme.space.touchMin,
-      borderRadius: theme.shape.radius.field,
-      backgroundColor: theme.colors.surface.muted,
+      borderRadius: theme.shape.radius.pill,
+      backgroundColor: theme.colors.surface.pastel.sky,
     },
     content: {
       flex: 1,
@@ -26,12 +26,9 @@ export function createSchoolEventCardStyles(theme: ResolvedTheme) {
     },
     kind: {
       color: theme.colors.feedback.info,
-      fontWeight: '700',
-      textTransform: 'uppercase',
     },
     title: {
       color: theme.colors.text.default,
-      fontWeight: '600',
     },
     description: {
       color: theme.colors.text.default,

@@ -1,32 +1,57 @@
 import type { ResolvedTheme } from '@app/tokens';
 import type { TextVariant } from '@app/ui-contracts';
 import type { TextStyle } from 'react-native';
-import { nativeFontFamilies, type NativeFontWeight } from './font-families';
+import {
+  nativeFontFamilies,
+  nativeRoundedHeadingFamilies,
+  type NativeFontWeight,
+} from './font-families';
 
 interface VariantConfig {
-  size: keyof ResolvedTheme['typography']['fontSize'];
   weight: NativeFontWeight;
+  heading: boolean;
 }
 
 const variantConfig: Record<TextVariant, VariantConfig> = {
-  display: { size: 'display', weight: 'extrabold' },
-  title: { size: 'title', weight: 'bold' },
-  subtitle: { size: 'subtitle', weight: 'bold' },
-  body: { size: 'body', weight: 'regular' },
-  bodyChild: { size: 'bodyChild', weight: 'regular' },
-  label: { size: 'label', weight: 'semibold' },
-  caption: { size: 'caption', weight: 'regular' },
+  display: { weight: 'extrabold', heading: true },
+  title: { weight: 'bold', heading: true },
+  subtitle: { weight: 'bold', heading: true },
+  body: { weight: 'regular', heading: false },
+  label: { weight: 'semibold', heading: false },
+  caption: { weight: 'regular', heading: false },
 };
 
-export function textStyle(variant: TextVariant, theme: ResolvedTheme): TextStyle {
+function lineHeightFor(variant: TextVariant, theme: ResolvedTheme): number {
+  const variants = theme.typography.variantLineHeight;
+  if (variant in variants) return variants[variant as keyof typeof variants];
+  return theme.typography.lineHeight[theme.fontFamily];
+}
+
+export function fontFamilyFor(
+  weight: NativeFontWeight,
+  theme: ResolvedTheme,
+  heading = false,
+): string {
+  if (heading && theme.typography.roundedHeadings) return nativeRoundedHeadingFamilies[weight];
+  return nativeFontFamilies[theme.fontFamily][weight];
+}
+
+export function actionWeight(theme: ResolvedTheme): NativeFontWeight {
+  return theme.typography.actionWeight >= 800 ? 'extrabold' : 'bold';
+}
+
+export function textStyle(
+  variant: TextVariant,
+  theme: ResolvedTheme,
+  weight?: NativeFontWeight,
+): TextStyle {
   const config = variantConfig[variant];
-  const fonts = nativeFontFamilies[theme.fontFamily];
-  const size = theme.typography.fontSize[config.size];
+  const size = theme.typography.fontSize[variant];
 
   return {
-    fontFamily: fonts[config.weight],
+    fontFamily: fontFamilyFor(weight ?? config.weight, theme, config.heading),
     fontSize: size,
-    lineHeight: size * theme.typography.lineHeight[theme.fontFamily],
-    letterSpacing: theme.typography.letterSpacing[theme.fontFamily],
+    lineHeight: size * lineHeightFor(variant, theme),
+    letterSpacing: theme.typography.letterSpacing[theme.fontFamily] * size,
   };
 }

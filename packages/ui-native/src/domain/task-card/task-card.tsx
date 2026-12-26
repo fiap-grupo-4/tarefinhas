@@ -31,19 +31,19 @@ export function TaskCard({
         <InnerIcon name={iconName as IconName} size={32} color={theme.colors.text.default} />
       </View>
       <View style={styles.content}>
-        <Text style={[textStyle('body', theme), styles.title]}>{title}</Text>
+        <Text style={textStyle('subtitle', theme, 'extrabold')}>{title}</Text>
         {metaLabel ? (
-          <Text style={[textStyle('label', theme), styles.meta]}>{metaLabel}</Text>
+          <Text style={[textStyle('caption', theme, 'semibold'), styles.meta]}>{metaLabel}</Text>
         ) : null}
         <View style={styles.badges}>
           <StatusPill status={status} label={statusLabel} />
           {points !== undefined && pointsLabel ? (
-            <Text style={[textStyle('label', theme), styles.points]}>{pointsLabel}</Text>
+            <Text style={[textStyle('caption', theme, 'bold'), styles.points]}>{pointsLabel}</Text>
           ) : null}
         </View>
       </View>
       {actionLabel && onAction ? (
-        <Button label={actionLabel} onPress={onAction} variant="secondary" />
+        <Button label={actionLabel} onPress={onAction} />
       ) : null}
     </>
   );

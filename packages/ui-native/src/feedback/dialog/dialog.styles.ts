@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { ResolvedTheme } from '@app/tokens';
+import { shadowStyle } from '../../theme/shadow';
 
 export function createDialogStyles(theme: ResolvedTheme) {
   return StyleSheet.create({
@@ -15,9 +16,10 @@ export function createDialogStyles(theme: ResolvedTheme) {
       maxWidth: 448,
       padding: theme.space[5],
       borderWidth: theme.shape.borderWidth,
-      borderColor: theme.colors.border.default,
+      borderColor: theme.colors.border.subtle,
       borderRadius: theme.shape.radius.card,
-      backgroundColor: theme.colors.surface.page,
+      backgroundColor: theme.colors.surface.card,
+      ...shadowStyle(theme.shape.shadow.lift),
     },
     header: {
       flexDirection: 'row',
@@ -38,6 +40,7 @@ export function createDialogStyles(theme: ResolvedTheme) {
     },
     actions: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       justifyContent: 'flex-end',
       gap: theme.space[3],
       marginTop: theme.space[5],

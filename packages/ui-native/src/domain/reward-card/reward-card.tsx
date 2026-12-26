@@ -30,15 +30,15 @@ export function RewardCard({
           <InnerIcon
             name={(iconName as IconName | undefined) ?? 'gift'}
             size={32}
-            color={theme.colors.accent.points}
+            color={theme.colors.text.default}
           />
         </View>
       )}
       <View style={styles.content}>
-        <Text style={[textStyle('body', theme), styles.title]}>{title}</Text>
-        <Text style={[textStyle('label', theme), styles.cost]}>{costLabel}</Text>
+        <Text style={[textStyle('body', theme, 'bold'), styles.title]}>{title}</Text>
+        <Text style={[textStyle('label', theme, 'bold'), styles.cost]}>{costLabel}</Text>
         {missingLabel ? (
-          <Text style={[textStyle('label', theme), styles.missing]}>{missingLabel}</Text>
+          <Text style={[textStyle('caption', theme), styles.missing]}>{missingLabel}</Text>
         ) : null}
       </View>
       <Button label={requestLabel} onPress={onRequest} disabled={disabled} />

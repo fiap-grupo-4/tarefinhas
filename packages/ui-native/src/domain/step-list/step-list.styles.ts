@@ -14,32 +14,40 @@ export function createStepListStyles(theme: ResolvedTheme) {
       paddingHorizontal: theme.space[3],
       paddingVertical: theme.space[2],
       borderWidth: theme.shape.borderWidth,
-      borderColor: theme.colors.border.default,
-      borderRadius: theme.shape.radius.field,
+      borderColor: theme.colors.border.subtle,
+      borderRadius: theme.shape.radius.chip,
       backgroundColor: theme.colors.surface.card,
     },
     pressed: {
-      backgroundColor: theme.colors.surface.muted,
+      opacity: 0.85,
     },
     current: {
-      borderColor: theme.colors.action.primary,
+      borderWidth: 2,
+      borderColor: theme.colors.focus.outline,
     },
     marker: {
       alignItems: 'center',
       justifyContent: 'center',
-      width: theme.space[5],
-      height: theme.space[5],
-      borderWidth: theme.shape.borderWidth,
+      width: theme.space[6],
+      height: theme.space[6],
+      borderWidth: 2,
       borderColor: theme.colors.border.default,
-      borderRadius: theme.space[5],
+      borderRadius: theme.shape.radius.pill,
+      backgroundColor: theme.colors.surface.card,
+    },
+    markerCurrent: {
+      borderColor: theme.colors.focus.outline,
+      backgroundColor: theme.colors.focus.outline,
     },
     markerDone: {
       borderColor: theme.colors.feedback.success,
-      backgroundColor: theme.colors.feedback.success,
+      backgroundColor: theme.colors.feedback.successSurface,
     },
     markerText: {
-      color: theme.colors.text.muted,
-      fontWeight: '700',
+      color: theme.colors.text.default,
+    },
+    markerTextCurrent: {
+      color: theme.colors.surface.card,
     },
     label: {
       flex: 1,
@@ -47,7 +55,6 @@ export function createStepListStyles(theme: ResolvedTheme) {
     },
     labelDone: {
       color: theme.colors.text.muted,
-      textDecorationLine: 'line-through',
     },
   });
 }

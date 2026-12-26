@@ -15,19 +15,20 @@ export function createStepperStyles(theme: ResolvedTheme) {
       height: theme.space.touchMin,
       borderWidth: theme.shape.borderWidth,
       borderColor: theme.colors.border.default,
-      borderRadius: theme.shape.radius.field,
-      backgroundColor: theme.colors.surface.card,
+      borderRadius: theme.shape.radius.pill,
+      backgroundColor: theme.colors.surface.page,
     },
     value: {
       minWidth: theme.space[6],
       color: theme.colors.text.default,
       textAlign: 'center',
+      fontVariant: ['tabular-nums'],
     },
     pressed: {
       opacity: 0.85,
     },
     disabled: {
-      opacity: 0.6,
+      opacity: 0.55,
     },
   });
 }

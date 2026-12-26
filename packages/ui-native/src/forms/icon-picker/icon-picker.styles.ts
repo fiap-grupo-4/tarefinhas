@@ -15,18 +15,19 @@ export function createIconPickerStyles(theme: ResolvedTheme) {
       height: theme.space.touchMin,
       borderWidth: theme.shape.borderWidth,
       borderColor: theme.colors.border.default,
-      borderRadius: theme.shape.radius.field,
-      backgroundColor: theme.colors.surface.card,
+      borderRadius: theme.shape.radius.chip,
+      backgroundColor: theme.colors.surface.page,
     },
     optionSelected: {
+      borderWidth: theme.shape.focusWidth,
       borderColor: theme.colors.action.primary,
-      backgroundColor: theme.colors.surface.page,
+      backgroundColor: theme.colors.surface.muted,
     },
     pressed: {
       opacity: 0.85,
     },
     disabled: {
-      opacity: 0.6,
+      opacity: 0.55,
     },
   });
 }

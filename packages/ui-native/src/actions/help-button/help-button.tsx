@@ -1,8 +1,8 @@
 import { Pressable, Text } from 'react-native';
-import { Icon } from '../../base/icon/icon';
+import { Icon as InnerIcon } from '@app/icons/native';
 import type { HelpButtonProps } from '@app/ui-contracts';
 import { useUiTheme } from '../../theme/ui-theme-provider';
-import { textStyle } from '../../theme/text-style';
+import { actionWeight, textStyle } from '../../theme/text-style';
 import { createHelpButtonStyles } from './help-button.styles';
 
 export function HelpButton({
@@ -29,8 +29,8 @@ export function HelpButton({
       ]}
       testID={testID}
     >
-      <Icon name="circle-help" size={32} />
-      {label ? <Text style={[styles.label, textStyle('bodyChild', theme)]}>{label}</Text> : null}
+      <InnerIcon name="circle-help" color={theme.colors.action.onHelp} />
+      {label ? <Text style={[textStyle('label', theme, actionWeight(theme)), styles.label]}>{label}</Text> : null}
     </Pressable>
   );
 }

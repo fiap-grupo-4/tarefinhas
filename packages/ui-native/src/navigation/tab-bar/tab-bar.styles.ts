@@ -1,17 +1,19 @@
 import { StyleSheet } from 'react-native';
 import type { ResolvedTheme } from '@app/tokens';
+import { shadowStyle } from '../../theme/shadow';
 
 export function createTabBarStyles(theme: ResolvedTheme) {
   return StyleSheet.create({
     tabBar: {
       flexDirection: 'row',
-      justifyContent: 'space-around',
+      flexWrap: 'wrap',
       gap: theme.space[2],
-      paddingHorizontal: theme.space[3],
-      paddingVertical: theme.space[2],
-      borderTopWidth: theme.shape.borderWidth,
-      borderTopColor: theme.colors.border.default,
+      padding: theme.space[2],
+      borderWidth: theme.shape.borderWidth,
+      borderColor: theme.colors.border.subtle,
+      borderRadius: theme.shape.radius.card,
       backgroundColor: theme.colors.surface.card,
+      ...shadowStyle(theme.shape.shadow.card),
     },
     item: {
       flex: 1,
@@ -22,26 +24,28 @@ export function createTabBarStyles(theme: ResolvedTheme) {
       minWidth: theme.space.touchMin,
       paddingHorizontal: theme.space[2],
       paddingVertical: theme.space[1],
-      borderRadius: theme.shape.radius.field,
+      borderWidth: theme.shape.borderWidth,
+      borderColor: 'transparent',
+      borderRadius: theme.shape.radius.button,
+    },
+    active: {
+      borderColor: theme.colors.border.subtle,
+      backgroundColor: theme.colors.surface.muted,
     },
     pressed: {
       opacity: 0.85,
-    },
-    activeLabel: {
-      fontWeight: 'bold',
     },
     badge: {
       position: 'absolute',
       top: -theme.space[1],
       right: -theme.space[3],
-      minWidth: theme.space[4],
-      paddingHorizontal: theme.space[1],
+      minWidth: theme.space[5],
+      paddingHorizontal: theme.space[2],
       borderRadius: theme.shape.radius.pill,
-      backgroundColor: theme.colors.feedback.danger,
+      backgroundColor: theme.colors.action.primary,
     },
     badgeText: {
       color: theme.colors.action.onPrimary,
-      fontWeight: 'bold',
       textAlign: 'center',
     },
   });

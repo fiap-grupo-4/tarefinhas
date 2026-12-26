@@ -33,7 +33,7 @@ export function Switch({
         ]}
         testID={testID}
       >
-        <Text style={[styles.label, textStyle('body', theme)]}>
+        <Text style={[textStyle('body', theme), styles.label]}>
           {label}
           {required ? <Text style={styles.required}> *</Text> : null}
         </Text>
@@ -42,11 +42,11 @@ export function Switch({
         </View>
       </Pressable>
       {helperText ? (
-        <Text style={[styles.helper, textStyle('caption', theme)]}>{helperText}</Text>
+        <Text style={[textStyle('caption', theme), styles.helper]}>{helperText}</Text>
       ) : null}
       {error ? (
         <Text
-          style={[styles.error, textStyle('caption', theme)]}
+          style={[textStyle('caption', theme, 'semibold'), styles.error]}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >

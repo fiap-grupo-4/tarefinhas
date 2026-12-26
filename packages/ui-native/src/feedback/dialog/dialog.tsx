@@ -35,7 +35,7 @@ export function Dialog({
           testID={testID}
         >
           <View style={styles.header}>
-            <Text style={[textStyle('subtitle', theme), styles.title]} accessibilityRole="header">
+            <Text style={[textStyle('subtitle', theme, 'extrabold'), styles.title]} accessibilityRole="header">
               {title}
             </Text>
             <IconButton accessibilityLabel={closeLabel} iconName="x" onPress={onClose} />

@@ -22,7 +22,7 @@ export function ChoiceCard({
 }: ChoiceCardProps) {
   const theme = useUiTheme();
   const styles = createChoiceCardStyles(theme);
-  const iconColor = selected ? theme.colors.action.primary : theme.colors.text.default;
+  const iconColor = theme.colors.text.default;
 
   return (
     <Pressable
@@ -36,12 +36,12 @@ export function ChoiceCard({
         <InnerIcon name={iconName as IconName} size={32} color={iconColor} />
       </View>
       <View style={styles.content}>
-        <Text style={[textStyle('body', theme), styles.title]}>{title}</Text>
+        <Text style={[textStyle('body', theme, 'bold'), styles.title]}>{title}</Text>
         {description ? (
-          <Text style={[textStyle('label', theme), styles.description]}>{description}</Text>
+          <Text style={[textStyle('caption', theme), styles.description]}>{description}</Text>
         ) : null}
       </View>
-      {orderLabel ? <Text style={[textStyle('label', theme), styles.order]}>{orderLabel}</Text> : null}
+      {orderLabel ? <Text style={[textStyle('label', theme, 'bold'), styles.order]}>{orderLabel}</Text> : null}
       {onMoveUp || onMoveDown ? (
         <View style={styles.movers}>
           {onMoveUp ? (

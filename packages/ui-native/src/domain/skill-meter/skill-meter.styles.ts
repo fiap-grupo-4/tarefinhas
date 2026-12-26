@@ -7,9 +7,9 @@ export function createSkillMeterStyles(theme: ResolvedTheme) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: theme.space[3],
-      padding: theme.space[3],
+      padding: theme.space[4],
       borderWidth: theme.shape.borderWidth,
-      borderColor: theme.colors.border.default,
+      borderColor: theme.colors.border.subtle,
       borderRadius: theme.shape.radius.card,
       backgroundColor: theme.colors.surface.card,
     },
@@ -18,8 +18,8 @@ export function createSkillMeterStyles(theme: ResolvedTheme) {
       justifyContent: 'center',
       width: theme.space.touchMin,
       height: theme.space.touchMin,
-      borderRadius: theme.shape.radius.field,
-      backgroundColor: theme.colors.surface.muted,
+      borderRadius: theme.shape.radius.pill,
+      backgroundColor: theme.colors.surface.pastel.mint,
     },
     content: {
       flex: 1,
@@ -33,11 +33,9 @@ export function createSkillMeterStyles(theme: ResolvedTheme) {
     },
     name: {
       color: theme.colors.text.default,
-      fontWeight: '600',
     },
     level: {
       color: theme.colors.text.muted,
-      fontWeight: '700',
     },
   });
 }

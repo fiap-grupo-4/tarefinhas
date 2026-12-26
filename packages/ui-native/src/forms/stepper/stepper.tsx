@@ -43,7 +43,7 @@ export function Stepper({
           <Icon name="minus" />
         </Pressable>
         <Text
-          style={[styles.value, textStyle('title', theme)]}
+          style={[textStyle('title', theme, 'extrabold'), styles.value]}
           accessibilityLiveRegion="polite"
         >
           {value}

@@ -6,38 +6,35 @@ export function createSegmentedControlStyles(theme: ResolvedTheme) {
     group: {
       flexDirection: 'row',
       alignSelf: 'flex-start',
-      gap: theme.space[1],
-      padding: theme.space[1],
-      borderWidth: theme.shape.borderWidth,
-      borderColor: theme.colors.border.default,
-      borderRadius: theme.shape.radius.field,
-      backgroundColor: theme.colors.surface.muted,
+      flexWrap: 'wrap',
+      gap: theme.space[2],
     },
     option: {
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: theme.space.touchMin - theme.space[2],
+      minHeight: theme.space.touchMin,
       paddingHorizontal: theme.space[4],
       borderWidth: theme.shape.borderWidth,
-      borderColor: 'transparent',
-      borderRadius: theme.shape.radius.field,
-      backgroundColor: 'transparent',
+      borderColor: theme.colors.border.default,
+      borderRadius: theme.shape.radius.button,
+      backgroundColor: theme.colors.surface.page,
     },
     optionSelected: {
+      borderWidth: theme.shape.focusWidth,
       borderColor: theme.colors.action.primary,
-      backgroundColor: theme.colors.surface.page,
+      backgroundColor: theme.colors.surface.muted,
     },
     optionText: {
       color: theme.colors.text.default,
     },
     optionTextSelected: {
-      color: theme.colors.action.primary,
+      color: theme.colors.text.default,
     },
     pressed: {
       opacity: 0.85,
     },
     disabled: {
-      opacity: 0.6,
+      opacity: 0.55,
     },
   });
 }

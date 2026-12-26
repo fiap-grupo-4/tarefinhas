@@ -1,6 +1,7 @@
 import type { Decorator, Preview } from '@storybook/react-native';
 import {
   resolveTheme,
+  type Area,
   type Complexity,
   type Contrast,
   type FontFamily,
@@ -18,7 +19,7 @@ const withTheme: Decorator = (Story, context) => {
     fontLevel: Number(globals.fontLevel ?? 1) as FontLevel,
     complexity: (globals.complexity ?? 'standard') as Complexity,
     reducedMotion: globals.motion === 'reduced',
-  });
+  }, {}, (globals.area ?? 'guardian') as Area);
 
   return (
     <UiThemeProvider theme={theme}>
@@ -30,6 +31,7 @@ const withTheme: Decorator = (Story, context) => {
 const preview: Preview = {
   decorators: [withTheme],
   initialGlobals: {
+    area: 'guardian',
     theme: 'light',
     contrast: 'standard',
     fontFamily: 'default',
@@ -38,6 +40,16 @@ const preview: Preview = {
     motion: 'enabled',
   },
   globalTypes: {
+    area: {
+      name: 'Area',
+      toolbar: {
+        items: [
+          { value: 'guardian', title: 'Guardian' },
+          { value: 'child', title: 'Child' },
+        ],
+        dynamicTitle: true,
+      },
+    },
     theme: {
       name: 'Theme',
       toolbar: { items: ['light', 'dark'], dynamicTitle: true },

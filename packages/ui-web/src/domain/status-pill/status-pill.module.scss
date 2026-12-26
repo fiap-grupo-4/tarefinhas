@@ -1,12 +1,12 @@
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  border: var(--border-width) solid;
+  gap: 0.35em;
+  padding: 0.15em 0.6em;
+  border: var(--border-width) solid currentColor;
   border-radius: var(--radius-pill);
   font-family: var(--font-family);
-  font-size: var(--font-size-label);
-  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-bold);
   line-height: var(--line-height);
 }

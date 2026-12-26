@@ -15,9 +15,10 @@
   max-height: 85vh;
   overflow-y: auto;
   padding: var(--space-5);
-  border: var(--border-width) solid var(--color-border-default);
+  border: var(--border-width) solid var(--color-border-subtle);
   border-radius: var(--radius-card);
-  background: var(--color-surface-page);
+  background: var(--color-surface-card);
+  box-shadow: var(--shadow-lift);
   color: var(--color-text-default);
   font-family: var(--font-family);
 }
@@ -35,9 +36,10 @@
 
 .title {
   margin: 0;
-  font-size: var(--font-size-title);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height);
+  font-family: var(--font-family-heading);
+  font-size: var(--font-size-subtitle);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--line-height-subtitle);
 }
 
 .description {
@@ -53,6 +55,7 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-3);
   margin-top: var(--space-5);

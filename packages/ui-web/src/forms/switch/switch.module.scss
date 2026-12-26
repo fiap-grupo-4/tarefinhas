@@ -1,18 +1,20 @@
 .switch {
   position: relative;
-  width: var(--space-8);
-  height: var(--space-6);
-  padding: var(--space-1);
+  display: inline-flex;
+  align-items: center;
+  width: calc(var(--space-8) + var(--space-3));
+  min-height: var(--touch-min);
+  padding: 0 var(--space-1);
   border: var(--border-width) solid var(--color-border-default);
   border-radius: var(--radius-pill);
-  background: var(--color-surface-muted);
+  background: var(--color-surface-page);
   cursor: pointer;
   transition: background-color var(--motion-duration-short) var(--motion-curve);
 }
 
 .switch[aria-checked='true'] {
-  background: var(--color-action-primary);
   border-color: var(--color-action-primary);
+  background: var(--color-action-primary);
 }
 
 .switch:focus-visible {
@@ -21,19 +23,22 @@
 }
 
 .switch:disabled {
-  opacity: 0.6;
+  border-style: dashed;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
 .thumb {
   display: block;
-  width: var(--space-4);
-  height: var(--space-4);
-  border-radius: 50%;
-  background: var(--color-surface-page);
+  width: calc(var(--space-6) - var(--space-1));
+  height: calc(var(--space-6) - var(--space-1));
+  border: var(--border-width) solid var(--color-border-default);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-card);
   transition: transform var(--motion-duration-short) var(--motion-curve);
 }
 
 .switch[aria-checked='true'] .thumb {
-  transform: translateX(var(--space-6));
+  border-color: var(--color-action-onPrimary);
+  transform: translateX(calc(var(--space-6) - var(--space-1)));
 }

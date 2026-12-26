@@ -7,7 +7,6 @@ const variantElement: Record<TextVariant, ElementType> = {
   title: 'h2',
   subtitle: 'h3',
   body: 'p',
-  bodyChild: 'p',
   label: 'span',
   caption: 'span',
 };

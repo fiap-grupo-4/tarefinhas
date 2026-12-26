@@ -23,7 +23,7 @@ export function TopBar({ title, onBack, backLabel, actions, testID }: TopBarProp
               accessibilityLabel={action.accessibilityLabel}
               iconName={action.iconName}
               onPress={action.onPress}
-              variant={action.variant ?? 'quiet'}
+              variant={action.variant ?? 'secondary'}
               disabled={action.disabled ?? false}
             />
           ))}

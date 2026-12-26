@@ -1,14 +1,14 @@
 .button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
   width: var(--touch-min);
-  min-height: var(--touch-min);
+  height: var(--touch-min);
   padding: 0;
-  border: var(--border-width) solid transparent;
-  border-radius: var(--radius-field);
+  border: var(--border-width) solid var(--color-action-roundBorder);
+  border-radius: var(--radius-pill);
+  background: var(--color-action-round);
   color: var(--color-text-default);
-  background: transparent;
   cursor: pointer;
   transition:
     background-color var(--motion-duration-short) var(--motion-curve),
@@ -22,27 +22,33 @@
 }
 
 .button:disabled {
-  opacity: 0.6;
+  border-style: dashed;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
+.quiet {
+  border-color: transparent;
+  background: transparent;
+}
+
 .primary {
+  border-color: var(--color-action-primary);
   background: var(--color-action-primary);
   color: var(--color-action-onPrimary);
 }
 
 .secondary {
-  background: var(--color-surface-card);
-  border-color: var(--color-border-default);
+  border-color: var(--color-action-roundBorder);
 }
 
 .danger {
-  background: var(--color-feedback-danger);
-  color: var(--color-action-onDanger);
+  border-color: var(--color-feedback-danger);
+  background: var(--color-surface-page);
+  color: var(--color-feedback-danger);
 }
 
-.large,
-.child {
-  width: var(--space-touchChildMin);
-  min-height: var(--space-touchChildMin);
+.large {
+  width: calc(var(--touch-min) + var(--space-2));
+  height: calc(var(--touch-min) + var(--space-2));
 }

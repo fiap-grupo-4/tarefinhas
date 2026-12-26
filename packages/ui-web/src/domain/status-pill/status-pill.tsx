@@ -9,7 +9,7 @@ export function StatusPill({ status, label, testID }: StatusPillProps) {
   return (
     <span
       className={styles.pill}
-      style={{ color: visual.colorVar, borderColor: visual.colorVar }}
+      style={{ color: visual.colorVar, background: visual.surfaceVar }}
       data-testid={testID}
     >
       <Icon name={visual.icon} />

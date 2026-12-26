@@ -12,7 +12,7 @@ export function Heading({ children, level = 1, accessibilityLabel, testID }: Hea
   const Component = config.element;
   return (
     <Component
-      className={`${styles.base} ${styles[config.variant]}`}
+      className={`${styles.base} ${styles[config.variant]} ${level === 1 ? styles.heading : ''}`}
       data-testid={testID}
       aria-label={accessibilityLabel}
     >

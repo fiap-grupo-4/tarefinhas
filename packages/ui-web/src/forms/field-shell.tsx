@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { Icon } from '../base/icon/icon';
 import styles from './field-shell.module.scss';
 
 export interface FieldControlIds {
@@ -58,6 +59,7 @@ export function FieldShell({
       ) : null}
       {error ? (
         <p id={errorId} className={styles.error} role="alert">
+          <Icon name="circle-alert" />
           {error}
         </p>
       ) : null}

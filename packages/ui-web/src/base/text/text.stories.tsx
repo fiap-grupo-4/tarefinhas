@@ -7,7 +7,7 @@ const meta = {
   parameters: {
     docs: {
       description: {
-        component: `Renders text with the theme typography scale. Use body for paragraphs, bodyChild for child-facing text, label for short UI labels and caption for supporting text.
+        component: `Renders text with the theme typography scale. Use body for paragraphs, label for short UI labels and caption for supporting text.
 
 **Usage**
 
@@ -33,4 +33,4 @@ export const Title: Story = { args: { variant: 'title' } };
 export const Subtitle: Story = { args: { variant: 'subtitle' } };
 export const Label: Story = { args: { variant: 'label' } };
 export const Caption: Story = { args: { variant: 'caption' } };
-export const BodyChild: Story = { args: { variant: 'bodyChild' } };
+export const ChildArea: Story = { args: { variant: 'title' }, globals: { area: 'child' } };

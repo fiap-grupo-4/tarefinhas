@@ -7,7 +7,7 @@ export function IconButton({
   accessibilityHint,
   iconName,
   onPress,
-  variant = 'quiet',
+  variant = 'secondary',
   size = 'default',
   disabled = false,
   testID,

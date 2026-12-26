@@ -2,17 +2,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
-  min-height: var(--space-touchChildMin);
-  padding: 0 var(--space-5);
-  border: var(--border-width) solid var(--color-border-default);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-card);
-  color: var(--color-text-default);
+  gap: 0.5em;
+  min-height: var(--touch-min);
+  padding: 0.5em 1.3em;
+  border: var(--border-width) solid var(--color-action-helpBorder);
+  border-radius: var(--radius-button);
+  background: var(--color-action-help);
+  color: var(--color-action-onHelp);
   font-family: var(--font-family);
-  font-size: var(--font-size-bodyChild);
-  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-action);
   line-height: var(--line-height);
+  letter-spacing: var(--letter-spacing);
+  word-spacing: var(--word-spacing);
   cursor: pointer;
   transition:
     background-color var(--motion-duration-short) var(--motion-curve),
@@ -25,6 +27,7 @@
 }
 
 .button:disabled {
-  opacity: 0.6;
+  border-style: dashed;
+  opacity: 0.55;
   cursor: not-allowed;
 }

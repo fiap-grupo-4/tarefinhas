@@ -6,28 +6,24 @@
 
 .track {
   flex: 1;
-  height: var(--space-2);
+  height: var(--space-3);
   overflow: hidden;
+  border: 1.5px solid var(--color-border-default);
   border-radius: var(--radius-pill);
-  background: var(--color-surface-muted);
+  background: var(--color-surface-card);
 }
 
 .fill {
   height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--color-action-primary);
+  border-radius: inherit;
+  background: var(--color-focus-outline);
   transition: width var(--motion-duration-medium) var(--motion-curve);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .fill {
-    transition: none;
-  }
-}
-
 .valueText {
-  color: var(--color-text-muted);
+  color: var(--color-text-default);
   font-family: var(--font-family);
-  font-size: var(--font-size-label);
-  line-height: var(--line-height);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-caption);
 }

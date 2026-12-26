@@ -39,7 +39,7 @@ export function TaskCard({
           className={styles.action}
           onClick={(event) => event.stopPropagation()}
         >
-          <Button label={actionLabel} onPress={onAction} variant="secondary" />
+          <Button label={actionLabel} onPress={onAction} />
         </span>
       ) : null}
     </>

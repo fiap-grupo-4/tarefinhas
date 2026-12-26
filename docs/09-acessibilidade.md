@@ -23,7 +23,7 @@ Cada preferência é guardada por perfil (RF-24), resolvida por `resolveTheme` e
 | Preferência (briefing) | Opções | Efeito técnico |
 |---|---|---|
 | Leitura: tamanho da fonte | 4 níveis: 100%, 115%, 130%, 150% | Multiplica a escala do sistema. Web: `font-size` do `html` em porcentagem, demais tamanhos em `rem`. Mobile: multiplicador sobre a escala de fonte do sistema. |
-| Cores: contraste | Padrão, alto | Troca o conjunto de tokens de cor; no alto contraste, bordas ficam mais espessas e superfícies perdem tons intermediários |
+| Cores: contraste | Padrão, alto | Troca o conjunto de tokens de cor; no alto contraste, bordas ficam mais espessas, os tons pastel viram fundo liso e superfícies perdem tons intermediários |
 | Cores: tema | Claro, escuro | Troca o conjunto de tokens de cor; valor inicial segue o sistema |
 | Fonte | Padrão, leitura facilitada, dislexia | Troca a família; nas duas últimas também aumenta altura de linha e espaçamento entre letras e palavras |
 | Complexidade da interface | Padrão, simples | `density = simples`: uma ação principal por tela, navegação reduzida, textos de apoio mais curtos, listas viram passo a passo |
@@ -57,12 +57,12 @@ Combinações são livres. As mais usadas devem ser testadas explicitamente (ver
 
 - Texto: mínimo 4,5:1; texto grande e elementos de interface: mínimo 3:1. O tema de alto contraste mira 7:1.
 - Nenhuma informação depende só de cor: estados usam ícone e texto.
-- Paleta verificada em [11 – Padrão visual](./11-padrao-visual.md).
+- Paleta verificada em [11 – Padrão visual](./11-padrao-visual.md); os oito temas (duas áreas x claro/escuro x contraste padrão/alto) passam por teste automático de contraste.
 
 ### Texto e linguagem
 
 - Frases curtas, voz ativa, uma ideia por frase. Verbos no imperativo afetivo ("Escove os dentes"), sem negativas duplas.
-- Na área da criança, nenhuma palavra de falha: "Vamos tentar de novo" em vez de "Reprovada"; "Ainda não feita" em vez de "Atrasada".
+- Na área da criança, nenhuma palavra nem cor de falha: "Vamos tentar de novo" em vez de "Reprovada"; "Ainda não feita" em vez de "Atrasada"; o estado `NAO_REALIZADA` usa aparência neutra, nunca vermelho.
 - Texto nunca em imagem. Todo ícone de tarefa tem rótulo.
 - Alinhamento à esquerda, sem texto justificado, sem blocos em maiúsculas.
 

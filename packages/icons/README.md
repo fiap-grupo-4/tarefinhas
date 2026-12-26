@@ -10,6 +10,7 @@ src/
   types.ts      IconProps (size, color, strokeWidth, a11y)
   web.tsx       componente <Icon> que resolve IconName → componente lucide-react
   native.tsx    componente <Icon> que resolve IconName → componente lucide-react-native
+  illustrations.ts  dados de forma das ilustrações (mascote Tico, emblemas de nível)
   names.test.ts garante que cada nome existe nas duas bibliotecas
   index.ts
 ```

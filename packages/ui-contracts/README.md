@@ -9,12 +9,12 @@ Arquivos por categoria de componente, espelhando a organização de `ui-web/src`
 | Arquivo         | Contratos                                                                                                                               |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `common.ts`     | `BaseProps`, `AccessibilityProps`, `FieldProps`, `SpaceToken`, `FeedbackTone`...                                                        |
-| `actions.ts`    | `ButtonProps`, `IconButtonProps`, `HelpButtonProps`                                                                                     |
+| `actions.ts`    | `ButtonProps`, `IconButtonProps`, `HelpButtonProps`, `ListenButtonProps`                                                                                     |
 | `base.ts`       | `TextProps`, `HeadingProps`, `AvatarProps`, `DividerProps`, `StackProps`, `SurfaceProps`                                                |
 | `forms.ts`      | `TextFieldProps`, `SelectProps`, `SwitchProps`, `StepperProps`, `TimeFieldProps`...                                                     |
-| `feedback.ts`   | `BannerProps`, `DialogProps`, `ToastProps`, `SkeletonProps`, `ProgressBarProps`...                                                      |
-| `navigation.ts` | `TopBarProps`, `TabBarProps`, `ListItemProps`                                                                                           |
-| `domain.ts`     | `TaskCardProps`, `StatusPillProps`, `StepListProps`, `RewardCardProps`, `SkillMeterProps`, `TimelinePeriodProps`, `VisualTimerProps`... |
+| `feedback.ts`   | `BannerProps`, `DialogProps`, `ToastProps`, `SkeletonProps`, `ProgressBarProps`, `ErrorStateProps`...                                                      |
+| `navigation.ts` | `TopBarProps`, `TabBarProps`, `ListItemProps`, `SideNavProps`, `WizardStepsProps`                                                                                           |
+| `domain.ts`     | `TaskCardProps`, `StatusPillProps`, `StepListProps`, `RewardCardProps`, `SkillMeterProps`, `TimelinePeriodProps`, `VisualTimerProps`, `StatProps`, `MascotProps`, `LevelBadgeProps`... |
 
 ### Modelo
 

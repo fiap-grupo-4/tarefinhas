@@ -8,15 +8,16 @@ Componentes organizados por categoria; cada um fica em sua própria pasta com im
 
 ```
 src/
-  actions/      button, icon-button, help-button
+  actions/      button, icon-button, help-button, listen-button
   base/         avatar, divider, heading, icon, stack, surface, text
   forms/        text-field, select, checkbox, switch, stepper,
                 segmented-control, icon-picker, field-shell
-  feedback/     banner, dialog, empty-state, progress-bar, skeleton, toast
-  navigation/   top-bar, tab-bar, list-item
+  feedback/     banner, dialog, empty-state, error-state, progress-bar,
+                skeleton, toast
+  navigation/   top-bar, tab-bar, list-item, side-nav, wizard-steps
   domain/       task-card, status-pill, step-list, reward-card, points-badge,
                 skill-meter, school-event-card, choice-card, timeline-period,
-                visual-timer
+                visual-timer, stat, mascot, level-badge
   theme/        ThemeProvider — injeta o ResolvedTheme via CSS vars
   theme-preview/ painel de preview de tema para o Storybook
   test/         setup do Vitest + Testing Library (jsdom)

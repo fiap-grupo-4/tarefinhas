@@ -2,7 +2,7 @@ import type { IconName } from '@app/icons';
 import type { AccessibleName, AccessibilityProps, BaseProps } from './common';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
-export type ButtonSize = 'default' | 'large' | 'child';
+export type ButtonSize = 'default' | 'large';
 
 export type ButtonProps = BaseProps &
   AccessibilityProps &
@@ -26,6 +26,12 @@ export interface IconButtonProps extends BaseProps, AccessibilityProps {
 
 export interface HelpButtonProps extends BaseProps, AccessibilityProps {
   label?: string;
+  onPress: () => void;
+  disabled?: boolean;
+}
+
+export interface ListenButtonProps extends BaseProps, AccessibilityProps {
+  accessibilityLabel: string;
   onPress: () => void;
   disabled?: boolean;
 }

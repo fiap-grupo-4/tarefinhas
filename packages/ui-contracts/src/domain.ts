@@ -1,4 +1,4 @@
-import type { BaseProps, FieldProps } from './common';
+import type { BaseProps, FieldProps, SurfaceTone } from './common';
 
 export type OccurrenceStatusView =
   'PENDING' | 'IN_PROGRESS' | 'SUBMITTED' | 'APPROVED' | 'RETURNED' | 'NOT_DONE';
@@ -100,4 +100,27 @@ export interface RewardCardProps extends BaseProps {
 export interface ChoiceFieldProps extends FieldProps {
   options: ChoiceCardProps[];
   onValueChange: (id: string) => void;
+}
+
+export interface StatProps extends BaseProps {
+  value: string | number;
+  label: string;
+  tone?: SurfaceTone;
+  hero?: boolean;
+  accessibilityLabel?: string;
+}
+
+export type SkillLevel = 1 | 2 | 3 | 4;
+
+export interface LevelBadgeProps extends BaseProps {
+  level: SkillLevel;
+  label: string;
+}
+
+export type MascotPose = 'hello' | 'happy' | 'resting' | 'pointing';
+
+export interface MascotProps extends BaseProps {
+  pose: MascotPose;
+  size?: number;
+  accessibilityLabel?: string;
 }

@@ -4,6 +4,7 @@ export type {
   ButtonVariant,
   HelpButtonProps,
   IconButtonProps,
+  ListenButtonProps,
 } from './actions';
 export type {
   AvatarProps,
@@ -22,10 +23,17 @@ export type {
   ContainerProps,
   FeedbackTone,
   FieldProps,
+  PastelTone,
   SpaceToken,
+  SurfaceTone,
 } from './common';
 export type {
   ChoiceFieldProps,
+  LevelBadgeProps,
+  MascotPose,
+  MascotProps,
+  SkillLevel,
+  StatProps,
   OccurrenceStatusView,
   PeriodView,
   PointsBadgeProps,
@@ -45,6 +53,7 @@ export type {
   DialogAction,
   DialogProps,
   EmptyStateProps,
+  ErrorStateProps,
   ProgressBarProps,
   SkeletonProps,
   ToastProps,
@@ -61,4 +70,15 @@ export type {
   TextFieldProps,
   TimeFieldProps,
 } from './forms';
-export type { ListItemProps, TabBarItem, TabBarProps, TopBarProps } from './navigation';
+export type {
+  ListItemProps,
+  SideNavGroup,
+  SideNavItem,
+  SideNavProps,
+  TabBarItem,
+  TabBarProps,
+  TopBarProps,
+  WizardStep,
+  WizardStepState,
+  WizardStepsProps,
+} from './navigation';

@@ -2,6 +2,10 @@ import type { ReactNode } from 'react';
 
 export type SpaceToken = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
+export type PastelTone = 'lavender' | 'mint' | 'peach' | 'sky' | 'vanilla' | 'rose';
+
+export type SurfaceTone = 'card' | 'page' | PastelTone;
+
 export type FeedbackTone = 'success' | 'attention' | 'warning' | 'info' | 'danger';
 
 export interface BaseProps {

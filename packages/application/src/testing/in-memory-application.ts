@@ -5,6 +5,7 @@ import {
   CreatePairingCode,
   DeleteFamily,
   ExitChildMode,
+  GetCurrentSession,
   InviteGuardian,
   ListGuardians,
   ListInvites,
@@ -15,8 +16,11 @@ import {
   SetGuardianPin,
   SignIn,
   SignOut,
+  UpdatePassword,
 } from '../account';
 import {
+  GetDigestTime,
+  SetDigestTime,
   ListNotifications,
   MarkNotificationRead,
   RegisterDevice,
@@ -31,7 +35,12 @@ import {
 } from '../confirmation';
 import { GetMyDay, GetWeeklyPanel } from '../dashboard';
 import { GetPointsStatement, GetProgress } from '../gamification';
-import { AnswerHelpRequest, ListOpenHelpRequests, RequestHelp } from '../help';
+import {
+  AnswerHelpRequest,
+  ListHelpRequestsByDay,
+  ListOpenHelpRequests,
+  RequestHelp,
+} from '../help';
 import {
   CreateSchoolEvent,
   DeleteSchoolEvent,
@@ -53,8 +62,10 @@ import {
   ArchiveTask,
   ChooseOption,
   CompleteStep,
+  CreateChoiceGroup,
   CreateTask,
   GetTask,
+  ListCategories,
   ListTasks,
   ReorderTasks,
   StartOccurrence,
@@ -64,6 +75,7 @@ import {
 import type { AccountGateway, ActiveChildStore, AuthGateway, FamilyGateway } from '../account';
 import type {
   FamilyEventsChannel,
+  DigestScheduleRepository,
   NotificationsRepository,
   PushRegistrationGateway,
 } from '../alerts';
@@ -76,7 +88,13 @@ import type { SchoolEventRepository } from '../school-calendar';
 import type { PreferencesCache, PreferencesRepository } from '../settings';
 import type { Clock, IdempotencyKeyFactory, IdGenerator } from '../shared';
 import type { BalanceQuery, RedemptionGateway, RewardRepository } from '../store';
-import type { EvidenceUploader, OccurrenceCommandGateway, TaskRepository } from '../tasks';
+import type {
+  CategoryRepository,
+  ChoiceGroupRepository,
+  EvidenceUploader,
+  OccurrenceCommandGateway,
+  TaskRepository,
+} from '../tasks';
 
 export interface Ports {
   auth: AuthGateway;
@@ -100,6 +118,9 @@ export interface Ports {
   notificationsRepository: NotificationsRepository;
   pushRegistration: PushRegistrationGateway;
   preferencesRepository: PreferencesRepository;
+  categoryRepository: CategoryRepository;
+  choiceGroupRepository: ChoiceGroupRepository;
+  digestSchedule: DigestScheduleRepository;
   preferencesCache: PreferencesCache;
   ids: IdGenerator;
   idempotencyKeys: IdempotencyKeyFactory;
@@ -137,6 +158,8 @@ export function createUseCases(backend: Ports) {
       cancelInvite: new CancelInvite(backend.account),
       acceptInvite: new AcceptInvite(backend.account),
       listGuardians: new ListGuardians(backend.families),
+      getCurrentSession: new GetCurrentSession({ auth: backend.auth, families: backend.families }),
+      updatePassword: new UpdatePassword(backend.auth),
       deleteFamily: new DeleteFamily({ account: backend.account, auth: backend.auth }),
     },
     children: {
@@ -164,6 +187,11 @@ export function createUseCases(backend: Ports) {
       }),
       chooseOption: new ChooseOption({ commands: backend.commands, keys }),
       reorderTasks: new ReorderTasks({ commands: backend.commands, keys }),
+      listCategories: new ListCategories(backend.categoryRepository),
+      createChoiceGroup: new CreateChoiceGroup({
+        choiceGroups: backend.choiceGroupRepository,
+        ids,
+      }),
     },
     confirmation: {
       getConfirmationQueue: new GetConfirmationQueue(backend.confirmations),
@@ -207,12 +235,15 @@ export function createUseCases(backend: Ports) {
       requestHelp: new RequestHelp({ help: backend.help, keys }),
       answerHelpRequest: new AnswerHelpRequest({ help: backend.help, keys }),
       listOpenHelpRequests: new ListOpenHelpRequests(backend.help),
+      listHelpRequestsByDay: new ListHelpRequestsByDay(backend.help),
     },
     alerts: {
       registerDevice: new RegisterDevice(backend.pushRegistration),
       subscribeToFamilyEvents: new SubscribeToFamilyEvents(backend.familyEvents),
       listNotifications: new ListNotifications(backend.notificationsRepository),
       markNotificationRead: new MarkNotificationRead(backend.notificationsRepository),
+      getDigestTime: new GetDigestTime(backend.digestSchedule),
+      setDigestTime: new SetDigestTime(backend.digestSchedule),
     },
     settings: {
       getPreferences: new GetPreferences(preferences),

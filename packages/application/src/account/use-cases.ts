@@ -7,6 +7,7 @@ import type {
   AuthGateway,
   AuthUser,
   ChildProfile,
+  CurrentSession,
   FamilyGateway,
   GuardianSummary,
   InviteSummary,
@@ -15,14 +16,22 @@ import type {
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 
+function validatePassword(password: string): AppResult<void> {
+  return password.length < MIN_PASSWORD_LENGTH
+    ? fail(appError('WEAK_PASSWORD', `Password needs at least ${MIN_PASSWORD_LENGTH} characters`))
+    : ok(undefined);
+}
+
+// Absolute web or app deep-link URLs. The auth server still enforces its own allow list.
+function isRedirectUrl(url: string): boolean {
+  return (
+    /^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(url) && !/^(javascript|data|vbscript|file):/i.test(url)
+  );
+}
+
 function validateCredentials(email: string, password: string): AppResult<void> {
   if (!emailPattern.test(email)) return fail(appError('INVALID_EMAIL', 'Email is invalid'));
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    return fail(
-      appError('WEAK_PASSWORD', `Password needs at least ${MIN_PASSWORD_LENGTH} characters`),
-    );
-  }
-  return ok(undefined);
+  return validatePassword(password);
 }
 
 export interface CreateFamilyInput {
@@ -78,12 +87,43 @@ export class SignOut implements UseCase<void, void> {
   }
 }
 
-export class RequestPasswordReset implements UseCase<{ email: string }, void> {
+export class RequestPasswordReset implements UseCase<
+  { email: string; redirectTo?: string | undefined },
+  void
+> {
   constructor(private readonly auth: AuthGateway) {}
 
-  async execute(input: { email: string }) {
+  async execute(input: { email: string; redirectTo?: string | undefined }) {
     if (!emailPattern.test(input.email)) return fail(appError('INVALID_EMAIL', 'Email is invalid'));
-    return this.auth.requestPasswordReset(input.email);
+    if (input.redirectTo !== undefined && !isRedirectUrl(input.redirectTo)) {
+      return fail(appError('INVALID_REDIRECT_URL', 'Redirect URL is invalid'));
+    }
+    return this.auth.requestPasswordReset(input.email, input.redirectTo);
+  }
+}
+
+export class UpdatePassword implements UseCase<{ password: string }, void> {
+  constructor(private readonly auth: AuthGateway) {}
+
+  async execute(input: { password: string }) {
+    const password = validatePassword(input.password);
+    return password.success ? this.auth.updatePassword(input.password) : password;
+  }
+}
+
+export class GetCurrentSession implements UseCase<void, CurrentSession> {
+  constructor(private readonly deps: { auth: AuthGateway; families: FamilyGateway }) {}
+
+  async execute() {
+    const user = await this.deps.auth.currentUser();
+    if (!user) return ok<CurrentSession>({ status: 'SIGNED_OUT' });
+    const guardian = await this.deps.families.currentGuardian();
+    if (!guardian.success) return guardian;
+    return ok<CurrentSession>(
+      guardian.data
+        ? { status: 'GUARDIAN', user, ...guardian.data }
+        : { status: 'NO_FAMILY', user },
+    );
   }
 }
 

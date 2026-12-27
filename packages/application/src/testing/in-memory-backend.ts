@@ -63,6 +63,7 @@ import type { ConfirmationGateway } from '../confirmation';
 import type { MyDayEntry, MyDayQuery, WeeklyPanelQuery } from '../dashboard';
 import type { ProgressQuery } from '../gamification';
 import type { HelpGateway } from '../help';
+import type { DigestScheduleRepository } from '../alerts';
 import type { SchoolEventRepository } from '../school-calendar';
 import type { PreferencesCache, PreferencesRepository, ProfileRef } from '../settings';
 import {
@@ -74,7 +75,35 @@ import {
   type IdGenerator,
 } from '../shared';
 import type { BalanceQuery, RedemptionGateway, RewardRepository } from '../store';
-import type { EvidenceUploader, OccurrenceCommandGateway, TaskRepository } from '../tasks';
+import type {
+  Category,
+  CategoryRepository,
+  ChoiceGroupRepository,
+  EvidenceUploader,
+  OccurrenceCommandGateway,
+  TaskRepository,
+  TaskWithAssignments,
+} from '../tasks';
+
+const defaultCategories: Category[] = (
+  [
+    ['SELF_CARE', 'Higiene', 'tooth'],
+    ['SELF_CARE', 'Vestir-se', 'shirt'],
+    ['ORGANIZATION', 'Arrumação', 'box'],
+    ['ORGANIZATION', 'Mochila e materiais', 'backpack'],
+    ['STUDY', 'Lição de casa', 'book'],
+    ['STUDY', 'Leitura', 'book-open'],
+    ['HOUSEHOLD', 'Tarefas da casa', 'home'],
+    ['HOUSEHOLD', 'Cuidar de pets e plantas', 'sprout'],
+    ['WELLBEING', 'Movimento', 'bike'],
+    ['WELLBEING', 'Descanso', 'moon'],
+  ] as const
+).map(([skill, name, icon], index) => ({
+  id: `00000000-0000-4000-9000-${String(index + 1).padStart(12, '0')}`,
+  skill,
+  name,
+  icon,
+}));
 
 function toApp<T>(result: Result<T, DomainError>): AppResult<T> {
   return result.success ? result : fail<AppError>(result.error);
@@ -112,6 +141,10 @@ export class InMemoryBackend {
   readonly schoolEvents = new Map<string, SchoolEvent>();
   readonly helpRequests = new Map<string, HelpRequest>();
   readonly preferences = new Map<string, Preferences>();
+  readonly categories = new Map<string, Category>(
+    defaultCategories.map((category) => [category.id, category]),
+  );
+  readonly digestTimes = new Map<string, string | null>();
   readonly cachedPreferences = new Map<string, Preferences>();
   readonly notifications: NotificationItem[] = [];
   readonly pushTokens: string[] = [];
@@ -214,6 +247,12 @@ export class InMemoryBackend {
       this.currentUserId = undefined;
     },
     requestPasswordReset: async () => ok(undefined),
+    updatePassword: async (password) => {
+      const user = this.currentUserId ? this.users.get(this.currentUserId) : undefined;
+      if (!user) return fail(appError('UNAUTHORIZED', 'Authentication is required'));
+      this.users.set(user.id, { ...user, password });
+      return ok(undefined);
+    },
     currentUser: async () => {
       const user = this.currentUserId ? this.users.get(this.currentUserId) : undefined;
       return user ? { id: user.id, email: user.email, isAnonymous: user.isAnonymous } : undefined;
@@ -221,6 +260,18 @@ export class InMemoryBackend {
   };
 
   readonly families: FamilyGateway = {
+    currentGuardian: async () => {
+      const guardian = this.guardians.find((entry) => entry.userId === this.currentUserId);
+      return ok(
+        guardian
+          ? {
+              guardianId: guardian.id,
+              displayName: guardian.displayName,
+              familyId: this.familyId,
+            }
+          : undefined,
+      );
+    },
     createFamily: async ({ displayName }) => {
       if (!this.currentUserId) return fail(appError('UNAUTHORIZED', 'Authentication is required'));
       if (this.guardians.some((guardian) => guardian.userId === this.currentUserId)) {
@@ -627,6 +678,7 @@ export class InMemoryBackend {
           choiceGroupId: task?.choiceGroupId,
           points: occurrence.pointsSnapshot,
           taskId: occurrence.taskId,
+          supportLevel: task?.supportLevel ?? 'FULL',
         };
       });
       const events: MyDayEntry[] = [...this.schoolEvents.values()]
@@ -819,6 +871,28 @@ export class InMemoryBackend {
           status: request.status,
           createdAt: request.createdAt.toISOString(),
         })),
+    listByDay: async ({ childId, from, to }) =>
+      ok(
+        [...this.helpRequests.values()]
+          .flatMap((request) => {
+            const occurrence = this.occurrences.get(request.occurrenceId);
+            if (request.childId !== childId || !occurrence) return [];
+            if (occurrence.day < from || occurrence.day > to) return [];
+            return [
+              {
+                id: request.id,
+                occurrenceId: request.occurrenceId,
+                childId,
+                childNickname: this.children.get(childId)?.nickname ?? '',
+                taskTitle: occurrence.titleSnapshot,
+                status: request.status,
+                createdAt: request.createdAt.toISOString(),
+                day: occurrence.day,
+              },
+            ];
+          })
+          .sort((a, b) => a.day.localeCompare(b.day) || a.createdAt.localeCompare(b.createdAt)),
+      ),
   };
 
   readonly familyEvents: FamilyEventsChannel = {
@@ -839,6 +913,43 @@ export class InMemoryBackend {
   readonly pushRegistration: PushRegistrationGateway = {
     register: async (token) => {
       if (!this.pushTokens.includes(token)) this.pushTokens.push(token);
+      return ok(undefined);
+    },
+  };
+
+  readonly categoryRepository: CategoryRepository = {
+    list: async () =>
+      ok([...this.categories.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))),
+  };
+
+  readonly choiceGroupRepository: ChoiceGroupRepository = {
+    create: async (group) => {
+      const entries = group.taskIds.map((taskId) => this.tasks.get(taskId));
+      const available = entries.every(
+        (entry) =>
+          entry &&
+          entry.task.familyId === group.familyId &&
+          !entry.task.archived &&
+          !entry.task.choiceGroupId,
+      );
+      if (!available) {
+        return fail(appError('INVALID_CHOICE_GROUP', 'Every task must be active and ungrouped'));
+      }
+      this.choiceGroups.set(group.id, group);
+      for (const entry of entries as TaskWithAssignments[]) {
+        this.tasks.set(entry.task.id, {
+          ...entry,
+          task: { ...entry.task, choiceGroupId: group.id },
+        });
+      }
+      return ok(undefined);
+    },
+  };
+
+  readonly digestSchedule: DigestScheduleRepository = {
+    get: async () => ok({ digestTime: this.digestTimes.get(this.guardianId) ?? null }),
+    save: async (digestTime) => {
+      this.digestTimes.set(this.guardianId, digestTime);
       return ok(undefined);
     },
   };

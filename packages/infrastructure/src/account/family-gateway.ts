@@ -15,6 +15,22 @@ export class SupabaseFamilyGateway implements FamilyGateway {
     return ok({ familyId: data });
   }
 
+  async currentGuardian() {
+    const { data: auth } = await this.supabase.auth.getUser();
+    if (!auth.user) return ok(undefined);
+    const { data, error } = await this.supabase
+      .from('guardian')
+      .select('id, display_name, family_id')
+      .eq('auth_user_id', auth.user.id)
+      .maybeSingle();
+    if (error) return fail(remoteError(error));
+    return ok(
+      data
+        ? { guardianId: data.id, displayName: data.display_name, familyId: data.family_id }
+        : undefined,
+    );
+  }
+
   async listGuardians(): Promise<GuardianSummary[]> {
     const [{ data, error }, { data: auth }] = await Promise.all([
       this.supabase.from('guardian').select('id, display_name, auth_user_id'),

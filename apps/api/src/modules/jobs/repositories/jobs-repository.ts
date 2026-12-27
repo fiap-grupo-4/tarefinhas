@@ -51,6 +51,7 @@ export function createJobsRepository(db: DbExecutor): JobsRepository {
             familyId: task.familyId,
             categoryId: task.categoryId,
             choiceGroupId: task.choiceGroupId ?? undefined,
+            supportLevel: task.supportLevel as Task['supportLevel'],
             title: task.title,
             icon: task.icon,
             recurrence: task.recurrence as unknown as Recurrence,

@@ -1,6 +1,11 @@
 import { createSampleFamily } from './sample-family';
 import {
+  describeCategoryRepositoryContract,
   describeChildRepositoryContract,
+  describeChoiceGroupRepositoryContract,
+  describeCurrentGuardianContract,
+  describeDigestScheduleContract,
+  describeHelpHistoryContract,
   describePreferencesRepositoryContract,
   describeRewardRepositoryContract,
   describeSchoolEventRepositoryContract,
@@ -41,4 +46,40 @@ describeSchoolEventRepositoryContract('InMemoryBackend', async () => {
 describePreferencesRepositoryContract('InMemoryBackend', async () => {
   const ctx = context();
   return { repository: ctx.backend.preferencesRepository, ...ctx };
+});
+
+describeCurrentGuardianContract('InMemoryBackend', async () => {
+  const ctx = context();
+  return { repository: ctx.backend.families, ...ctx };
+});
+
+describeCategoryRepositoryContract('InMemoryBackend', async () => {
+  const ctx = context();
+  return { repository: ctx.backend.categoryRepository, ...ctx };
+});
+
+describeChoiceGroupRepositoryContract('InMemoryBackend', async () => {
+  const ctx = context();
+  return {
+    repository: ctx.backend.choiceGroupRepository,
+    tasks: ctx.backend.taskRepository,
+    ...ctx,
+  };
+});
+
+describeDigestScheduleContract('InMemoryBackend', async () => {
+  const ctx = context();
+  return { repository: ctx.backend.digestSchedule, ...ctx };
+});
+
+describeHelpHistoryContract('InMemoryBackend', async () => {
+  const { backend, childIds } = context();
+  const childId = childIds[0] as string;
+  const occurrence = [...backend.occurrences.values()].find((entry) => entry.childId === childId);
+  const opened = await backend.help.request(occurrence?.id ?? '', 'contract');
+  if (!opened.success) throw new Error(opened.error.code);
+  return {
+    repository: backend.help,
+    seeded: { helpRequestId: opened.data.helpRequestId, childId, day: occurrence?.day ?? '' },
+  };
 });

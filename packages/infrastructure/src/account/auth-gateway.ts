@@ -1,4 +1,4 @@
-import type { AuthGateway, AuthUser } from '@app/application';
+import { appError, type AuthGateway, type AuthUser } from '@app/application';
 import { ok } from '@app/domain';
 import { remoteError } from '../supabase';
 import type { DbClient } from '../supabase';
@@ -33,9 +33,23 @@ export class SupabaseAuthGateway implements AuthGateway {
     await this.supabase.auth.signOut();
   }
 
-  async requestPasswordReset(email: string) {
-    const { error } = await this.supabase.auth.resetPasswordForEmail(email);
+  async requestPasswordReset(email: string, redirectTo?: string) {
+    const { error } = await this.supabase.auth.resetPasswordForEmail(
+      email,
+      redirectTo ? { redirectTo } : {},
+    );
     return error ? fail(remoteError(error)) : ok(undefined);
+  }
+
+  async updatePassword(password: string) {
+    const { error } = await this.supabase.auth.updateUser({ password });
+    if (!error) return ok(undefined);
+    // Without a session the client fails locally, with no error code.
+    return fail(
+      error.name === 'AuthSessionMissingError'
+        ? appError('UNAUTHORIZED', error.message)
+        : remoteError(error),
+    );
   }
 
   async currentUser() {

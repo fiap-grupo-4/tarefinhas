@@ -1,5 +1,11 @@
 import type { MyDayEntry, MyDayQuery, WeeklyPanelQuery } from '@app/application';
-import type { ConfirmationLevel, OccurrenceStatus, Period, SchoolEventType } from '@app/domain';
+import type {
+  ConfirmationLevel,
+  OccurrenceStatus,
+  Period,
+  SchoolEventType,
+  SupportLevel,
+} from '@app/domain';
 import type { DbClient } from '../supabase';
 
 type MyDayRow = {
@@ -23,6 +29,7 @@ type MyDayRow = {
   points: number | null;
   task_id: string | null;
   school_event_type: string | null;
+  support_level: string | null;
 };
 
 function toEntry(row: MyDayRow): MyDayEntry {
@@ -53,6 +60,7 @@ function toEntry(row: MyDayRow): MyDayEntry {
     choiceGroupId: row.choice_group_id ?? undefined,
     points: row.points ?? undefined,
     taskId: row.task_id ?? undefined,
+    supportLevel: (row.support_level ?? undefined) as SupportLevel | undefined,
   };
 }
 

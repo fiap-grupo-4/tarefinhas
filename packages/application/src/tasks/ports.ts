@@ -1,4 +1,4 @@
-import type { OccurrenceStatus, Period, Task } from '@app/domain';
+import type { ChoiceGroup, DefaultSkill, OccurrenceStatus, Period, Task } from '@app/domain';
 import type { AppResult } from '../shared';
 
 export interface TaskWithAssignments {
@@ -65,4 +65,25 @@ export interface EvidenceUploader {
     target: { path: string; signedUrl: string; token: string },
     file: EvidenceFile,
   ): Promise<AppResult<void>>;
+}
+
+export interface Category {
+  id: string;
+  /** Absent for the default categories shared by every family. */
+  familyId?: string | undefined;
+  skill: DefaultSkill;
+  name: string;
+  icon: string;
+}
+
+export interface CategoryRepository {
+  list(): Promise<AppResult<Category[]>>;
+}
+
+export interface ChoiceGroupRepository {
+  /**
+   * Stores the group and attaches its tasks atomically. Fails with INVALID_CHOICE_GROUP when a
+   * task is unknown, archived, from another family or already part of a group.
+   */
+  create(group: ChoiceGroup): Promise<AppResult<void>>;
 }

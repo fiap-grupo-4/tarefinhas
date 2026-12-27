@@ -40,5 +40,10 @@
   "REWARD_ARCHIVED": "Esta experiência não está mais disponível.",
   "INVALID_REDEMPTION_TRANSITION": "Esta troca já foi resolvida.",
   "INVALID_SCHOOL_EVENT": "Revise o tipo, o título e a data do evento escolar.",
-  "INVALID_PREFERENCES": "Revise as preferências escolhidas."
+  "INVALID_PREFERENCES": "Revise as preferências escolhidas.",
+  "INVALID_DIGEST_TIME": "Escolha um horário cheio para o resumo, como 18:00.",
+  "WEAK_PASSWORD": "A senha precisa ter pelo menos 8 caracteres.",
+  "SAME_PASSWORD": "Escolha uma senha diferente da atual.",
+  "INVALID_REDIRECT_URL": "Não foi possível montar o link de recuperação.",
+  "INVALID_DATE_RANGE": "Revise o período escolhido."
 }

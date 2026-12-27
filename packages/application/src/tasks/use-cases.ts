@@ -5,7 +5,10 @@ import {
   moveOccurrence,
   ok,
   updateTask,
+  validateChoiceGroup,
+  type ChoiceGroup,
   type Period,
+  type SupportLevel,
   type Task,
 } from '@app/domain';
 import {
@@ -16,6 +19,9 @@ import {
   type UseCase,
 } from '../shared';
 import type {
+  Category,
+  CategoryRepository,
+  ChoiceGroupRepository,
   EvidenceFile,
   EvidenceUploader,
   OccurrenceCommandGateway,
@@ -25,7 +31,10 @@ import type {
   TaskWithAssignments,
 } from './ports';
 
-export type TaskInput = Omit<Task, 'id' | 'familyId' | 'archived'>;
+export type TaskInput = Omit<Task, 'id' | 'familyId' | 'archived' | 'supportLevel'> & {
+  /** Defaults to FULL on creation. */
+  supportLevel?: SupportLevel | undefined;
+};
 
 function requireChildren(childIds: string[]) {
   return childIds.length > 0
@@ -212,5 +221,41 @@ export class ReorderTasks implements UseCase<ReorderInput, { id: string; positio
       { day: input.day, period: input.period, orderedIds },
       this.deps.keys.create(),
     );
+  }
+}
+
+export class ListCategories implements UseCase<void, Category[]> {
+  constructor(private readonly categories: CategoryRepository) {}
+
+  execute() {
+    return this.categories.list();
+  }
+}
+
+export interface CreateChoiceGroupInput {
+  familyId: string;
+  title: string;
+  taskIds: string[];
+}
+
+export class CreateChoiceGroup implements UseCase<CreateChoiceGroupInput, ChoiceGroup> {
+  constructor(private readonly deps: { choiceGroups: ChoiceGroupRepository; ids: IdGenerator }) {}
+
+  async execute(input: CreateChoiceGroupInput) {
+    const title = input.title.trim();
+    if (!title || title.length > 80) {
+      return fail(appError('INVALID_CHOICE_GROUP', 'A choice group needs a title'));
+    }
+    const group = fromDomain(
+      validateChoiceGroup({
+        id: this.deps.ids.next(),
+        familyId: input.familyId,
+        title,
+        taskIds: input.taskIds,
+      }),
+    );
+    if (!group.success) return group;
+    const saved = await this.deps.choiceGroups.create(group.data);
+    return saved.success ? group : saved;
   }
 }

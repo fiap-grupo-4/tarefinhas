@@ -11,7 +11,8 @@ export interface AuthGateway {
   signIn(input: { email: string; password: string }): Promise<AppResult<AuthUser>>;
   signInAnonymously(): Promise<AppResult<AuthUser>>;
   signOut(): Promise<void>;
-  requestPasswordReset(email: string): Promise<AppResult<void>>;
+  requestPasswordReset(email: string, redirectTo?: string): Promise<AppResult<void>>;
+  updatePassword(password: string): Promise<AppResult<void>>;
   currentUser(): Promise<AuthUser | undefined>;
 }
 
@@ -21,7 +22,20 @@ export interface GuardianSummary {
   isCurrentUser: boolean;
 }
 
+export interface CurrentGuardian {
+  guardianId: string;
+  displayName: string;
+  familyId: string;
+}
+
+export type CurrentSession =
+  | { status: 'SIGNED_OUT' }
+  | { status: 'NO_FAMILY'; user: AuthUser }
+  | ({ status: 'GUARDIAN'; user: AuthUser } & CurrentGuardian);
+
 export interface FamilyGateway {
+  /** `undefined` when the signed-in account is not a guardian of any family. */
+  currentGuardian(): Promise<AppResult<CurrentGuardian | undefined>>;
   createFamily(input: {
     familyName: string;
     displayName: string;

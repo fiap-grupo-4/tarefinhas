@@ -19,6 +19,7 @@ type TaskRow = {
   points: number;
   free_order: boolean;
   archived: boolean;
+  support_level: string;
   choice_group_id: string | null;
   school_event_id: string | null;
   task_step?: { id: string; position: number; text: string; image: string | null }[] | null;
@@ -49,6 +50,7 @@ function toTask(row: TaskRow): TaskWithAssignments {
     points: row.points,
     freeOrder: row.free_order,
     archived: row.archived,
+    supportLevel: row.support_level,
     choiceGroupId: row.choice_group_id ?? undefined,
     schoolEventId: row.school_event_id ?? undefined,
     steps,
@@ -90,6 +92,7 @@ export class SupabaseTaskRepository implements TaskRepository {
       points: task.points,
       free_order: task.freeOrder,
       archived: task.archived,
+      support_level: task.supportLevel,
       choice_group_id: task.choiceGroupId ?? null,
       school_event_id: task.schoolEventId ?? null,
     };
@@ -107,6 +110,7 @@ export class SupabaseTaskRepository implements TaskRepository {
         points: row.points,
         free_order: row.free_order,
         archived: row.archived,
+        support_level: row.support_level,
         choice_group_id: row.choice_group_id,
         school_event_id: row.school_event_id,
         updated_at: new Date().toISOString(),

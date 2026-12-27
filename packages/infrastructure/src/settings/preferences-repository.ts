@@ -12,6 +12,11 @@ type Row = {
   complexity: string;
   reduced_motion: boolean;
   sounds: boolean;
+  read_aloud: boolean;
+  hide_clock: boolean;
+  default_support: string;
+  quiet_hours_start: string | null;
+  quiet_hours_end: string | null;
 };
 
 function toPreferences(row: Row): Preferences {
@@ -23,6 +28,13 @@ function toPreferences(row: Row): Preferences {
     complexity: row.complexity as Preferences['complexity'],
     reducedMotion: row.reduced_motion,
     sounds: row.sounds,
+    readAloud: row.read_aloud,
+    hideClock: row.hide_clock,
+    defaultSupport: row.default_support as Preferences['defaultSupport'],
+    quietHours:
+      row.quiet_hours_start && row.quiet_hours_end
+        ? { start: row.quiet_hours_start.slice(0, 5), end: row.quiet_hours_end.slice(0, 5) }
+        : null,
   };
 }
 
@@ -53,6 +65,11 @@ export class SupabasePreferencesRepository implements PreferencesRepository {
         complexity: preferences.complexity,
         reduced_motion: preferences.reducedMotion,
         sounds: preferences.sounds,
+        read_aloud: preferences.readAloud,
+        hide_clock: preferences.hideClock,
+        default_support: preferences.defaultSupport,
+        quiet_hours_start: preferences.quietHours?.start ?? null,
+        quiet_hours_end: preferences.quietHours?.end ?? null,
         updated_at: new Date().toISOString(),
       })
       .eq(columnOf(profile), profile.profileId);

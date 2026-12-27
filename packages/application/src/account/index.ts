@@ -4,6 +4,8 @@ export type {
   AuthGateway,
   AuthUser,
   ChildProfile,
+  CurrentGuardian,
+  CurrentSession,
   FamilyGateway,
   GuardianSummary,
   InviteStatus,
@@ -16,6 +18,7 @@ export {
   CreatePairingCode,
   DeleteFamily,
   ExitChildMode,
+  GetCurrentSession,
   InviteGuardian,
   ListGuardians,
   ListInvites,
@@ -26,5 +29,6 @@ export {
   SetGuardianPin,
   SignIn,
   SignOut,
+  UpdatePassword,
 } from './use-cases';
 export type { CreateFamilyInput } from './use-cases';

@@ -1,4 +1,7 @@
 export type {
+  Category,
+  CategoryRepository,
+  ChoiceGroupRepository,
   EvidenceFile,
   EvidenceUploader,
   OccurrenceCommandGateway,
@@ -11,12 +14,14 @@ export {
   ArchiveTask,
   ChooseOption,
   CompleteStep,
+  CreateChoiceGroup,
   CreateTask,
   GetTask,
+  ListCategories,
   ListTasks,
   ReorderTasks,
   StartOccurrence,
   SubmitOccurrence,
   UpdateTask,
 } from './use-cases';
-export type { ReorderInput, TaskInput } from './use-cases';
+export type { CreateChoiceGroupInput, ReorderInput, TaskInput } from './use-cases';

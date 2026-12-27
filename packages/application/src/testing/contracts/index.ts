@@ -1,5 +1,6 @@
 import {
   defaultPreferences,
+  type ChoiceGroup,
   type Child,
   type Points,
   type Reward,
@@ -7,11 +8,14 @@ import {
   type Task,
 } from '@app/domain';
 import { describe, expect, it } from 'vitest';
+import type { FamilyGateway } from '../../account';
+import type { DigestScheduleRepository } from '../../alerts';
 import type { ChildRepository } from '../../children';
+import type { HelpGateway } from '../../help';
 import type { SchoolEventRepository } from '../../school-calendar';
 import type { PreferencesRepository, ProfileRef } from '../../settings';
 import type { RewardRepository } from '../../store';
-import type { TaskRepository } from '../../tasks';
+import type { CategoryRepository, ChoiceGroupRepository, TaskRepository } from '../../tasks';
 
 export interface ContractContext<T> {
   repository: T;
@@ -74,6 +78,7 @@ export function describeTaskRepositoryContract(name: string, factory: Factory<Ta
         points: 10 as Points,
         freeOrder: true,
         archived: false,
+        supportLevel: 'MILESTONES',
         steps: [
           { id: randomUUID(), position: 1, text: 'Primeira' },
           { id: randomUUID(), position: 2, text: 'Segunda' },
@@ -88,16 +93,18 @@ export function describeTaskRepositoryContract(name: string, factory: Factory<Ta
         confirmationLevel: 'GUARDIAN',
         points: 10,
         freeOrder: true,
+        supportLevel: 'MILESTONES',
       });
       expect(stored?.task.steps?.map((step) => step.text)).toEqual(['Primeira', 'Segunda']);
       expect([...(stored?.childIds ?? [])].sort()).toEqual([...childIds].sort());
 
       await repository.save(
-        { ...task, title: 'Editada', steps: [], archived: true },
+        { ...task, title: 'Editada', steps: [], archived: true, supportLevel: 'TASK_ONLY' },
         childIds.slice(0, 1),
       );
       const edited = await repository.get(task.id);
       expect(edited?.task.title).toBe('Editada');
+      expect(edited?.task.supportLevel).toBe('TASK_ONLY');
       expect(edited?.task.steps ?? []).toEqual([]);
       expect(edited?.childIds).toEqual(childIds.slice(0, 1));
       expect((await repository.list()).some((entry) => entry.task.id === task.id)).toBe(false);
@@ -179,6 +186,157 @@ export function describePreferencesRepositoryContract(
       await repository.save(guardian, defaultPreferences({ colorScheme: 'dark' }));
       expect((await repository.get(guardian))?.theme).toBe('dark');
       expect((await repository.get(child))?.fontLevel).toBe(3);
+
+      const adapted = {
+        ...preferences,
+        readAloud: true,
+        hideClock: true,
+        defaultSupport: 'TASK_ONLY' as const,
+        quietHours: { start: '21:30', end: '07:00' },
+      };
+      await repository.save(guardian, adapted);
+      expect(await repository.get(guardian)).toEqual(adapted);
+      await repository.save(guardian, { ...adapted, quietHours: null });
+      expect((await repository.get(guardian))?.quietHours).toBeNull();
+    });
+  });
+}
+
+// Ids that must stay unique across runs against a persistent database.
+const uniqueId = () =>
+  (globalThis as unknown as { crypto: { randomUUID(): string } }).crypto.randomUUID();
+
+export function describeCurrentGuardianContract(name: string, factory: Factory<FamilyGateway>) {
+  describe(`${name} satisfies FamilyGateway.currentGuardian`, () => {
+    it('identifies the signed-in guardian and family', async () => {
+      const { repository, familyId, guardianId } = await factory();
+      expect(await repository.currentGuardian()).toEqual({
+        success: true,
+        data: { guardianId, familyId, displayName: expect.any(String) },
+      });
+    });
+  });
+}
+
+export function describeCategoryRepositoryContract(
+  name: string,
+  factory: Factory<CategoryRepository>,
+) {
+  describe(`${name} satisfies CategoryRepository`, () => {
+    it('lists the default categories with their skills', async () => {
+      const { repository } = await factory();
+      const result = await repository.list();
+      expect(result.success && result.data).toContainEqual({
+        id: expect.any(String),
+        name: 'Higiene',
+        icon: 'tooth',
+        skill: 'SELF_CARE',
+      });
+    });
+  });
+}
+
+export function describeChoiceGroupRepositoryContract(
+  name: string,
+  factory: () => Promise<ContractContext<ChoiceGroupRepository> & { tasks: TaskRepository }>,
+) {
+  describe(`${name} satisfies ChoiceGroupRepository`, () => {
+    it('attaches its tasks all at once or not at all', async () => {
+      const { repository, tasks, familyId, childIds, categoryId } = await factory();
+      const taskIds = [uniqueId(), uniqueId(), uniqueId()] as const;
+      for (const id of taskIds) {
+        await tasks.save(
+          {
+            id,
+            familyId,
+            categoryId,
+            title: 'Opção de contrato',
+            icon: 'gift',
+            recurrence: { type: 'DAILY' },
+            period: 'NIGHT',
+            confirmationLevel: 'TRUST',
+            points: 5 as Points,
+            freeOrder: false,
+            archived: false,
+            supportLevel: 'FULL',
+          },
+          childIds,
+        );
+      }
+      const [first, second, third] = taskIds;
+      const group = (ids: string[]): ChoiceGroup => ({
+        id: uniqueId(),
+        familyId,
+        title: 'Escolha de contrato',
+        taskIds: ids,
+      });
+      const groupOf = async (id: string) => (await tasks.get(id))?.task.choiceGroupId;
+
+      const created = group([first, second]);
+      expect((await repository.create(created)).success).toBe(true);
+      expect(await groupOf(first)).toBe(created.id);
+      expect(await groupOf(second)).toBe(created.id);
+
+      for (const other of [second, uniqueId()]) {
+        expect(await repository.create(group([third, other]))).toMatchObject({
+          success: false,
+          error: { code: 'INVALID_CHOICE_GROUP' },
+        });
+      }
+      expect(await groupOf(third)).toBeUndefined();
+      expect(await groupOf(second)).toBe(created.id);
+    });
+  });
+}
+
+export function describeDigestScheduleContract(
+  name: string,
+  factory: Factory<DigestScheduleRepository>,
+) {
+  describe(`${name} satisfies DigestScheduleRepository`, () => {
+    it('saves and clears the own digest time', async () => {
+      const { repository } = await factory();
+      expect((await repository.save('18:00')).success).toBe(true);
+      expect(await repository.get()).toEqual({ success: true, data: { digestTime: '18:00' } });
+      expect((await repository.save(null)).success).toBe(true);
+      expect(await repository.get()).toEqual({ success: true, data: { digestTime: null } });
+    });
+  });
+}
+
+export interface SeededHelpRequest {
+  helpRequestId: string;
+  childId: string;
+  day: string;
+}
+
+export function describeHelpHistoryContract(
+  name: string,
+  factory: () => Promise<{
+    repository: Pick<HelpGateway, 'listByDay'>;
+    seeded: SeededHelpRequest;
+  }>,
+) {
+  describe(`${name} satisfies HelpGateway.listByDay`, () => {
+    it('lists the requests of a child inside the day range', async () => {
+      const { repository, seeded } = await factory();
+      const { childId, day, helpRequestId } = seeded;
+      const inside = await repository.listByDay({ childId, from: day, to: day });
+      expect(inside.success && inside.data).toContainEqual(
+        expect.objectContaining({
+          id: helpRequestId,
+          childId,
+          day,
+          childNickname: expect.any(String),
+          taskTitle: expect.any(String),
+        }),
+      );
+      const outside = await repository.listByDay({
+        childId,
+        from: '1999-01-01',
+        to: '1999-01-31',
+      });
+      expect(outside).toEqual({ success: true, data: [] });
     });
   });
 }

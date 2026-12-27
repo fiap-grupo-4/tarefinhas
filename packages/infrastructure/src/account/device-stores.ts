@@ -1,5 +1,5 @@
 import type { ActiveChildStore, PreferencesCache, ProfileRef } from '@app/application';
-import type { Preferences } from '@app/domain';
+import { preferencesSchema, type Preferences } from '@app/domain';
 
 export interface KeyValueStorage {
   getItem(key: string): string | null | Promise<string | null>;
@@ -45,7 +45,8 @@ export class LocalPreferencesCache implements PreferencesCache {
     const raw = await this.storage.getItem(this.key(profile));
     if (!raw) return undefined;
     try {
-      return JSON.parse(raw) as Preferences;
+      // Parsing fills the fields that older entries do not have.
+      return preferencesSchema.safeParse(JSON.parse(raw)).data;
     } catch {
       return undefined;
     }

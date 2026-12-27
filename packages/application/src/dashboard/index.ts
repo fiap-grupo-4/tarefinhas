@@ -14,6 +14,7 @@ import {
   type OccurrenceStatus,
   type Period,
   type SchoolEventType,
+  type SupportLevel,
 } from '@app/domain';
 import type { Clock, UseCase } from '../shared';
 
@@ -28,6 +29,7 @@ export type MyDayEntry = MyDayItem & {
   points?: number | undefined;
   taskId?: string | undefined;
   schoolEventType?: SchoolEventType | undefined;
+  supportLevel?: SupportLevel | undefined;
 };
 
 export interface MyDayQuery {

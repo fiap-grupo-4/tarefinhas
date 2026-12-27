@@ -10,7 +10,7 @@ import {
   type KeyValueStorage,
 } from './account';
 import { RealtimeFamilyEventsChannel } from './alerts';
-import { SupabaseNotificationsRepository } from './alerts';
+import { SupabaseDigestScheduleRepository, SupabaseNotificationsRepository } from './alerts';
 import { ApiPushRegistrationGateway } from './alerts';
 import { createApiClient, type ApiClient } from './api-client';
 import { SupabaseChildRepository } from './children';
@@ -25,7 +25,11 @@ import { SupabaseRewardRepository } from './store';
 import { createSupabaseClient, type DbClient } from './supabase';
 import { SupabaseEvidenceUploader } from './tasks';
 import { ApiOccurrenceCommandGateway } from './tasks';
-import { SupabaseTaskRepository } from './tasks';
+import {
+  SupabaseCategoryRepository,
+  SupabaseChoiceGroupRepository,
+  SupabaseTaskRepository,
+} from './tasks';
 
 export interface RemotePortsOptions {
   supabase: DbClient;
@@ -60,6 +64,9 @@ export function createRemotePorts(options: RemotePortsOptions): Ports {
     pushRegistration: new ApiPushRegistrationGateway(api),
     preferencesRepository: new SupabasePreferencesRepository(supabase),
     preferencesCache: new LocalPreferencesCache(storage),
+    categoryRepository: new SupabaseCategoryRepository(supabase),
+    choiceGroupRepository: new SupabaseChoiceGroupRepository(supabase),
+    digestSchedule: new SupabaseDigestScheduleRepository(supabase),
     ...runtime,
   };
 }
@@ -105,6 +112,7 @@ export { SupabaseFamilyGateway } from './account';
 export { ApiAccountGateway } from './account';
 export { SupabaseChildRepository } from './children';
 export { SupabaseTaskRepository } from './tasks';
+export { SupabaseCategoryRepository, SupabaseChoiceGroupRepository } from './tasks';
 export { ApiOccurrenceCommandGateway } from './tasks';
 export { SupabaseEvidenceUploader } from './tasks';
 export { HybridConfirmationGateway } from './confirmation';
@@ -115,6 +123,6 @@ export { ApiRedemptionGateway, SupabaseBalanceQuery } from './store';
 export { SupabaseSchoolEventRepository } from './school-calendar';
 export { HybridHelpGateway } from './help';
 export { RealtimeFamilyEventsChannel } from './alerts';
-export { SupabaseNotificationsRepository } from './alerts';
+export { SupabaseNotificationsRepository, SupabaseDigestScheduleRepository } from './alerts';
 export { ApiPushRegistrationGateway } from './alerts';
 export { SupabasePreferencesRepository } from './settings';

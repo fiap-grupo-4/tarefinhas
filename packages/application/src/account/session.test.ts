@@ -1,0 +1,99 @@
+import { describe, expect, it, vi } from 'vitest';
+import { appError } from '../shared';
+import { createSampleFamily, createUseCases, InMemoryBackend } from '../testing';
+
+describe('GetCurrentSession', () => {
+  it('reports a signed-out visitor', async () => {
+    const useCases = createUseCases(new InMemoryBackend());
+    expect(await useCases.account.getCurrentSession.execute()).toEqual({
+      success: true,
+      data: { status: 'SIGNED_OUT' },
+    });
+  });
+
+  it('reports a signed-in account that has no family yet', async () => {
+    const backend = new InMemoryBackend();
+    const useCases = createUseCases(backend);
+    await backend.auth.signUp({ email: 'new@example.com', password: 'long-password' });
+    const session = await useCases.account.getCurrentSession.execute();
+    expect(session.success && session.data).toMatchObject({
+      status: 'NO_FAMILY',
+      user: { email: 'new@example.com' },
+    });
+  });
+
+  it('describes the signed-in guardian', async () => {
+    const { backend, familyId, guardianId } = createSampleFamily();
+    const session = await createUseCases(backend).account.getCurrentSession.execute();
+    expect(session.success && session.data).toMatchObject({
+      status: 'GUARDIAN',
+      guardianId,
+      familyId,
+      displayName: 'Ana',
+      user: { email: 'ana@exemplo.com' },
+    });
+  });
+
+  it('does not mistake a failed lookup for an account without family', async () => {
+    const { backend } = createSampleFamily();
+    vi.spyOn(backend.families, 'currentGuardian').mockResolvedValue({
+      success: false,
+      error: appError('REMOTE_ERROR', 'offline'),
+    });
+    const session = await createUseCases(backend).account.getCurrentSession.execute();
+    expect(session).toMatchObject({ success: false, error: { code: 'REMOTE_ERROR' } });
+  });
+});
+
+describe('Password recovery', () => {
+  it('changes the password of the signed-in account', async () => {
+    const { backend } = createSampleFamily();
+    const useCases = createUseCases(backend);
+    const updated = await useCases.account.updatePassword.execute({ password: 'brand-new-pass' });
+    expect(updated.success).toBe(true);
+    await backend.auth.signOut();
+    const signedIn = await useCases.account.signIn.execute({
+      email: 'ana@exemplo.com',
+      password: 'brand-new-pass',
+    });
+    expect(signedIn.success).toBe(true);
+  });
+
+  it('rejects weak passwords and signed-out callers', async () => {
+    const { backend } = createSampleFamily();
+    const useCases = createUseCases(backend);
+    expect(await useCases.account.updatePassword.execute({ password: 'short' })).toMatchObject({
+      success: false,
+      error: { code: 'WEAK_PASSWORD' },
+    });
+    await backend.auth.signOut();
+    expect(
+      await useCases.account.updatePassword.execute({ password: 'long-enough-pass' }),
+    ).toMatchObject({ success: false, error: { code: 'UNAUTHORIZED' } });
+  });
+
+  it('forwards the redirect URL of the recovery link', async () => {
+    const { backend } = createSampleFamily();
+    const request = vi.spyOn(backend.auth, 'requestPasswordReset');
+    const useCases = createUseCases(backend);
+    const redirectTo = 'https://app.example.com/reset-password';
+    await useCases.account.requestPasswordReset.execute({ email: 'ana@exemplo.com', redirectTo });
+    await useCases.account.requestPasswordReset.execute({ email: 'ana@exemplo.com' });
+    expect(request.mock.calls).toEqual([
+      ['ana@exemplo.com', redirectTo],
+      ['ana@exemplo.com', undefined],
+    ]);
+  });
+
+  it('rejects redirect URLs that are not absolute or carry script', async () => {
+    const useCases = createUseCases(createSampleFamily().backend);
+    for (const redirectTo of ['/reset', 'javascript:alert(1)', 'data:text/html,x', '']) {
+      expect(
+        await useCases.account.requestPasswordReset.execute({
+          email: 'ana@exemplo.com',
+          redirectTo,
+        }),
+      ).toMatchObject({ success: false, error: { code: 'INVALID_REDIRECT_URL' } });
+    }
+  });
+});

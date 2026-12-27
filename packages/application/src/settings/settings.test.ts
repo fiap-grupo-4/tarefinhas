@@ -3,6 +3,12 @@ import { createUseCases, createSampleFamily } from '../testing';
 
 import { GetPreferences, type PreferencesCache, type PreferencesRepository } from './index';
 
+const newerFields = {
+  readAloud: false,
+  hideClock: false,
+  defaultSupport: 'FULL' as const,
+  quietHours: null,
+};
 const clock = { now: () => new Date('2030-01-05T09:00:00') };
 
 const profile = { profileId: 'child-1', profileType: 'CHILD' as const };
@@ -32,6 +38,7 @@ describe('GetPreferences', () => {
       complexity: 'simple' as const,
       reducedMotion: true,
       sounds: false,
+      ...newerFields,
     };
     const cache: PreferencesCache = {
       read: () => Promise.resolve(cached),
@@ -73,6 +80,6 @@ describe('SavePreferences', () => {
     const saved = await useCases.settings.savePreferences.execute({ profile, preferences });
     expect(saved.success).toBe(true);
     const loaded = await useCases.settings.getPreferences.execute({ profile });
-    expect(loaded.success && loaded.data).toEqual(preferences);
+    expect(loaded.success && loaded.data).toEqual({ ...preferences, ...newerFields });
   });
 });

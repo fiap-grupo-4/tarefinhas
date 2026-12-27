@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(55);
+select plan(76);
 
 -- Fixture: two families, a guardian each, a paired device for child A1 and an outsider account.
 
@@ -210,6 +210,125 @@ set local request.jwt.claims = '{"sub":"44444444-4444-4444-4444-444444444444","r
 
 select is((select count(*) from public.child)::int, 0, 'outsider sees no children');
 select isnt(public.create_family('New family', 'Carla'), null, 'registered users can create a family');
+
+-- Support options, quiet hours, digest time, support level and choice groups.
+
+reset role;
+
+insert into auth.users (id, email, aud, role) values
+  ('55555555-5555-5555-5555-555555555555', 'guardian-a2@test.dev', 'authenticated', 'authenticated');
+insert into public.guardian (id, family_id, auth_user_id, display_name, digest_time) values
+  ('aaaaaaaa-1111-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000000', '55555555-5555-5555-5555-555555555555', 'Alex', '07:00');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+
+select isnt_empty(
+  $$update public.preferences
+    set read_aloud = true, hide_clock = true, default_support = 'TASK_ONLY',
+        quiet_hours_start = '21:00', quiet_hours_end = '07:00'
+    where child_id = 'aaaaaaaa-2222-0000-0000-000000000001' returning id$$,
+  'guardian sets the support options and quiet hours of a family profile'
+);
+select isnt_empty(
+  $$update public.preferences set quiet_hours_start = '22:00', quiet_hours_end = '06:00'
+    where guardian_id = 'aaaaaaaa-1111-0000-0000-000000000002' returning id$$,
+  'preferences are editable by every guardian of the same family (RN-52)'
+);
+select throws_ok(
+  $$update public.preferences set quiet_hours_end = null where child_id = 'aaaaaaaa-2222-0000-0000-000000000001'$$,
+  '23514', null, 'quiet hours need both ends'
+);
+select throws_ok(
+  $$update public.preferences set default_support = 'NONE' where child_id = 'aaaaaaaa-2222-0000-0000-000000000001'$$,
+  '23514', null, 'unknown support options are rejected'
+);
+select isnt_empty(
+  $$update public.guardian set digest_time = '18:00'
+    where id = 'aaaaaaaa-1111-0000-0000-000000000000' returning id$$,
+  'guardian sets the own digest time'
+);
+select is_empty(
+  $$update public.guardian set digest_time = '18:00'
+    where id = 'aaaaaaaa-1111-0000-0000-000000000002' returning id$$,
+  'guardian cannot change the digest time of another guardian of the family'
+);
+select is_empty(
+  $$update public.guardian set digest_time = '18:00'
+    where id = 'bbbbbbbb-1111-0000-0000-000000000000' returning id$$,
+  'guardian cannot change the digest time of another family'
+);
+select throws_ok(
+  $$update public.guardian set family_id = 'bbbbbbbb-0000-0000-0000-000000000000'$$,
+  '42501', null, 'guardian cannot move to another family'
+);
+select throws_ok(
+  $$update public.guardian set auth_user_id = '44444444-4444-4444-4444-444444444444'$$,
+  '42501', null, 'guardian cannot reassign the account'
+);
+select isnt_empty(
+  $$update public.task set support_level = 'MILESTONES'
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001' returning id$$,
+  'guardian sets the support level of a family task'
+);
+select is(
+  (select support_level from public.my_day where id = 'aaaaaaaa-5555-0000-0000-000000000001'),
+  'MILESTONES', 'my_day exposes the support level'
+);
+select lives_ok(
+  $$select public.create_choice_group('aaaaaaaa-7777-0000-0000-000000000001', 'Pick one',
+    array['aaaaaaaa-4444-0000-0000-000000000001', 'aaaaaaaa-4444-0000-0000-000000000002']::uuid[])$$,
+  'guardian creates a choice group with family tasks'
+);
+
+set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
+
+select is_empty(
+  $$update public.preferences set read_aloud = false, quiet_hours_start = null, quiet_hours_end = null
+    where family_id = 'aaaaaaaa-0000-0000-0000-000000000000' returning id$$,
+  'other family support options cannot be changed'
+);
+select is_empty(
+  $$update public.task set support_level = 'FULL'
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001' returning id$$,
+  'other family support levels cannot be changed'
+);
+select throws_ok(
+  $$select public.create_choice_group(gen_random_uuid(), 'Steal',
+    array['aaaaaaaa-4444-0000-0000-000000000001', 'bbbbbbbb-4444-0000-0000-000000000001']::uuid[])$$,
+  '22023', null, 'tasks of another family cannot join a choice group'
+);
+select is(
+  (select count(*) from public.choice_group)::int, 0,
+  'a rejected group leaves nothing behind and other family groups are invisible'
+);
+
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated","is_anonymous":true}';
+
+select is_empty(
+  $$update public.preferences set read_aloud = false returning id$$,
+  'child cannot change the support options'
+);
+select is_empty(
+  $$update public.task set support_level = 'FULL' returning id$$,
+  'child cannot change the support level'
+);
+select is_empty(
+  $$update public.guardian set digest_time = null returning id$$,
+  'child cannot change digest times'
+);
+select throws_ok(
+  $$select public.create_choice_group(gen_random_uuid(), 'Mine',
+    array['aaaaaaaa-4444-0000-0000-000000000001', 'aaaaaaaa-4444-0000-0000-000000000002']::uuid[])$$,
+  '42501', null, 'child cannot create choice groups'
+);
+
+set local role anon;
+select throws_ok(
+  $$select public.create_choice_group(gen_random_uuid(), 'Anon', array[]::uuid[])$$,
+  '42501', null, 'visitors cannot call the choice group function'
+);
+set local role authenticated;
 
 -- History is append-only and the revoked device loses access.
 

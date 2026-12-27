@@ -205,6 +205,7 @@ export interface MyDay {
   schoolEventType: string | null;
   status: string | null;
   stepCount: number | null;
+  supportLevel: string | null;
   taskId: string | null;
   timerMinutes: number | null;
   title: string | null;
@@ -266,11 +267,16 @@ export interface Preferences {
   childId: string | null;
   complexity: Generated<string>;
   contrast: Generated<string>;
+  defaultSupport: Generated<string>;
   familyId: string;
   fontFamily: Generated<string>;
   fontLevel: Generated<number>;
   guardianId: string | null;
+  hideClock: Generated<boolean>;
   id: Generated<string>;
+  quietHoursEnd: string | null;
+  quietHoursStart: string | null;
+  readAloud: Generated<boolean>;
   reducedMotion: Generated<boolean>;
   sounds: Generated<boolean>;
   theme: Generated<string>;
@@ -344,6 +350,7 @@ export interface Task {
   recurrence: Json;
   scheduledTime: string | null;
   schoolEventId: string | null;
+  supportLevel: Generated<string>;
   timerMinutes: number | null;
   title: string;
   updatedAt: Generated<Timestamp>;

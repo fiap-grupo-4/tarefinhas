@@ -64,6 +64,10 @@ Políticas por tabela:
 | `points_ledger`, `approval_log`, `redemption`, `help_request`, `child_skill`, `child_achievement` | Lê | Lê os próprios |
 | `invite`, `pairing_code`, `push_token` | Sem acesso direto | Sem acesso direto |
 
+No `guardian`, a edição é limitada à própria linha e às colunas `display_name` e `digest_time`.
+
+A criação de grupo de escolha usa a função `create_choice_group`, que grava o grupo e associa as 2 ou 3 tarefas numa única transação, com os privilégios de quem chama (o RLS decide). Tarefa de outra família, arquivada ou já agrupada cancela tudo.
+
 Tabelas das duas últimas linhas só recebem escrita da API, que usa a chave de serviço. Mudança de estado da ocorrência (`status`) também é exclusiva da API.
 
 Toda migration que cria tabela deve ativar RLS e incluir teste com duas famílias, verificando que uma não enxerga a outra. A suíte pgTAP em `supabase/tests/database/` roda no job `database` do CI em cada PR e push na `main` (Supabase local + `supabase db reset` + `supabase test db`), e o mesmo job verifica que `database.types.ts`, o `db-schema.ts` da API e o cliente OpenAPI estão atualizados. O seed de demonstração (`supabase/seed.sql`) cria a família demo com login `ana@demo.dev` / `demo1234`.
@@ -183,11 +187,13 @@ Formato único de erro: `{ code, message, details? }`. `code` é estável (ex.: 
 
 As tarefas são idempotentes: executar duas vezes não duplica ocorrências nem resumos.
 
+Todo push para responsável (ajuda e resumo diário) consulta o horário silencioso dele no fuso da família e, dentro da janela, é enviado sem som (RN-56).
+
 ## Views de leitura
 
 | View | Uso |
 |---|---|
-| `my_day` | Ocorrências e eventos escolares de uma criança em um dia, já ordenados por período |
+| `my_day` | Ocorrências e eventos escolares de uma criança em um dia, já ordenados por período, com o nível de apoio da tarefa |
 | `weekly_panel` | Contagem por criança, dia e estado |
 | `confirmation_queue` | Ocorrências `ENVIADA` da família, com dados da tarefa e da criança |
 | `child_balance` | Saldo de pontos por criança |

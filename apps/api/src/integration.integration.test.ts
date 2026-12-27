@@ -275,3 +275,16 @@ describe('Scheduled jobs (B-07)', () => {
     });
   });
 });
+
+describe('Quiet hours', () => {
+  it('reads the family timezone and the window of each guardian', async () => {
+    await db
+      .updateTable('preferences')
+      .set({ quietHoursStart: '21:00', quietHoursEnd: '07:00' })
+      .where('guardianId', '=', ids.guardianA)
+      .execute();
+    const found = await repositoriesFor(db).alerts.guardianQuietHours(ids.family);
+    expect(found.timezone).toBe('America/Sao_Paulo');
+    expect([...found.quietHours]).toEqual([[ids.guardianA, { start: '21:00', end: '07:00' }]]);
+  });
+});

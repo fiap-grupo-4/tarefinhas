@@ -1,3 +1,4 @@
+import type { QuietHours } from '@app/domain';
 import { sql } from 'kysely';
 import type { DbExecutor } from '../../../shared/db';
 
@@ -30,7 +31,15 @@ export interface DigestContent {
   upcomingSchoolEvents: { title: string; day: string; childNickname: string }[];
 }
 
+export interface GuardianQuietHours {
+  /** Family timezone, in which the windows are read. */
+  timezone: string;
+  /** Only guardians who set a window. */
+  quietHours: Map<string, QuietHours>;
+}
+
 export interface AlertsRepository {
+  guardianQuietHours(familyId: string): Promise<GuardianQuietHours>;
   savePushToken(input: {
     familyId: string;
     guardianId?: string | undefined;
@@ -94,6 +103,33 @@ export function createAlertsRepository(db: DbExecutor): AlertsRepository {
         .where('familyId', '=', familyId)
         .execute();
       return rows.map((row) => row.id);
+    },
+
+    async guardianQuietHours(familyId) {
+      const family = await db
+        .selectFrom('family')
+        .select('timezone')
+        .where('id', '=', familyId)
+        .executeTakeFirstOrThrow();
+      const rows = await db
+        .selectFrom('preferences')
+        .select(['guardianId', 'quietHoursStart', 'quietHoursEnd'])
+        .where('familyId', '=', familyId)
+        .where('guardianId', 'is not', null)
+        .where('quietHoursStart', 'is not', null)
+        .execute();
+      return {
+        timezone: family.timezone,
+        quietHours: new Map(
+          rows.map((row) => [
+            row.guardianId as string,
+            {
+              start: (row.quietHoursStart as string).slice(0, 5),
+              end: (row.quietHoursEnd as string).slice(0, 5),
+            },
+          ]),
+        ),
+      };
     },
 
     async guardianName(guardianId) {

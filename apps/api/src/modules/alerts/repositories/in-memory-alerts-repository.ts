@@ -1,3 +1,4 @@
+import type { QuietHours } from '@app/domain';
 import type {
   AlertsRepository,
   DigestContent,
@@ -7,6 +8,8 @@ import type {
 } from './alerts-repository';
 
 export class InMemoryAlertsRepository implements AlertsRepository {
+  readonly quietHours = new Map<string, QuietHours>();
+  timezone = 'America/Sao_Paulo';
   readonly tokens: {
     familyId: string;
     guardianId?: string | undefined;
@@ -54,6 +57,10 @@ export class InMemoryAlertsRepository implements AlertsRepository {
     return this.guardians
       .filter((guardian) => guardian.familyId === familyId)
       .map((guardian) => guardian.id);
+  }
+
+  async guardianQuietHours() {
+    return { timezone: this.timezone, quietHours: this.quietHours };
   }
 
   async guardianName(guardianId: string) {

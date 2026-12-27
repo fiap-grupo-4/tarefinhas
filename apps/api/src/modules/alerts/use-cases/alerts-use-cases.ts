@@ -4,9 +4,11 @@ import {
   buildDailyDigest,
   DomainError,
   fail,
+  guardianPushFor,
   isDigestDue,
   localDateIn,
   localHourIn,
+  localTimeIn,
   notificationFor,
   ok,
   type Result,
@@ -15,7 +17,7 @@ import { t } from '@app/i18n';
 import type { Actor } from '../../../shared/actor';
 import type { Clock } from '../../../shared/clock';
 import type { DomainEvents } from '../../../shared/events';
-import type { PushGateway } from '../push-gateway';
+import type { PushGateway, PushMessage } from '../push-gateway';
 import type { AlertsRepository, PushPlatform } from '../repositories/alerts-repository';
 
 export function createAlertsUseCases(deps: {
@@ -24,6 +26,23 @@ export function createAlertsUseCases(deps: {
   clock: Clock;
 }) {
   const { repository, push } = deps;
+
+  async function pushToGuardians(
+    familyId: string,
+    tokens: { guardianId: string; token: string }[],
+    message: Omit<PushMessage, 'to' | 'silent'>,
+  ) {
+    if (tokens.length === 0) return;
+    const { timezone, quietHours } = await repository.guardianQuietHours(familyId);
+    const localTime = localTimeIn(timezone, deps.clock.now());
+    await push.send(
+      tokens.map(({ guardianId, token }) => ({
+        to: token,
+        ...message,
+        ...guardianPushFor({ quietHours: quietHours.get(guardianId) ?? null, localTime }),
+      })),
+    );
+  }
 
   async function notifyGuardians(
     familyId: string,
@@ -36,7 +55,7 @@ export function createAlertsUseCases(deps: {
       guardianIds.map((guardianId) => ({ familyId, guardianId, kind, payload })),
     );
     const tokens = await repository.guardianTokens(familyId);
-    await push.send(tokens.map(({ token }) => ({ to: token, ...message, data: payload })));
+    await pushToGuardians(familyId, tokens, { ...message, data: payload });
   }
 
   async function notifyChild(
@@ -179,13 +198,10 @@ export function createAlertsUseCases(deps: {
           },
         ]);
         const tokens = await repository.guardianTokens(recipient.familyId, recipient.guardianId);
-        await push.send(
-          tokens.map(({ token }) => ({
-            to: token,
-            title: t('notifications.dailyDigest.title'),
-            body: t('notifications.dailyDigest.body', payload),
-          })),
-        );
+        await pushToGuardians(recipient.familyId, tokens, {
+          title: t('notifications.dailyDigest.title'),
+          body: t('notifications.dailyDigest.body', payload),
+        });
         sent += 1;
       }
       return { evaluated: recipients.length, sent };

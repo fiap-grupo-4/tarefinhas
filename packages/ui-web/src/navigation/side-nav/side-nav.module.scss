@@ -1,0 +1,99 @@
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-3);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-card);
+  font-family: var(--font-family);
+}
+
+.group + .group {
+  padding-top: var(--space-2);
+}
+
+.groupLabel {
+  margin: 0;
+  padding: 0.75em 0.9em 0.25em;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.02em;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 0.5em 0.9em;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--color-text-default);
+  font: inherit;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.item:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.active {
+  border-color: var(--color-border-subtle);
+  background: var(--color-surface-muted);
+  font-weight: var(--font-weight-extrabold);
+}
+
+.active::before {
+  position: absolute;
+  top: 20%;
+  bottom: 20%;
+  left: 0;
+  width: var(--space-1);
+  border-radius: var(--space-1);
+  background: var(--color-action-primary);
+  content: '';
+}
+
+.label {
+  flex: 1;
+}
+
+.count {
+  min-width: 1.75em;
+  padding: 0 0.5em;
+  border-radius: var(--radius-pill);
+  background: var(--color-action-primary);
+  color: var(--color-action-onPrimary);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-extrabold);
+  line-height: 1.75;
+  text-align: center;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

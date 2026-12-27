@@ -2,8 +2,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3);
-  border: var(--border-width) solid var(--color-border-default);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border-subtle);
   border-radius: var(--radius-card);
   background: var(--color-surface-card);
   box-shadow: var(--shadow-card);
@@ -13,7 +13,7 @@
 .image {
   width: var(--touch-min);
   height: var(--touch-min);
-  border-radius: var(--radius-field);
+  border-radius: var(--radius-card);
   object-fit: cover;
 }
 
@@ -24,9 +24,9 @@
   justify-content: center;
   width: var(--touch-min);
   height: var(--touch-min);
-  border-radius: var(--radius-field);
-  background: var(--color-surface-muted);
-  color: var(--color-accent-points);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-pastel-rose);
+  color: var(--color-text-default);
 }
 
 .content {
@@ -52,7 +52,7 @@
 
 .missing {
   margin: 0;
-  color: var(--color-feedback-attention);
+  color: var(--color-text-muted);
   font-size: var(--font-size-label);
   line-height: var(--line-height);
 }

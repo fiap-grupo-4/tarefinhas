@@ -9,7 +9,7 @@ export function IconButton({
   accessibilityHint,
   iconName,
   onPress,
-  variant = 'quiet',
+  variant = 'secondary',
   size = 'default',
   disabled = false,
   testID,
@@ -20,7 +20,7 @@ export function IconButton({
     variant === 'primary'
       ? theme.colors.action.onPrimary
       : variant === 'danger'
-        ? theme.colors.action.onDanger
+        ? theme.colors.feedback.danger
         : theme.colors.text.default;
 
   return (

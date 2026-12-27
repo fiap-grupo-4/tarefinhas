@@ -37,17 +37,17 @@ export function Checkbox({
         <View style={[styles.box, checked ? styles.boxChecked : undefined]}>
           {checked ? <InnerIcon name="check" color={theme.colors.action.onPrimary} /> : null}
         </View>
-        <Text style={[styles.label, textStyle('body', theme)]}>
+        <Text style={[textStyle('body', theme), styles.label]}>
           {label}
           {required ? <Text style={styles.required}> *</Text> : null}
         </Text>
       </Pressable>
       {helperText ? (
-        <Text style={[styles.helper, textStyle('caption', theme)]}>{helperText}</Text>
+        <Text style={[textStyle('caption', theme), styles.helper]}>{helperText}</Text>
       ) : null}
       {error ? (
         <Text
-          style={[styles.error, textStyle('caption', theme)]}
+          style={[textStyle('caption', theme, 'semibold'), styles.error]}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >

@@ -28,9 +28,7 @@ describe('Stepper', () => {
   });
 
   it('has no accessibility violations', async () => {
-    const { container } = render(
-      <Stepper label="Points" value={2} onValueChange={() => {}} />,
-    );
+    const { container } = render(<Stepper label="Points" value={2} onValueChange={() => {}} />);
     expect(await axe.run(container)).toHaveNoViolations();
   });
 });

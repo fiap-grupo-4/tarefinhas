@@ -28,7 +28,7 @@ export function Avatar({ name, imageUrl, size = 40, testID }: AvatarProps) {
       {imageUrl ? (
         <Image source={{ uri: imageUrl }} style={[styles.image, containerSize]} />
       ) : (
-        <Text style={[styles.label, textStyle('label', theme)]}>{initials(name)}</Text>
+        <Text style={[textStyle('label', theme, 'extrabold'), styles.label]}>{initials(name)}</Text>
       )}
     </View>
   );

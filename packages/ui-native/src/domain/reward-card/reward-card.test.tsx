@@ -13,7 +13,13 @@ function Wrapper({ children }: { children: ReactNode }) {
 describe('RewardCard', () => {
   it('renders title and cost label', async () => {
     await render(
-      <RewardCard title="Movie night" cost={100} costLabel="100 pts" requestLabel="Ask" onRequest={() => {}} />,
+      <RewardCard
+        title="Movie night"
+        cost={100}
+        costLabel="100 pts"
+        requestLabel="Ask"
+        onRequest={() => {}}
+      />,
       { wrapper: Wrapper },
     );
 
@@ -24,7 +30,13 @@ describe('RewardCard', () => {
   it('calls onRequest from the request button', async () => {
     const onRequest = jest.fn();
     await render(
-      <RewardCard title="Movie night" cost={100} costLabel="100 pts" requestLabel="Ask" onRequest={onRequest} />,
+      <RewardCard
+        title="Movie night"
+        cost={100}
+        costLabel="100 pts"
+        requestLabel="Ask"
+        onRequest={onRequest}
+      />,
       { wrapper: Wrapper },
     );
 

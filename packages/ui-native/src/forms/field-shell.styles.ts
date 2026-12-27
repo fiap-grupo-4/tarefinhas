@@ -4,7 +4,7 @@ import type { ResolvedTheme } from '@app/tokens';
 export function createFieldShellStyles(theme: ResolvedTheme) {
   return StyleSheet.create({
     field: {
-      gap: theme.space[1],
+      gap: theme.space[2],
     },
     label: {
       color: theme.colors.text.default,
@@ -15,9 +15,14 @@ export function createFieldShellStyles(theme: ResolvedTheme) {
     helper: {
       color: theme.colors.text.muted,
     },
+    errorRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.space[2],
+    },
     error: {
+      flexShrink: 1,
       color: theme.colors.feedback.danger,
-      fontWeight: '600',
     },
   });
 }

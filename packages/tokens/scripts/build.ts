@@ -1,9 +1,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { primitives } from '../src/primitives';
+import { shadowToCss } from '../src/resolve-theme';
 import { semantic } from '../src/semantic';
-import { themes } from '../src/themes';
+import { shadows, themes } from '../src/themes';
+import type { Area, ThemeKey } from '../src/types';
 
-function flatten(value: object, prefix: string): Array<[string, string | number]> {
+type Entry = [string, string | number];
+
+function flatten(value: object, prefix: string): Entry[] {
   return Object.entries(value).flatMap(([key, entry]) => {
     const name = prefix ? `${prefix}-${key}` : key;
     if (typeof entry === 'object' && entry !== null) {
@@ -13,26 +17,65 @@ function flatten(value: object, prefix: string): Array<[string, string | number]
   });
 }
 
-function declarations(entries: Array<[string, string | number]>, unit = ''): string {
-  return entries.map(([name, value]) => `  --${name}: ${value}${unit};`).join('\n');
+function declarations(entries: Entry[], unit = '', indent = '  '): string {
+  return entries.map(([name, value]) => `${indent}--${name}: ${value}${unit};`).join('\n');
 }
 
-function colorBlock(selector: string, colors: object): string {
-  return `${selector} {\n${declarations(flatten(colors, 'color'))}\n}`;
+function block(selector: string, body: string): string {
+  return `${selector} {\n${body}\n}`;
 }
 
-const numericGroups = [
-  ['space', semantic.space, 'px'],
-  ['font-weight', semantic.typography.weight, ''],
-  ['radius', semantic.shape.radius, 'px'],
-  ['motion-duration', semantic.motion.duration, 'ms'],
-  ['breakpoint', semantic.breakpoint, 'px'],
-] as const;
+const areas: Area[] = ['guardian', 'child'];
+const themeKeys: ThemeKey[] = ['light-standard', 'dark-standard', 'light-high', 'dark-high'];
 
-function fontSizeDeclarations(sizes: typeof semantic.typography.size): string {
-  return Object.entries(sizes)
-    .map(([key, value]) => `  --font-size-${key}: ${Number(value) / 16}rem;`)
-    .join('\n');
+function areaThemeEntries(area: Area, key: ThemeKey): Entry[] {
+  const shape = semantic.shape.area[area];
+  return [
+    ...flatten(themes[area][key], `${area}-color`),
+    [`${area}-shadow-card`, shadowToCss(shadows[area][key].card)],
+    [`${area}-shadow-lift`, shadowToCss(shadows[area][key].lift)],
+    [
+      `${area}-border-width`,
+      `${key.endsWith('-high') ? shape.borderWidthHigh : shape.borderWidth}px`,
+    ],
+  ];
+}
+
+function themeDeclarations(key: ThemeKey, indent = '  '): string {
+  return declarations(
+    areas.flatMap((area) => areaThemeEntries(area, key)),
+    '',
+    indent,
+  );
+}
+
+const themeSelectors: Record<ThemeKey, string> = {
+  'light-standard': ":root, [data-theme='light'][data-contrast='standard']",
+  'dark-standard': "[data-theme='dark'][data-contrast='standard']",
+  'light-high':
+    ":root:not([data-theme])[data-contrast='high'], [data-theme='light'][data-contrast='high']",
+  'dark-high': "[data-theme='dark'][data-contrast='high']",
+};
+
+const mappedNames = [
+  ...flatten(themes.guardian['light-standard'], 'color').map(([name]) => name),
+  'shadow-card',
+  'shadow-lift',
+  'border-width',
+];
+
+function areaMapping(area: Area): string {
+  const shape = semantic.shape.area[area];
+  const sizes = semantic.typography.size[area];
+  const lines = [
+    ...mappedNames.map((name) => `  --${name}: var(--${area}-${name});`),
+    declarations(flatten(shape.radius, 'radius'), 'px'),
+    `  --touch-min: ${semantic.touch[area]}px;`,
+    `  --font-weight-action: ${semantic.typography.actionWeight[area]};`,
+    ...Object.entries(sizes).map(([key, value]) => `  --font-size-${key}: ${value / 16}rem;`),
+    `  --font-family-heading: ${area === 'child' ? 'var(--font-family-heading-child)' : 'var(--font-family)'};`,
+  ];
+  return lines.join('\n');
 }
 
 const webFontFamilies = {
@@ -41,18 +84,26 @@ const webFontFamilies = {
   dyslexia: 'var(--font-opendyslexic), OpenDyslexic, sans-serif',
 } as const;
 
+const roundedHeading = `var(--font-nunito-rounded), '${semantic.typography.roundedHeadingFamily}', ${webFontFamilies.default}`;
+
+const numericGroups = [
+  ['space', semantic.space, 'px'],
+  ['font-weight', semantic.typography.weight, ''],
+  ['motion-duration', semantic.motion.duration, 'ms'],
+  ['breakpoint', semantic.breakpoint, 'px'],
+] as const;
+
 const rootVariables = [
   ...numericGroups.map(([name, values, unit]) => declarations(flatten(values, name), unit)),
-  fontSizeDeclarations(semantic.typography.size),
+  declarations(flatten(semantic.typography.variantLineHeight, 'line-height')),
   declarations([
-    ['border-width', `${semantic.shape.borderWidth}px`],
     ['focus-width', `${semantic.shape.focusWidth}px`],
     ['focus-offset', `${semantic.shape.focusOffset}px`],
-    ['shadow-card', semantic.shape.shadowCard],
     ['motion-curve', semantic.motion.curve],
     ['motion-enabled', semantic.motion.enabled],
     ['density', semantic.density],
     ['font-family', webFontFamilies.default],
+    ['font-family-heading-child', roundedHeading],
     ['line-height', semantic.typography.lineHeight.default],
     ['letter-spacing', `${semantic.typography.letterSpacing.default}em`],
     ['word-spacing', `${semantic.typography.wordSpacing.default}em`],
@@ -63,29 +114,40 @@ const rootVariables = [
 
 const fontBlocks = Object.keys(semantic.typography.family).map((font) => {
   const key = font as keyof typeof semantic.typography.family;
-  return `[data-font='${font}'] {\n  --font-family: ${webFontFamilies[key]};\n  --line-height: ${semantic.typography.lineHeight[key]};\n  --letter-spacing: ${semantic.typography.letterSpacing[key]}em;\n  --word-spacing: ${semantic.typography.wordSpacing[key]}em;\n}`;
+  const heading = key === 'default' ? roundedHeading : webFontFamilies[key];
+  return `[data-font='${font}'] {\n  --font-family: ${webFontFamilies[key]};\n  --font-family-heading-child: ${heading};\n  --line-height: ${semantic.typography.lineHeight[key]};\n  --letter-spacing: ${semantic.typography.letterSpacing[key]}em;\n  --word-spacing: ${semantic.typography.wordSpacing[key]}em;\n}`;
 });
 
+const instantMotion = Object.keys(semantic.motion.duration)
+  .map((key) => `--motion-duration-${key}: 0ms;`)
+  .concat('--motion-enabled: 0;');
+
 const css = [
-  ':root {\n  font-size: 100%;',
-  rootVariables,
-  '}',
-  colorBlock(":root, [data-theme='light'][data-contrast='standard']", themes['light-standard']),
-  colorBlock("[data-theme='dark'][data-contrast='standard']", themes['dark-standard']),
-  colorBlock("[data-theme='light'][data-contrast='high']", themes['light-high']),
-  colorBlock("[data-theme='dark'][data-contrast='high']", themes['dark-high']),
-  '@media (prefers-color-scheme: dark) {\n  :root:not([data-theme]) {\n    color-scheme: dark;\n' +
-    declarations(flatten(themes['dark-standard'], 'color')).replaceAll('\n', '\n  ') +
-    '\n  }\n}',
-  "[data-contrast='high'] {\n  --border-width: 2px;\n  --shadow-card: none;\n}",
+  block(':root', `  font-size: 100%;\n${rootVariables}`),
+  ...themeKeys.map((key) => block(themeSelectors[key], themeDeclarations(key))),
+  '@media (prefers-color-scheme: dark) {\n' +
+    block(
+      ':root:not([data-theme])',
+      `    color-scheme: dark;\n${themeDeclarations('dark-standard', '    ')}`,
+    ).replace(/^/gm, '  ') +
+    '\n' +
+    block(
+      ":root:not([data-theme])[data-contrast='high']",
+      themeDeclarations('dark-high', '    '),
+    ).replace(/^/gm, '  ') +
+    '\n}',
+  block(":root, [data-area='guardian'], [data-theme], [data-contrast]", areaMapping('guardian')),
+  block(
+    "[data-area='child'], [data-area='child'] [data-theme], [data-area='child'] [data-contrast]",
+    areaMapping('child'),
+  ),
   ...fontBlocks,
   "[data-font-level='2'] { font-size: 115%; --font-scale: 1.15; }",
   "[data-font-level='3'] { font-size: 130%; --font-scale: 1.3; }",
   "[data-font-level='4'] { font-size: 150%; --font-scale: 1.5; }",
-  "[data-motion='reduced'] {\n  --motion-duration-short: 0ms;\n  --motion-duration-medium: 0ms;\n  --motion-duration-celebrate: 0ms;\n  --motion-enabled: 0;\n}",
-  "@media (prefers-reduced-motion: reduce) {\n  :root:not([data-motion='enabled']) {\n    --motion-duration-short: 0ms;\n    --motion-duration-medium: 0ms;\n    --motion-duration-celebrate: 0ms;\n    --motion-enabled: 0;\n  }\n}",
-  "[data-complexity='simple'] {\n  --touch-min: var(--space-touchChildMin);\n  --density: simple;\n}",
-  ':root { --touch-min: var(--space-touchMin); }',
+  block("[data-motion='reduced']", instantMotion.map((line) => `  ${line}`).join('\n')),
+  `@media (prefers-reduced-motion: reduce) {\n  :root:not([data-motion='enabled']) {\n${instantMotion.map((line) => `    ${line}`).join('\n')}\n  }\n}`,
+  "[data-complexity='simple'] {\n  --density: simple;\n}",
 ].join('\n\n');
 
 const output = new URL('../dist/', import.meta.url);
@@ -93,5 +155,5 @@ mkdirSync(output, { recursive: true });
 writeFileSync(new URL('tokens.css', output), `${css}\n`);
 writeFileSync(
   new URL('tokens.json', output),
-  `${JSON.stringify({ primitives, semantic, themes }, null, 2)}\n`,
+  `${JSON.stringify({ primitives, semantic, themes, shadows }, null, 2)}\n`,
 );

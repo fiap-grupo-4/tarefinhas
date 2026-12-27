@@ -27,9 +27,9 @@ export function ListItem({
         <InnerIcon name={leadingIconName as IconName} color={theme.colors.text.muted} />
       ) : null}
       <View style={styles.text}>
-        <Text style={[textStyle('body', theme), styles.title]}>{title}</Text>
+        <Text style={[textStyle('body', theme, 'semibold'), styles.title]}>{title}</Text>
         {description ? (
-          <Text style={[textStyle('label', theme), styles.description]}>{description}</Text>
+          <Text style={[textStyle('caption', theme), styles.description]}>{description}</Text>
         ) : null}
       </View>
       {trailing === 'chevron' ? (

@@ -11,15 +11,13 @@ export function createTopBarStyles(theme: ResolvedTheme) {
       minHeight: theme.space.touchMin,
       paddingHorizontal: theme.space[3],
       paddingVertical: theme.space[2],
-      borderBottomWidth: theme.shape.borderWidth,
-      borderBottomColor: theme.colors.border.default,
       backgroundColor: theme.colors.surface.page,
     },
     start: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: theme.space[2],
+      gap: theme.space[3],
     },
     title: {
       flexShrink: 1,
@@ -28,7 +26,7 @@ export function createTopBarStyles(theme: ResolvedTheme) {
     actions: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: theme.space[1],
+      gap: theme.space[2],
     },
   });
 }

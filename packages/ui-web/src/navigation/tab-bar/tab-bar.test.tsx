@@ -17,7 +17,9 @@ describe('TabBar', () => {
   });
 
   it('marks the active item with aria-current', () => {
-    render(<TabBar items={items} activeKey="tasks" onChange={() => {}} accessibilityLabel="Main" />);
+    render(
+      <TabBar items={items} activeKey="tasks" onChange={() => {}} accessibilityLabel="Main" />,
+    );
 
     expect(screen.getByRole('button', { name: /tasks/i }).getAttribute('aria-current')).toBe(
       'page',

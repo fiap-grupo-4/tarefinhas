@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { ResolvedTheme } from '@app/tokens';
+import { shadowStyle } from '../../theme/shadow';
 
 export function createToastStyles(theme: ResolvedTheme) {
   return StyleSheet.create({
@@ -11,15 +12,10 @@ export function createToastStyles(theme: ResolvedTheme) {
       paddingHorizontal: theme.space[4],
       paddingVertical: theme.space[3],
       borderWidth: theme.shape.borderWidth,
-      borderLeftWidth: theme.space[1],
       borderColor: theme.colors.border.default,
-      borderRadius: theme.shape.radius.field,
-      backgroundColor: theme.colors.surface.page,
-      elevation: 2,
-      shadowColor: '#000',
-      shadowOpacity: 0.1,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 2 },
+      borderRadius: theme.shape.radius.card,
+      backgroundColor: theme.colors.surface.card,
+      ...shadowStyle(theme.shape.shadow.lift),
     },
     message: {
       flex: 1,

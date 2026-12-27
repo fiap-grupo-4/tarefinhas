@@ -17,9 +17,12 @@ const options = [
 
 describe('Select', () => {
   it('shows the selected option label', async () => {
-    await render(<Select label="Period" value="MORNING" options={options} onValueChange={() => {}} />, {
-      wrapper: Wrapper,
-    });
+    await render(
+      <Select label="Period" value="MORNING" options={options} onValueChange={() => {}} />,
+      {
+        wrapper: Wrapper,
+      },
+    );
 
     expect(screen.getByText('Morning')).toBeTruthy();
   });

@@ -33,7 +33,12 @@ describe('SegmentedControl', () => {
   it('calls onValueChange when an option is picked', async () => {
     const onValueChange = jest.fn();
     await render(
-      <SegmentedControl label="Choice" value="ONE" options={options} onValueChange={onValueChange} />,
+      <SegmentedControl
+        label="Choice"
+        value="ONE"
+        options={options}
+        onValueChange={onValueChange}
+      />,
       { wrapper: Wrapper },
     );
 

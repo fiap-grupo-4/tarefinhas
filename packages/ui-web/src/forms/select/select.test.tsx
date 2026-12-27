@@ -17,7 +17,9 @@ describe('Select', () => {
 
   it('calls onValueChange when an option is picked', async () => {
     const onValueChange = vi.fn();
-    render(<Select label="Period" value="MORNING" options={options} onValueChange={onValueChange} />);
+    render(
+      <Select label="Period" value="MORNING" options={options} onValueChange={onValueChange} />,
+    );
 
     await userEvent.selectOptions(screen.getByLabelText('Period'), 'AFTERNOON');
     expect(onValueChange).toHaveBeenCalledWith('AFTERNOON');

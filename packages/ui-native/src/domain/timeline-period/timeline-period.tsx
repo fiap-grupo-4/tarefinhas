@@ -15,17 +15,20 @@ export function TimelinePeriod({
 }: TimelinePeriodProps) {
   const theme = useUiTheme();
   const styles = createTimelinePeriodStyles(theme);
-  const color = periodColor(period, theme);
+  const background = periodColor(period, theme);
 
   return (
-    <View testID={testID}>
-      <View style={[styles.header, { borderBottomColor: color }]}>
-        <InnerIcon name={periodIcons[period]} color={color} />
-        <Text style={[textStyle('subtitle', theme), styles.label]} accessibilityRole="header">
+    <View style={styles.container} testID={testID}>
+      <View style={[styles.header, { backgroundColor: background }]}>
+        <InnerIcon name={periodIcons[period]} color={theme.colors.text.default} />
+        <Text
+          style={[textStyle('subtitle', theme, 'black'), styles.label]}
+          accessibilityRole="header"
+        >
           {label}
         </Text>
         {summaryLabel ? (
-          <Text style={[textStyle('label', theme), styles.summary]}>{summaryLabel}</Text>
+          <Text style={[textStyle('caption', theme, 'bold'), styles.summary]}>{summaryLabel}</Text>
         ) : null}
       </View>
       {children ? <View style={styles.body}>{children}</View> : null}

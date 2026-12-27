@@ -1,134 +1,153 @@
 # 11 – Padrão visual e ferramentas de prototipação
 
-Este documento propõe o padrão visual inicial. Os valores abaixo são a fonte para `packages/tokens` (ver [08 – Design system](./08-design-system.md)) e devem ser refinados na prototipação.
+Este documento descreve o padrão visual atual, implementado em `packages/tokens` (ver [08 – Design system](./08-design-system.md)). O sistema tem duas **áreas tematizáveis**: `guardian` (responsáveis) e `child` (crianças), cada uma com seus temas claro, escuro e alto contraste.
 
 ## Princípios
 
 1. **Calmo e claro**: poucas cores por tela, muito espaço, uma ação principal.
-2. **Grande e tocável**: ícones, fotos e botões grandes, principalmente na área da criança.
-3. **Positivo**: nenhuma cor ou ícone de punição na área da criança. Vermelho só aparece em ações destrutivas da área dos pais.
+2. **Duas vozes visuais**: a área dos responsáveis é sóbria e densa; a área da criança é arredondada, generosa e ilustrada, com uma camada de cores pastel.
+3. **Positivo**: nenhuma cor ou ícone de punição na área da criança; estados sem sucesso usam aparência neutra e texto encorajador. Vermelho só aparece em ações destrutivas da área dos pais.
 4. **Igual nos dois lugares**: web e mobile usam os mesmos tokens, ícones, nomes e ordem.
 5. **Ajustável**: tudo responde às preferências de acessibilidade.
 
+## Áreas e temas
+
+`resolveTheme(preferences, system, area)` recebe a área (`'guardian'` ou `'child'`) e emite `data-area` para o DOM. Na web, as variáveis `--guardian-color-*` e `--child-color-*` são preenchidas pelos blocos de tema e mapeadas para os nomes genéricos dentro de cada escopo `[data-area]`; no mobile, o objeto de tema resolvido já traz os valores da área.
+
+Combinações cobertas: 2 áreas × 2 temas × 2 contrastes = 8 conjuntos de cor, multiplicados pelas 3 famílias de fonte, 4 níveis de fonte, 2 densidades e movimento ligado ou reduzido.
+
 ## Cores
 
-Razões de contraste calculadas pela fórmula de luminância relativa das WCAG 2.x. Mínimo exigido: 4,5:1 para texto e 3:1 para elementos de interface.
+Razões de contraste calculadas pela fórmula de luminância relativa das WCAG 2.x. Mínimo exigido: 4,5:1 para texto e 3:1 para elementos de interface. Todos os pares dos 8 temas são verificados automaticamente nos testes de `packages/tokens`.
 
-### Tema claro (contraste padrão)
+### Área dos responsáveis (guardian)
 
-| Token | Valor | Uso | Contraste |
-|---|---|---|---|
-| `surface.page` | `#FFFFFF` | Fundo | |
-| `surface.card` | `#F6F7FB` | Cartões | |
-| `text.default` | `#1B1F3B` | Texto | 16,08 sobre página; 15,02 sobre cartão |
-| `text.muted` | `#4A5072` | Texto de apoio | 7,83 sobre página; 7,31 sobre cartão |
-| `action.primary` | `#4338CA` | Botões e links | 7,90 sobre página; texto branco sobre ele: 7,90 |
-| `feedback.success` | `#17703F` | Concluído, aprovado | 6,13 |
-| `feedback.attention` | `#8A5A00` | Aguardando, tentar de novo | 5,93 |
-| `feedback.info` | `#0B63B6` | Escola, informações | 6,04 |
-| `feedback.danger` | `#B3261E` | Excluir (só área dos pais) | 6,54 |
-| `accent.points` | `#B4470C` | Pontos | 5,46 |
-| `border.default` | `#767B9B` | Bordas de campos | 4,14 |
-| `period.morning` | `#FFF4D6` | Fundo da manhã | texto padrão: 14,68 |
-| `period.afternoon` | `#DDF1FF` | Fundo da tarde | texto padrão: 13,86 |
-| `period.night` | `#E6E3FA` | Fundo da noite | texto padrão: 12,81 |
-
-### Tema escuro (contraste padrão)
-
-| Token | Valor | Contraste sobre `surface.page` |
+| Token | Claro | Escuro |
 |---|---|---|
-| `surface.page` | `#12142A` | |
-| `surface.card` | `#1C1F3D` | |
-| `text.default` | `#F2F3FA` | 16,37 (14,46 sobre cartão) |
-| `text.muted` | `#B9BEDD` | 9,90 (8,74 sobre cartão) |
-| `action.primary` | `#A5B4FC` | 9,09; texto `#12142A` sobre ele: 9,09 |
-| `feedback.success` | `#6EE7A8` | 11,78 |
-| `feedback.attention` | `#FCD34D` | 12,56 |
-| `feedback.info` | `#7CC4FF` | 9,66 |
-| `feedback.danger` | `#FFB4AB` | 10,67 |
-| `accent.points` | `#FDBA74` | 10,74 |
-| `border.default` | `#8A90B8` | 5,83 |
-| `period.morning` | `#3D3210` | texto padrão sobre ele: 11,42 |
-| `period.afternoon` | `#10324A` | texto padrão sobre ele: 12,03 |
-| `period.night` | `#2A2550` | texto padrão sobre ele: 12,83 |
+| `surface.page` | `#EEF3F8` | `#12142A` |
+| `surface.card` | `#FFFFFF` | `#1C1F3D` |
+| `text.default` | `#1B1F3B` | `#F2F3FA` |
+| `text.muted` | `#4A5072` | `#B9BEDD` |
+| `action.primary` | `#4338CA` | `#A5B4FC` |
+| `feedback.success` | `#17703F` | `#6EE7A8` |
+| `feedback.attention` | `#8A5A00` | `#FCD34D` |
+| `feedback.info` | `#0B63B6` | `#7CC4FF` |
+| `feedback.danger` | `#B3261E` | `#FFB4AB` |
+| `accent.points` | `#B4470C` | `#FDBA74` |
+| `border.default` | `#767B9B` | `#8A90B8` |
+| `border.subtle` | `#E1E4EF` | `#2E3260` |
+
+### Área da criança (child)
+
+| Token | Claro | Escuro |
+|---|---|---|
+| `surface.page` | `#F7F4FB` | `#15132B` |
+| `surface.card` | `#FFFFFF` | `#1E1B3A` |
+| `action.primary` | `#1B1F3B` (pílula escura, texto branco) | `#F2F3FA` (pílula clara, texto `#15132B`) |
+| `focus.outline` | `#5A4FCF` | `#C8BEFF` |
+| `accent.points` | `#A3400B` | `#FDBA74` |
+| `action.help` | `#FFD9C7` com borda `#B4470C` | `#FFD9C7` com borda `#FDBA74` |
+| `action.onHelp` | `#1B1F3B` | `#1B1F3B` |
+
+O botão "Preciso de ajuda" é sempre pêssego com tinta escura, nos dois temas.
+
+### Camada pastel (só na área da criança)
+
+Fundo de cartões de período, categorias e destaques:
+
+| Tom | Claro | Escuro |
+|---|---|---|
+| `lavender` | `#E9E5FF` | `#2A2550` |
+| `mint` | `#DCF5E8` | `#123528` |
+| `peach` | `#FFE6D9` | `#40271C` |
+| `sky` | `#DDF1FF` | `#10324A` |
+| `vanilla` | `#FFF4D6` | `#3D3210` |
+| `rose` | `#FDE4EE` | `#3F1F33` |
+
+Em alto contraste todos os tons pastel viram a cor da página.
 
 ### Alto contraste
 
-| Token | Claro | Contraste | Escuro | Contraste |
-|---|---|---|---|---|
-| `surface.page` | `#FFFFFF` | | `#000000` | |
-| `text.default` | `#000000` | 21,00 | `#FFFFFF` | 21,00 |
-| `action.primary` | `#1E1B8F` | 13,05 | `#C7D2FE` | 14,08 |
-| `feedback.success` | `#0B4A27` | 10,38 | `#86EFAC` | 14,96 |
-| `feedback.attention` | `#5C3B00` | 10,09 | `#FDE68A` | 16,86 |
-| `feedback.info` | `#063F78` | 10,55 | `#A5D8FF` | 13,87 |
-| `feedback.danger` | `#7A0F0A` | 11,05 | `#FFDAD6` | 16,25 |
+| Token | Claro | Escuro |
+|---|---|---|
+| `surface.page` / `surface.card` | `#FFFFFF` | `#000000` |
+| `text.default` | `#000000` | `#FFFFFF` |
+| `action.primary` | `#1E1B8F` | `#C7D2FE` |
+| `feedback.success` | `#0B4A27` | `#86EFAC` |
+| `feedback.attention` | `#5C3B00` | `#FDE68A` |
+| `feedback.info` | `#063F78` | `#A5D8FF` |
+| `feedback.danger` | `#7A0F0A` | `#FFDAD6` |
 
-No alto contraste: cartões usam o fundo da página com borda de 2 px na cor do texto; fundos de período viram faixas com borda e rótulo; não há sombras.
-
-Todos os pares atendem AA; no alto contraste todos passam de 7:1. O script de verificação de contraste deve fazer parte dos testes de `packages/tokens`, para que qualquer alteração de cor seja conferida automaticamente.
+No alto contraste: cartões usam o fundo da página com borda de 2 px na cor do texto; não há sombras; os tons pastel são substituídos pelo fundo.
 
 ### Uso de cor
 
 - Estados sempre com cor + ícone + texto.
-- Cada período do dia tem cor de fundo e ícone próprios (sol nascendo, sol, lua).
+- Cada período do dia tem tom pastel e ícone próprios (sol nascendo, sol, lua) na área da criança.
 - Eventos escolares usam `feedback.info` e ícone de escola, para se distinguirem das tarefas.
 
 ## Tipografia
 
-| Opção (preferência "Fonte") | Família sugerida | Licença | Ajustes |
+| Opção (preferência "Fonte") | Família | Licença | Ajustes |
 |---|---|---|---|
-| Padrão | Nunito Sans | Aberta (OFL) | Altura de linha 1,5 |
+| Padrão | Nunito Sans; títulos da criança em Nunito (arredondada) | Aberta (OFL) | Altura de linha por variante |
 | Leitura facilitada | Atkinson Hyperlegible | Aberta (OFL) | Altura de linha 1,6; espaçamento entre letras +2% |
 | Dislexia | OpenDyslexic | Aberta (OFL) | Altura de linha 1,7; espaçamento entre letras +5%; entre palavras +15% |
 
-As pesquisas sobre fontes específicas para dislexia não são conclusivas; por isso a opção também aumenta os espaçamentos, que têm efeito mais consistente na leitura. As licenças devem ser conferidas na fonte oficial antes de empacotar os arquivos.
+A Nunito arredondada só aparece nos títulos da área da criança quando a fonte padrão está ativa; nas outras famílias os títulos seguem a fonte escolhida. Pesos disponíveis: 400, 600, 700, 800 e 900.
 
 ### Escala (nível 1 = 100%)
 
-| Token | Tamanho | Peso | Uso |
+| Token | Responsáveis | Criança | Uso |
 |---|---|---|---|
-| `display` | 32 | 800 | Atividade em destaque |
-| `title` | 24 | 700 | Título de tela |
-| `subtitle` | 20 | 700 | Seções, cartões |
-| `body` | 16 | 400 | Texto |
-| `body.child` | 18 | 400 | Texto na área da criança |
-| `label` | 16 | 600 | Botões e rótulos |
-| `caption` | 14 | 400 | Apoio (tamanho mínimo) |
+| `display` | 32 | 32 | Atividade em destaque |
+| `title` | 24 | 24 | Título de tela |
+| `subtitle` | 20 | 20 | Seções, cartões |
+| `body` | 16 | 18 | Texto |
+| `label` | 16 | 18 | Botões e rótulos |
+| `caption` | 14 | 14 | Apoio (tamanho mínimo) |
+
+Alturas de linha por variante: `display` 1,2; `title` 1,25; `subtitle` 1,3; `caption` 1,4; demais 1,5. Peso das ações: 700 na área dos pais, 800 na da criança.
 
 Níveis de fonte: 1 = 100%, 2 = 115%, 3 = 130%, 4 = 150%, sempre multiplicando a escala do sistema.
 
 ## Espaço, forma e tamanhos
 
-| Token | Valor |
-|---|---|
-| Escala de espaço | 4, 8, 12, 16, 24, 32, 48, 64 |
-| `touch.min` | 48 (área dos pais), 56 (área da criança) |
-| Distância mínima entre alvos | 8 |
-| Raio | 8 (campos), 16 (cartões), 999 (pílulas e botões da criança) |
-| Borda | 1 (padrão), 2 (alto contraste) |
-| Indicador de foco | 3, cor `action.primary`, afastado 2 do elemento |
-| Largura máxima de texto | cerca de 65 caracteres por linha |
-| Pontos de quebra (web) | 480, 768, 1024, 1280 |
+| Token | Responsáveis | Criança |
+|---|---|---|
+| `touch.min` | 48 | 56 |
+| Raio `field` | 8 | 20 |
+| Raio `button` | 12 | 999 (pílula) |
+| Raio `card` | 16 | 28 |
+| Raio `chip` | 999 | 20 |
+| Borda | 1 | 2 |
+| Sombra de cartão | nenhuma | `0 2px 0 rgba(27,31,59,.06)` |
+| Sombra elevada (diálogos) | `shadowLift` | `shadowLift` |
+
+Comum às duas áreas: escala de espaço 4, 8, 12, 16, 24, 32, 48, 64; distância mínima entre alvos 8; indicador de foco com 3 px afastado 2 do elemento; largura máxima de texto cerca de 65 caracteres; scrim de sobreposição `rgba(27,31,59,.55)` no claro e `rgba(0,0,0,.72)` no escuro; pontos de quebra (web) 480, 768, 1024, 1280.
+
+No alto contraste, a borda dos responsáveis passa a 2 px e todas as sombras somem.
 
 ## Ícones e imagens
 
-- Um único conjunto de ícones de traço arredondado com licença aberta (sugestões: Phosphor ou Lucide), embalado em `packages/icons`. Conferir a licença na adoção.
-- Tamanhos: 24 (interface), 32 (listas), 64 a 96 (ícone de tarefa em destaque).
-- Ícones de tarefa: biblioteca fechada de cerca de 60 ícones por categoria (higiene, estudo, casa, alimentação, lazer, escola). A família também pode usar foto própria.
-- Fotos em cartões grandes, cantos arredondados, sempre com texto ao lado.
+- Conjunto único de ícones de traço arredondado (Lucide, licença ISC), embalado em `packages/icons` com renderizadores para SVG na web e `react-native-svg` no mobile.
+- Tamanhos: 18 e 20 (ícones em linha), 24 (interface), 32 (listas), 64 a 96 (ícone de tarefa em destaque).
+- Ícones de tarefa: biblioteca fechada por categoria (higiene, estudo, casa, alimentação, lazer, escola). A família também pode usar foto própria.
+- Ilustrações do mascote Tico e dos emblemas de nível vivem como dados de forma compartilhados em `packages/icons/src/illustrations.ts`, renderizados por `IllustrationSvg` nas duas plataformas.
 - Avatares: conjunto de ilustrações neutras, sem exigir foto da criança.
 
 ## Movimento
 
 | Token | Valor | Uso |
 |---|---|---|
-| `duration.short` | 150 ms | Pressionar, alternar |
-| `duration.medium` | 250 ms | Entrada de cartões, troca de etapa |
-| `duration.celebrate` | até 1200 ms | Conclusão de tarefa (opcional) |
+| `short` | 150 ms | Pressionar, alternar |
+| `medium` | 250 ms | Entrada de cartões, troca de etapa |
+| `celebrate` | 300 ms | Conclusão de tarefa (opcional) |
+| `shimmer` | 2400 ms | Carregamento em esqueleto |
+| `spin` | 1000 ms | Indicadores giratórios |
 | Curva | ease-out | Todas |
 
-- Apenas opacidade e pequenos deslocamentos (até 16 px). Sem paralaxe, sem rotação contínua, sem piscar.
+- Apenas opacidade e pequenos deslocamentos (até 16 px). Sem paralaxe, sem rotação contínua em conteúdo, sem piscar.
 - Com movimento reduzido: tudo instantâneo; a celebração vira uma ilustração estática com texto.
 
 ## Som e háptica
@@ -144,11 +163,14 @@ Níveis de fonte: 1 = 100%, 2 = 115%, 3 = 130%, 4 = 150%, sempre multiplicando a
 | Densidade | Baixa: um destaque por tela | Média: listas e painéis |
 | Tamanho de texto base | 18 | 16 |
 | Alvos | 56 | 48 |
-| Ilustração | Presente (avatar, ícones grandes, períodos coloridos) | Discreta |
+| Forma | Bordas 2 px, raios grandes, botões pílula | Bordas 1 px, raios contidos |
+| Paleta | Superfícies lilás + camada pastel | Superfícies neutras azul-acinzentadas |
+| Primário | Pílula escura | Índigo |
+| Ilustração | Presente (Tico, emblemas, períodos em pastel) | Discreta |
+| Títulos | Nunito arredondada | Mesma família do corpo |
 | Tom | Lúdico e encorajador | Direto e informativo |
-| Paleta | Mesma | Mesma |
 
-A paleta e os componentes são os mesmos; mudam tamanho, densidade e tom. Para adolescentes, o modo padrão da área da criança com tema escuro oferece uma aparência menos infantil sem criar um terceiro tema.
+Para adolescentes, o modo padrão da área da criança com tema escuro oferece uma aparência menos infantil sem criar um terceiro tema.
 
 ## Esboço das telas principais
 
@@ -173,10 +195,10 @@ Meu dia (criança)                      Painel da semana (pais)
 
 | Ferramenta | Uso | Observações |
 |---|---|---|
-| **Figma** (recomendada) | Protótipos de web e mobile, biblioteca de componentes, variáveis para tokens e modos (claro, escuro, alto contraste) | Verificar os limites do plano gratuito ou o plano educacional para o time |
+| **Figma** (recomendada) | Protótipos de web e mobile, biblioteca de componentes, variáveis para tokens e modos (claro, escuro, alto contraste, por área) | Verificar os limites do plano gratuito ou o plano educacional para o time |
 | Penpot | Alternativa de código aberto ao Figma, com suporte a tokens de design | Boa opção se o plano do Figma limitar o time |
 | Tokens Studio (plugin) ou exportação JSON própria | Sincronizar `packages/tokens` com o Figma | Evita divergência entre protótipo e código |
-| Storybook | Protótipo vivo dos componentes em código, com alternância de preferências | Serve de documentação do design system |
+| Storybook | Protótipo vivo dos componentes em código, com alternância de área e preferências | Serve de documentação do design system |
 | Stark ou verificador de contraste do navegador | Checagem de contraste e simulação de daltonismo no protótipo | Complementa o teste automático de tokens |
 | Excalidraw ou FigJam | Wireframes rápidos e fluxos | Para a primeira rodada de ideias |
 | Expo Go / development build e deploy de preview da web | Validar o protótipo em aparelhos reais | Indispensável para testar tamanho de toque e leitor de tela |

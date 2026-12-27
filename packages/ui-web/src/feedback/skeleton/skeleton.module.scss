@@ -1,24 +1,27 @@
-@keyframes shimmer {
-  0% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.55;
-  }
-}
-
 .skeleton {
-  background: var(--color-surface-muted);
-  animation: shimmer var(--motion-duration-celebrate) var(--motion-curve) infinite;
+  display: block;
+  background-color: var(--color-surface-skeleton);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .skeleton {
-    animation: none;
+@media (prefers-reduced-motion: no-preference) {
+  :global(:root:not([data-motion='reduced'])) .skeleton {
+    background-image: linear-gradient(90deg, transparent, var(--color-surface-card), transparent);
+    background-position: -60% 0;
+    background-repeat: no-repeat;
+    background-size: 60% 100%;
+    animation: shimmer var(--motion-duration-shimmer) ease-in-out 1 both;
   }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: 160% 0;
+  }
+}
+
+:global([data-contrast='high']) .skeleton {
+  border: 2px dashed var(--color-border-default);
+  background: transparent;
 }
 
 .text {
@@ -36,5 +39,5 @@
 .circle {
   width: calc(var(--space-8) * 1.25);
   height: calc(var(--space-8) * 1.25);
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
 }

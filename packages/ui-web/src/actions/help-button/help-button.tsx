@@ -18,7 +18,7 @@ export function HelpButton({
       aria-description={accessibilityHint}
       data-testid={testID}
     >
-      <Icon name="circle-help" size={32} />
+      <Icon name="circle-help" />
       {label ? <span className={styles.label}>{label}</span> : null}
     </button>
   );

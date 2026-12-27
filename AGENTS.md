@@ -84,6 +84,7 @@ pnpm --filter @app/application run test:coverage
 - A API usa Kysely + `pg` com transações reais (`SELECT ... FOR UPDATE`) e exige `Idempotency-Key` nos comandos sensíveis. O cliente envia `X-Active-Child-Id` quando o modo criança está ativo.
 - Jobs agendados chamam `POST /jobs/*` com o cabeçalho `X-Jobs-Secret`; o agendador é o workflow `scheduled-jobs.yml` (GitHub Actions cron). Jobs são idempotentes.
 - Componentes visuais usam somente tokens semânticos. `ui-web` e `ui-native` não dependem do domínio.
+- O tema tem duas áreas (`guardian` e `child`), resolvidas por `resolveTheme(preferencias, sistema, area)`. Na web a área é escopada pelo atributo `data-area` nos grupos de rota; no mobile o `ThemeProvider` recebe `area`. Valores visuais em `docs/11-padrao-visual.md`.
 - Telas ficam em `modules`; rotas importam apenas a API pública do módulo. `modules` não acessam Supabase nem `fetch`.
 - Migrations pertencem à trilha Backend e recebem timestamp do Supabase CLI.
 - Não versionar `.env` nem segredos. Use os arquivos `.env.example` como referência.

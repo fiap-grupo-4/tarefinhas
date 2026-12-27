@@ -1,0 +1,31 @@
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6em;
+  padding: 0.9em 1.1em;
+  border: var(--border-width) solid var(--color-feedback-notice);
+  border-radius: var(--radius-card);
+  background: var(--color-feedback-noticeSurface);
+  color: var(--color-text-default);
+  font-family: var(--font-family);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  margin-top: 0.1em;
+  color: var(--color-feedback-notice);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.message {
+  margin: 0;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height);
+}

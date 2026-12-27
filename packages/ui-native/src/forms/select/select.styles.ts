@@ -13,13 +13,13 @@ export function createSelectStyles(theme: ResolvedTheme) {
       flex: 1,
       justifyContent: 'center',
       padding: theme.space[5],
-      backgroundColor: theme.colors.overlay.scrim + '80',
+      backgroundColor: theme.colors.overlay.scrim,
     },
     sheet: {
       borderWidth: theme.shape.borderWidth,
-      borderColor: theme.colors.border.default,
+      borderColor: theme.colors.border.subtle,
       borderRadius: theme.shape.radius.card,
-      backgroundColor: theme.colors.surface.page,
+      backgroundColor: theme.colors.surface.card,
       overflow: 'hidden',
     },
     option: {

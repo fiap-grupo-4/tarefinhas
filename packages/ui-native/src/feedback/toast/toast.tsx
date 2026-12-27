@@ -6,7 +6,7 @@ import type { ToastProps } from '@app/ui-contracts';
 import { useUiTheme } from '../../theme/ui-theme-provider';
 import { textStyle } from '../../theme/text-style';
 import { Button } from '../../actions/button/button';
-import { toneIcons, toneColor } from '../tone';
+import { toneColor, toneIcons, toneSurface } from '../tone';
 import { createToastStyles } from './toast.styles';
 
 export function Toast({
@@ -33,12 +33,12 @@ export function Toast({
 
   return (
     <View
-      style={[styles.toast, { borderLeftColor: color }]}
+      style={[styles.toast, { borderColor: color, backgroundColor: toneSurface(tone, theme) }]}
       accessibilityLiveRegion={tone === 'danger' ? 'assertive' : 'polite'}
       testID={testID}
     >
       <InnerIcon name={(iconName as IconName | undefined) ?? toneIcons[tone]} color={color} />
-      <Text style={[textStyle('body', theme), styles.message]}>{message}</Text>
+      <Text style={[textStyle('body', theme, 'bold'), styles.message]}>{message}</Text>
       {actionLabel && onAction ? (
         <Button label={actionLabel} onPress={onAction} variant="quiet" />
       ) : null}

@@ -2,15 +2,18 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  gap: 0.5em;
   min-height: var(--touch-min);
-  padding: 0 var(--space-4);
+  padding: 0.5em 1.1em;
   border: var(--border-width) solid transparent;
-  border-radius: var(--radius-field);
+  border-radius: var(--radius-button);
   font-family: var(--font-family);
   font-size: var(--font-size-label);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-action);
   line-height: var(--line-height);
+  letter-spacing: var(--letter-spacing);
+  word-spacing: var(--word-spacing);
+  text-decoration: none;
   cursor: pointer;
   transition:
     background-color var(--motion-duration-short) var(--motion-curve),
@@ -24,50 +27,51 @@
 }
 
 .button:disabled {
-  opacity: 0.6;
+  border-style: dashed;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
 .primary {
+  border-color: var(--color-action-primary);
   background: var(--color-action-primary);
   color: var(--color-action-onPrimary);
 }
 
 .secondary {
-  background: var(--color-surface-card);
-  border-color: var(--color-border-default);
+  border-color: var(--color-action-secondaryBorder);
+  background: var(--color-action-secondary);
   color: var(--color-text-default);
 }
 
 .quiet {
   background: transparent;
-  color: var(--color-text-default);
+  color: var(--color-action-primary);
 }
 
 .danger {
-  background: var(--color-feedback-danger);
-  color: var(--color-action-onDanger);
+  border-color: var(--color-feedback-danger);
+  background: var(--color-surface-page);
+  color: var(--color-feedback-danger);
 }
 
 .large {
-  min-height: var(--space-touchChildMin);
-  padding: 0 var(--space-5);
-}
-
-.child {
-  min-height: var(--space-touchChildMin);
-  padding: 0 var(--space-5);
-  border-radius: var(--radius-card);
-  font-size: var(--font-size-bodyChild);
+  min-height: calc(var(--touch-min) + var(--space-2));
+  padding-inline: 1.3em;
 }
 
 .spinner {
   width: 1em;
   height: 1em;
-  border: 2px solid currentColor;
+  border: var(--border-width) solid currentColor;
   border-right-color: transparent;
-  border-radius: 50%;
-  animation: spin var(--motion-duration-celebrate) linear infinite;
+  border-radius: var(--radius-pill);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spin var(--motion-duration-spin) linear infinite;
+  }
 }
 
 @keyframes spin {

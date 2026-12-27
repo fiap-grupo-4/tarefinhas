@@ -11,10 +11,10 @@ export function createListItemStyles(theme: ResolvedTheme) {
       paddingHorizontal: theme.space[3],
       paddingVertical: theme.space[2],
       borderBottomWidth: theme.shape.borderWidth,
-      borderBottomColor: theme.colors.border.default,
+      borderBottomColor: theme.colors.border.subtle,
     },
     pressed: {
-      backgroundColor: theme.colors.surface.muted,
+      opacity: 0.85,
     },
     text: {
       flex: 1,
@@ -22,7 +22,6 @@ export function createListItemStyles(theme: ResolvedTheme) {
     },
     title: {
       color: theme.colors.text.default,
-      fontWeight: '600',
     },
     description: {
       color: theme.colors.text.muted,

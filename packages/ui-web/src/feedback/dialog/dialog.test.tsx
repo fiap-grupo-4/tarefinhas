@@ -44,7 +44,12 @@ describe('Dialog', () => {
       return (
         <>
           <button onClick={() => setOpen(true)}>Open</button>
-          <Dialog open={open} title="Remove task" closeLabel="Close" onClose={() => setOpen(false)} />
+          <Dialog
+            open={open}
+            title="Remove task"
+            closeLabel="Close"
+            onClose={() => setOpen(false)}
+          />
         </>
       );
     }

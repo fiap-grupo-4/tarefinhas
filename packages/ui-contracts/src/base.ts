@@ -1,9 +1,8 @@
 import type { IconName } from '@app/icons';
 import type { ReactNode } from 'react';
-import type { BaseProps, ContainerProps, SpaceToken } from './common';
+import type { BaseProps, ContainerProps, SpaceToken, SurfaceTone } from './common';
 
-export type TextVariant =
-  'display' | 'title' | 'subtitle' | 'body' | 'bodyChild' | 'label' | 'caption';
+export type TextVariant = 'display' | 'title' | 'subtitle' | 'body' | 'label' | 'caption';
 
 export interface TextProps extends BaseProps {
   children: ReactNode;
@@ -17,7 +16,7 @@ export interface HeadingProps extends Omit<TextProps, 'variant'> {
 
 export interface IconProps extends BaseProps {
   name: IconName;
-  size?: 24 | 32 | 64 | 96;
+  size?: 18 | 20 | 24 | 32 | 64 | 96;
   accessibilityLabel?: string;
 }
 
@@ -30,6 +29,7 @@ export interface AvatarProps extends BaseProps {
 export interface SurfaceProps extends ContainerProps {
   padding?: SpaceToken;
   elevated?: boolean;
+  tone?: SurfaceTone;
 }
 
 export interface StackProps extends ContainerProps {

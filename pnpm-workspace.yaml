@@ -4,6 +4,9 @@ packages:
 
 minimumReleaseAge: 10080
 
+overrides:
+  react-native-svg: 15.16.0
+
 onlyBuiltDependencies:
   - esbuild
   - sharp

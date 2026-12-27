@@ -1,13 +1,16 @@
 .avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
   overflow: hidden;
-  border-radius: var(--radius-card);
-  background: var(--color-surface-muted);
-  color: var(--color-text-muted);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-pastel-lavender);
+  color: var(--color-text-default);
+  font-family: var(--font-family);
   font-size: var(--font-size-body);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-extrabold);
+  line-height: 1;
 }
 
 .image {

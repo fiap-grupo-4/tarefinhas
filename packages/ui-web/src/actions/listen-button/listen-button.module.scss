@@ -1,0 +1,24 @@
+.button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  border: var(--border-width) solid var(--color-focus-outline);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-pastel-lavender);
+  color: var(--color-text-default);
+  cursor: pointer;
+}
+
+.button:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.button:disabled {
+  border-style: dashed;
+  opacity: 0.55;
+  cursor: not-allowed;
+}

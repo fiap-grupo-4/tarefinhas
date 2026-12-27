@@ -2,8 +2,8 @@ import { ActivityIndicator, Pressable, Text } from 'react-native';
 import { Icon as InnerIcon } from '@app/icons/native';
 import type { ButtonProps } from '@app/ui-contracts';
 import { useUiTheme } from '../../theme/ui-theme-provider';
-import { textStyle } from '../../theme/text-style';
-import { createButtonStyles } from './button.styles';
+import { actionWeight, textStyle } from '../../theme/text-style';
+import { buttonContentColor, createButtonStyles } from './button.styles';
 
 export function Button({
   label,
@@ -20,13 +20,7 @@ export function Button({
   const theme = useUiTheme();
   const styles = createButtonStyles(theme);
   const isDisabled = disabled || loading;
-  const contentColor =
-    variant === 'primary'
-      ? theme.colors.action.onPrimary
-      : variant === 'danger'
-        ? theme.colors.action.onDanger
-        : theme.colors.text.default;
-  const textVariant = size === 'child' ? 'bodyChild' : 'label';
+  const contentColor = buttonContentColor(variant, theme);
 
   return (
     <Pressable
@@ -48,7 +42,9 @@ export function Button({
       {loading ? <ActivityIndicator color={contentColor} /> : null}
       {!loading && iconName ? <InnerIcon name={iconName} color={contentColor} /> : null}
       {label ? (
-        <Text style={[textStyle(textVariant, theme), { color: contentColor }]}>{label}</Text>
+        <Text style={[textStyle('label', theme, actionWeight(theme)), { color: contentColor }]}>
+          {label}
+        </Text>
       ) : null}
     </Pressable>
   );

@@ -21,40 +21,42 @@ export function createSwitchStyles(theme: ResolvedTheme) {
       color: theme.colors.feedback.danger,
     },
     track: {
-      width: theme.space[8],
-      height: theme.space[6],
+      width: theme.space[8] + theme.space[3],
+      height: theme.space.touchMin,
       justifyContent: 'center',
       padding: theme.space[1],
       borderWidth: theme.shape.borderWidth,
       borderColor: theme.colors.border.default,
       borderRadius: theme.shape.radius.pill,
-      backgroundColor: theme.colors.surface.muted,
+      backgroundColor: theme.colors.surface.page,
     },
     trackOn: {
       borderColor: theme.colors.action.primary,
       backgroundColor: theme.colors.action.primary,
     },
     thumb: {
-      width: theme.space[4],
-      height: theme.space[4],
-      borderRadius: theme.space[4] / 2,
-      backgroundColor: theme.colors.surface.page,
+      width: theme.space[6] - theme.space[1],
+      height: theme.space[6] - theme.space[1],
+      borderWidth: theme.shape.borderWidth,
+      borderColor: theme.colors.border.default,
+      borderRadius: theme.shape.radius.pill,
+      backgroundColor: theme.colors.surface.card,
     },
     thumbOn: {
       alignSelf: 'flex-end',
+      borderColor: theme.colors.action.onPrimary,
     },
     helper: {
       color: theme.colors.text.muted,
     },
     error: {
       color: theme.colors.feedback.danger,
-      fontWeight: '600',
     },
     pressed: {
       opacity: 0.85,
     },
     disabled: {
-      opacity: 0.6,
+      opacity: 0.55,
     },
   });
 }

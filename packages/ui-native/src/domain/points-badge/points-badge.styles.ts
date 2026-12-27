@@ -8,14 +8,16 @@ export function createPointsBadgeStyles(theme: ResolvedTheme) {
       alignItems: 'center',
       alignSelf: 'flex-start',
       gap: theme.space[1],
-      paddingHorizontal: theme.space[2],
-      paddingVertical: theme.space[1],
+      paddingHorizontal: theme.space[3],
+      paddingVertical: theme.space[1] / 2,
+      borderWidth: theme.shape.borderWidth,
+      borderColor: theme.colors.accent.points,
       borderRadius: theme.shape.radius.pill,
-      backgroundColor: theme.colors.surface.muted,
+      backgroundColor: theme.colors.surface.pastel.peach,
     },
     points: {
       color: theme.colors.accent.points,
-      fontWeight: '700',
+      fontVariant: ['tabular-nums'],
     },
   });
 }

@@ -7,28 +7,32 @@
   word-spacing: var(--word-spacing);
 }
 
+.display,
+.title,
+.subtitle {
+  font-family: var(--font-family-heading);
+}
+
 .display {
   font-size: var(--font-size-display);
   font-weight: var(--font-weight-extrabold);
+  line-height: var(--line-height-display);
 }
 
 .title {
   font-size: var(--font-size-title);
   font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-title);
 }
 
 .subtitle {
   font-size: var(--font-size-subtitle);
   font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-subtitle);
 }
 
 .body {
   font-size: var(--font-size-body);
-  font-weight: var(--font-weight-regular);
-}
-
-.bodyChild {
-  font-size: var(--font-size-bodyChild);
   font-weight: var(--font-weight-regular);
 }
 
@@ -38,6 +42,12 @@
 }
 
 .caption {
+  color: var(--color-text-muted);
   font-size: var(--font-size-caption);
   font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-caption);
+}
+
+.heading {
+  font-weight: var(--font-weight-black);
 }

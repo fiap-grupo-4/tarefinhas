@@ -10,7 +10,11 @@ export function Text({ children, variant = 'body', accessibilityLabel, testID }:
 
   return (
     <RNText
-      style={[styles.text, textStyle(variant, theme)]}
+      style={[
+        styles.text,
+        textStyle(variant, theme),
+        variant === 'caption' ? styles.caption : undefined,
+      ]}
       allowFontScaling
       accessibilityLabel={accessibilityLabel}
       testID={testID}

@@ -5,12 +5,14 @@ import type { EmptyStateProps } from '@app/ui-contracts';
 import { useUiTheme } from '../../theme/ui-theme-provider';
 import { textStyle } from '../../theme/text-style';
 import { Button } from '../../actions/button/button';
+import { Mascot } from '../../domain/mascot/mascot';
 import { createEmptyStateStyles } from './empty-state.styles';
 
 export function EmptyState({
   title,
   description,
   iconName,
+  mascotPose,
   actionLabel,
   onAction,
   testID,
@@ -20,16 +22,17 @@ export function EmptyState({
 
   return (
     <View style={styles.empty} testID={testID}>
-      <InnerIcon name={iconName as IconName} size={64} color={theme.colors.text.muted} />
+      {mascotPose ? <Mascot pose={mascotPose} size={96} /> : null}
+      {!mascotPose && iconName ? (
+        <InnerIcon name={iconName as IconName} size={64} color={theme.colors.text.muted} />
+      ) : null}
       <Text style={[textStyle('subtitle', theme), styles.title]} accessibilityRole="header">
         {title}
       </Text>
       {description ? (
         <Text style={[textStyle('body', theme), styles.description]}>{description}</Text>
       ) : null}
-      {actionLabel && onAction ? (
-        <Button label={actionLabel} onPress={onAction} variant="secondary" />
-      ) : null}
+      {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} /> : null}
     </View>
   );
 }

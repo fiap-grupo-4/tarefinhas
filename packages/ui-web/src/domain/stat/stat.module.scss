@@ -1,0 +1,68 @@
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+  padding: 1em 1.1em;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-card);
+  color: var(--color-text-default);
+  font-family: var(--font-family);
+}
+
+.value {
+  font-size: calc(var(--font-size-body) * 2);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-extrabold);
+  line-height: 1.1;
+}
+
+.label {
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-caption);
+}
+
+.hero {
+  padding: 1.4em 1.5em;
+}
+
+.hero .value {
+  font-size: calc(var(--font-size-body) * 3);
+}
+
+.hero .label {
+  font-size: var(--font-size-body);
+}
+
+.card {
+  background: var(--color-surface-card);
+}
+
+.page {
+  background: var(--color-surface-page);
+}
+
+.lavender {
+  background: var(--color-surface-pastel-lavender);
+}
+
+.mint {
+  background: var(--color-surface-pastel-mint);
+}
+
+.peach {
+  background: var(--color-surface-pastel-peach);
+}
+
+.sky {
+  background: var(--color-surface-pastel-sky);
+}
+
+.vanilla {
+  background: var(--color-surface-pastel-vanilla);
+}
+
+.rose {
+  background: var(--color-surface-pastel-rose);
+}

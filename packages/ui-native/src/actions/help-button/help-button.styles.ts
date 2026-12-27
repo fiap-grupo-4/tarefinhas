@@ -7,24 +7,24 @@ export function createHelpButtonStyles(theme: ResolvedTheme) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: theme.space[3],
-      minHeight: theme.space.touchChildMin,
+      gap: theme.space[2],
+      minHeight: theme.space.touchMin,
       paddingHorizontal: theme.space[5],
       paddingVertical: theme.space[2],
       borderWidth: theme.shape.borderWidth,
-      borderColor: theme.colors.border.default,
-      borderRadius: theme.shape.radius.card,
-      backgroundColor: theme.colors.surface.card,
+      borderColor: theme.colors.action.helpBorder,
+      borderRadius: theme.shape.radius.button,
+      backgroundColor: theme.colors.action.help,
     },
     label: {
-      color: theme.colors.text.default,
-      fontWeight: '700',
+      color: theme.colors.action.onHelp,
     },
     pressed: {
       opacity: 0.85,
     },
     disabled: {
-      opacity: 0.6,
+      opacity: 0.55,
+      borderStyle: 'dashed',
     },
   });
 }

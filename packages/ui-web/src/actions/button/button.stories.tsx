@@ -41,4 +41,7 @@ export const Loading: Story = { args: { loading: true } };
 
 export const Disabled: Story = { args: { disabled: true } };
 
-export const Child: Story = { args: { size: 'child', iconName: 'star', label: 'Done!' } };
+export const ChildArea: Story = {
+  args: { iconName: 'arrow-right', label: 'Start' },
+  globals: { area: 'child' },
+};

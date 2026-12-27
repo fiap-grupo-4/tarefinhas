@@ -24,7 +24,13 @@ export function SegmentedControl<T extends string = string>({
   };
 
   return (
-    <FieldShell label={label} error={error} helperText={helperText} required={required} mode="group">
+    <FieldShell
+      label={label}
+      error={error}
+      helperText={helperText}
+      required={required}
+      mode="group"
+    >
       {({ labelId, describedBy }) => (
         <div
           role="radiogroup"

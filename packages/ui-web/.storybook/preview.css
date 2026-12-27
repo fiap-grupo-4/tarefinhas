@@ -1,5 +1,6 @@
 :root {
   --font-nunito: 'Nunito Sans';
+  --font-nunito-rounded: 'Nunito';
   --font-atkinson: 'Atkinson Hyperlegible';
   --font-opendyslexic: 'OpenDyslexic';
 }
@@ -10,4 +11,12 @@ body {
 
 * {
   box-sizing: border-box;
+}
+
+.sb-area {
+  min-height: 100%;
+  padding: var(--space-4);
+  background: var(--color-surface-page);
+  color: var(--color-text-default);
+  font-family: var(--font-family);
 }

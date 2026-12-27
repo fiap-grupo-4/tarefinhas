@@ -3,7 +3,7 @@ import type { IconName } from '@app/icons';
 import type { ToastProps } from '@app/ui-contracts';
 import { Icon } from '../../base/icon/icon';
 import { Button } from '../../actions/button/button';
-import { toneIcons, toneColorVar } from '../tone';
+import { toneColorVar, toneIcons, toneSurfaceVar } from '../tone';
 import styles from './toast.module.scss';
 
 export function Toast({
@@ -27,7 +27,7 @@ export function Toast({
   return (
     <div
       className={styles.toast}
-      style={{ borderLeftColor: toneColorVar[tone] }}
+      style={{ borderColor: toneColorVar[tone], background: toneSurfaceVar[tone] }}
       role={tone === 'danger' ? 'alert' : 'status'}
       aria-live={tone === 'danger' ? 'assertive' : 'polite'}
       data-testid={testID}

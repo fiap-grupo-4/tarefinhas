@@ -66,6 +66,16 @@ export const iconNames = [
   'sun',
   'sunrise',
   'moon',
+  'volume-2',
+  'rotate-ccw',
+  'graduation-cap',
+  'layout-dashboard',
+  'list',
+  'repeat',
+  'sliders-horizontal',
+  'circle-check',
+  'circle-alert',
+  'wifi-off',
 ] as const;
 
 export type IconName = (typeof iconNames)[number];

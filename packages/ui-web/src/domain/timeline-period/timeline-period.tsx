@@ -14,7 +14,7 @@ export function TimelinePeriod({
 
   return (
     <section className={styles.period} data-testid={testID}>
-      <header className={styles.header} style={{ borderColor: visual.colorVar }}>
+      <header className={styles.header} style={{ background: visual.surfaceVar }}>
         <span className={styles.icon} style={{ color: visual.colorVar }}>
           <Icon name={visual.icon} />
         </span>

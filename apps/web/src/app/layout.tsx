@@ -5,7 +5,7 @@ import { resolveTheme } from '@app/tokens';
 import '@app/tokens/styles.css';
 import { ThemeProvider } from '@/composition/theme-provider';
 import { parseThemePreferences, themeCookieName } from '@/composition/theme-cookie';
-import { atkinsonHyperlegible, nunitoSans, openDyslexic } from './fonts';
+import { atkinsonHyperlegible, nunito, nunitoSans, openDyslexic } from './fonts';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -19,6 +19,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const resolved = resolveTheme(preferences);
   const fontClasses = [
     nunitoSans.variable,
+    nunito.variable,
     atkinsonHyperlegible.variable,
     openDyslexic.variable,
   ].join(' ');
@@ -27,6 +28,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html
       lang="pt-BR"
       className={fontClasses}
+      data-area={resolved.area}
       data-theme={preferences.theme}
       data-contrast={resolved.contrast}
       data-font={resolved.fontFamily}

@@ -37,4 +37,7 @@ export const Danger: Story = {
   args: { variant: 'danger', iconName: 'trash', accessibilityLabel: 'Delete' },
 };
 
-export const Child: Story = { args: { size: 'child', iconName: 'star' } };
+export const ChildArea: Story = {
+  args: { iconName: 'arrow-left', accessibilityLabel: 'Back' },
+  globals: { area: 'child' },
+};

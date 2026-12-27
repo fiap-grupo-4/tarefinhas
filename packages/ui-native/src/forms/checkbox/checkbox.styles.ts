@@ -17,10 +17,10 @@ export function createCheckboxStyles(theme: ResolvedTheme) {
       justifyContent: 'center',
       width: theme.space[6],
       height: theme.space[6],
-      borderWidth: theme.shape.borderWidth,
+      borderWidth: 2,
       borderColor: theme.colors.border.default,
-      borderRadius: theme.shape.radius.field,
-      backgroundColor: theme.colors.surface.card,
+      borderRadius: theme.shape.radius.field / 2,
+      backgroundColor: theme.colors.surface.page,
     },
     boxChecked: {
       borderColor: theme.colors.action.primary,
@@ -38,13 +38,12 @@ export function createCheckboxStyles(theme: ResolvedTheme) {
     },
     error: {
       color: theme.colors.feedback.danger,
-      fontWeight: '600',
     },
     pressed: {
       opacity: 0.85,
     },
     disabled: {
-      opacity: 0.6,
+      opacity: 0.55,
     },
   });
 }

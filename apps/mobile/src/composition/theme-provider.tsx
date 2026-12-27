@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { AccessibilityInfo, AppState, PixelRatio, useColorScheme } from 'react-native';
 import {
   resolveTheme,
+  type Area,
   type ResolvedTheme,
   type SystemPreferences,
   type ThemePreferences,
@@ -18,7 +19,13 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
+export function ThemeProvider({
+  area = 'guardian',
+  children,
+}: {
+  area?: Area;
+  children: ReactNode;
+}) {
   const [preferences, setPreferences] = useState<ThemePreferences>({});
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [system, setSystem] = useState<Omit<SystemPreferences, 'colorScheme'>>({});
@@ -55,8 +62,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const theme = useMemo(
-    () => resolveTheme(preferences, { ...system, colorScheme: colorScheme ?? 'light' }),
-    [preferences, system, colorScheme],
+    () => resolveTheme(preferences, { ...system, colorScheme: colorScheme ?? 'light' }, area),
+    [preferences, system, colorScheme, area],
   );
   const value = useMemo<ThemeContextValue>(
     () => ({

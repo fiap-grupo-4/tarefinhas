@@ -9,41 +9,53 @@ export function createButtonStyles(theme: ResolvedTheme) {
       justifyContent: 'center',
       gap: theme.space[2],
       minHeight: theme.space.touchMin,
-      paddingHorizontal: theme.space[4],
+      paddingHorizontal: theme.space[4] + theme.space[1],
       paddingVertical: theme.space[2],
       borderWidth: theme.shape.borderWidth,
-      borderRadius: theme.shape.radius.field,
+      borderRadius: theme.shape.radius.button,
     },
     primary: {
       backgroundColor: theme.colors.action.primary,
-      borderColor: 'transparent',
+      borderColor: theme.colors.action.primary,
     },
     secondary: {
-      backgroundColor: theme.colors.surface.card,
-      borderColor: theme.colors.border.default,
+      backgroundColor: theme.colors.action.secondary,
+      borderColor: theme.colors.action.secondaryBorder,
     },
     quiet: {
       backgroundColor: 'transparent',
       borderColor: 'transparent',
     },
     danger: {
-      backgroundColor: theme.colors.feedback.danger,
-      borderColor: 'transparent',
+      backgroundColor: theme.colors.surface.page,
+      borderColor: theme.colors.feedback.danger,
     },
     large: {
-      minHeight: theme.space.touchChildMin,
+      minHeight: theme.space.touchMin + theme.space[2],
       paddingHorizontal: theme.space[5],
-    },
-    child: {
-      minHeight: theme.space.touchChildMin,
-      paddingHorizontal: theme.space[5],
-      borderRadius: theme.shape.radius.card,
     },
     pressed: {
       opacity: 0.85,
     },
     disabled: {
-      opacity: 0.6,
+      opacity: 0.55,
+      borderStyle: 'dashed',
     },
   });
+}
+
+export function buttonContentColor(
+  variant: 'primary' | 'secondary' | 'quiet' | 'danger',
+  theme: ResolvedTheme,
+): string {
+  switch (variant) {
+    case 'primary':
+      return theme.colors.action.onPrimary;
+    case 'quiet':
+      return theme.colors.action.primary;
+    case 'danger':
+      return theme.colors.feedback.danger;
+    case 'secondary':
+      return theme.colors.text.default;
+  }
 }

@@ -1,7 +1,8 @@
 .page {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--space-5);
   min-height: 100vh;
-  place-items: center;
   padding: var(--space-5);
   background: var(--color-surface-page);
   color: var(--color-text-default);
@@ -12,18 +13,24 @@
 
 .card {
   display: grid;
-  width: min(100%, 36rem);
+  align-content: start;
   gap: var(--space-3);
   padding: var(--space-6);
-  border: var(--border-width) solid var(--color-border-default);
+  border: var(--border-width) solid var(--color-border-subtle);
   border-radius: var(--radius-card);
-  background: var(--color-surface-card);
+  background: var(--color-surface-page);
   box-shadow: var(--shadow-card);
+  color: var(--color-text-default);
+  font-size: var(--font-size-body);
 }
 
-.card h1 {
+.card h1,
+.heading {
   margin: 0;
+  font-family: var(--font-family-heading);
   font-size: var(--font-size-display);
+  font-weight: var(--font-weight-black);
+  line-height: var(--line-height-display);
 }
 
 .eyebrow {
@@ -36,7 +43,6 @@
 .description {
   max-width: var(--font-max-line-length);
   margin: 0;
-  font-size: var(--font-size-body);
 }
 
 .status {
@@ -46,4 +52,28 @@
   color: var(--color-feedback-success);
   font-size: var(--font-size-label);
   font-weight: var(--font-weight-semibold);
+}
+
+.swatches {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.swatch {
+  width: var(--touch-min);
+  height: var(--touch-min);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-chip);
+}
+
+.primary {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  min-height: var(--touch-min);
+  padding: 0.5em 1.3em;
+  border-radius: var(--radius-button);
+  background: var(--color-action-primary);
+  color: var(--color-action-onPrimary);
+  font-weight: var(--font-weight-action);
 }

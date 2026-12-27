@@ -10,6 +10,29 @@
     "confirm": "Confirmar",
     "continue": "Continuar",
     "save": "Salvar",
-    "send": "Enviar"
+    "send": "Enviar",
+    "tryAgain": "Tentar de novo",
+    "undo": "Desfazer",
+    "restore": "Restaurar",
+    "copy": "Copiar"
+  },
+  "form": {
+    "required": "(obrigatório)",
+    "optional": "(opcional)"
+  },
+  "a11yNav": {
+    "skipToContent": "Pular para o conteúdo"
+  },
+  "states": {
+    "loading": "Carregando",
+    "loadError": "Não deu para carregar.",
+    "loadErrorHint": "Nada foi perdido. Confira a conexão e tente de novo.",
+    "offline": "Sem internet agora. O que você fizer fica guardado e vai quando voltar."
+  },
+  "units": {
+    "points": "pontos",
+    "pointsShort": "pts",
+    "minutes": "min",
+    "minutesLong": "minutos"
   }
 }

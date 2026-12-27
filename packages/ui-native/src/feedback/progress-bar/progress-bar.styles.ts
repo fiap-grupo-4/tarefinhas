@@ -10,18 +10,20 @@ export function createProgressBarStyles(theme: ResolvedTheme) {
     },
     track: {
       flex: 1,
-      height: theme.space[2],
+      height: theme.space[3],
       overflow: 'hidden',
+      borderWidth: 1.5,
+      borderColor: theme.colors.border.default,
       borderRadius: theme.shape.radius.pill,
-      backgroundColor: theme.colors.surface.muted,
+      backgroundColor: theme.colors.surface.card,
     },
     fill: {
       height: '100%',
       borderRadius: theme.shape.radius.pill,
-      backgroundColor: theme.colors.action.primary,
+      backgroundColor: theme.colors.focus.outline,
     },
     valueText: {
-      color: theme.colors.text.muted,
+      color: theme.colors.text.default,
     },
   });
 }

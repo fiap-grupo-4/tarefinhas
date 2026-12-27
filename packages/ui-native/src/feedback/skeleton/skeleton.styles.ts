@@ -4,7 +4,13 @@ import type { ResolvedTheme } from '@app/tokens';
 export function createSkeletonStyles(theme: ResolvedTheme) {
   return StyleSheet.create({
     base: {
-      backgroundColor: theme.colors.surface.muted,
+      backgroundColor: theme.colors.surface.skeleton,
+    },
+    high: {
+      borderWidth: 2,
+      borderStyle: 'dashed',
+      borderColor: theme.colors.border.default,
+      backgroundColor: 'transparent',
     },
     text: {
       width: '100%',
@@ -19,7 +25,7 @@ export function createSkeletonStyles(theme: ResolvedTheme) {
     circle: {
       width: theme.space[8] * 1.25,
       height: theme.space[8] * 1.25,
-      borderRadius: theme.space[8],
+      borderRadius: theme.shape.radius.pill,
     },
   });
 }

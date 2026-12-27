@@ -29,9 +29,12 @@ describe('TabBar', () => {
 
   it('calls onChange with the pressed item key', async () => {
     const onChange = jest.fn();
-    await render(<TabBar items={items} activeKey="home" onChange={onChange} accessibilityLabel="Main" />, {
-      wrapper: Wrapper,
-    });
+    await render(
+      <TabBar items={items} activeKey="home" onChange={onChange} accessibilityLabel="Main" />,
+      {
+        wrapper: Wrapper,
+      },
+    );
 
     const user = userEvent.setup();
     await user.press(screen.getByRole('tab', { name: 'Rewards' }));

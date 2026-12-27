@@ -49,7 +49,11 @@ export function ChoiceCard({
           onKeyDown={(event) => event.stopPropagation()}
         >
           {onMoveUp ? (
-            <IconButton accessibilityLabel={moveUpLabel ?? 'Move up'} iconName="chevron-up" onPress={onMoveUp} />
+            <IconButton
+              accessibilityLabel={moveUpLabel ?? 'Move up'}
+              iconName="chevron-up"
+              onPress={onMoveUp}
+            />
           ) : null}
           {onMoveDown ? (
             <IconButton

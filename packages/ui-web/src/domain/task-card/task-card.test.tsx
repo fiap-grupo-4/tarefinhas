@@ -25,7 +25,13 @@ describe('TaskCard', () => {
   it('calls onPress when the card is clicked', async () => {
     const onPress = vi.fn();
     render(
-      <TaskCard title="Brush teeth" iconName="bath" status="PENDING" statusLabel="Pending" onPress={onPress} />,
+      <TaskCard
+        title="Brush teeth"
+        iconName="bath"
+        status="PENDING"
+        statusLabel="Pending"
+        onPress={onPress}
+      />,
     );
 
     await userEvent.click(screen.getByRole('button', { name: /brush teeth/i }));

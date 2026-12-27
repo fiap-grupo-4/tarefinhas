@@ -22,12 +22,12 @@ export function SkillMeter({
   return (
     <View style={styles.meter} testID={testID}>
       <View style={styles.iconWrap}>
-        <InnerIcon name={iconName as IconName} color={theme.colors.action.primary} />
+        <InnerIcon name={iconName as IconName} color={theme.colors.text.default} />
       </View>
       <View style={styles.content}>
         <View style={styles.header}>
-          <Text style={[textStyle('body', theme), styles.name]}>{name}</Text>
-          <Text style={[textStyle('label', theme), styles.level]}>{level}</Text>
+          <Text style={[textStyle('body', theme, 'bold'), styles.name]}>{name}</Text>
+          <Text style={[textStyle('label', theme, 'bold'), styles.level]}>{level}</Text>
         </View>
         <ProgressBar value={progress} max={max} label={name} valueText={valueText} />
       </View>

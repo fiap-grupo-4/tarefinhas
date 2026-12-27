@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { BaseProps, FeedbackTone } from './common';
+import type { MascotPose } from './domain';
 
 export interface ToastProps extends BaseProps {
   message: string;
@@ -58,7 +59,14 @@ export interface SkeletonProps extends BaseProps {
 export interface EmptyStateProps extends BaseProps {
   title: string;
   description?: string;
-  iconName: string;
+  iconName?: string;
+  mascotPose?: MascotPose;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
+export interface ErrorStateProps extends BaseProps {
+  message: string;
   actionLabel?: string;
   onAction?: () => void;
 }

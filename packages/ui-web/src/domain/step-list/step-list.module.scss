@@ -19,8 +19,8 @@
   width: 100%;
   min-height: var(--touch-min);
   padding: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--color-border-default);
-  border-radius: var(--radius-field);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-chip);
   background: var(--color-surface-card);
   color: var(--color-text-default);
   font: inherit;
@@ -37,32 +37,39 @@ button.step:focus-visible {
 }
 
 .current {
-  border-color: var(--color-action-primary);
+  border: 2px solid var(--color-focus-outline);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .marker {
-  display: inline-flex;
+  display: inline-grid;
   flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-5);
-  height: var(--space-5);
-  border: var(--border-width) solid var(--color-border-default);
-  border-radius: 50%;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-label);
-  font-weight: var(--font-weight-bold);
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  border: 2px solid var(--color-border-default);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-card);
+  color: var(--color-text-default);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-extrabold);
 }
 
-.markerDone {
+.current .marker {
+  border-color: var(--color-focus-outline);
+  background: var(--color-focus-outline);
+  color: var(--color-surface-card);
+}
+
+.markerDone,
+.current .markerDone {
   border-color: var(--color-feedback-success);
-  background: var(--color-feedback-success);
-  color: var(--color-action-on);
+  background: var(--color-feedback-successSurface);
+  color: var(--color-feedback-success);
 }
 
 .done .label {
   color: var(--color-text-muted);
-  text-decoration: line-through;
 }
 
 .label {

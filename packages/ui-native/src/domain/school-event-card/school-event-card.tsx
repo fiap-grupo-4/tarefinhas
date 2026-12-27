@@ -18,17 +18,17 @@ export function SchoolEventCard({
   return (
     <View style={styles.card} testID={testID}>
       <View style={styles.iconWrap}>
-        <InnerIcon name="school" size={32} color={theme.colors.feedback.info} />
+        <InnerIcon name="school" color={theme.colors.feedback.info} />
       </View>
       <View style={styles.content}>
-        <Text style={[textStyle('label', theme), styles.kind]}>{kindLabel}</Text>
-        <Text style={[textStyle('body', theme), styles.title]} accessibilityRole="header">
+        <Text style={[textStyle('label', theme, 'bold'), styles.kind]}>{kindLabel}</Text>
+        <Text style={[textStyle('body', theme, 'bold'), styles.title]} accessibilityRole="header">
           {title}
         </Text>
         {description ? (
           <Text style={[textStyle('body', theme), styles.description]}>{description}</Text>
         ) : null}
-        <Text style={[textStyle('label', theme), styles.date]}>{dateLabel}</Text>
+        <Text style={[textStyle('caption', theme), styles.date]}>{dateLabel}</Text>
       </View>
     </View>
   );

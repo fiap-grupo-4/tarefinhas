@@ -1,8 +1,8 @@
 .card {
   display: flex;
   gap: var(--space-3);
-  padding: var(--space-3);
-  border: var(--border-width) solid var(--color-border-default);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border-subtle);
   border-radius: var(--radius-card);
   background: var(--color-surface-card);
   box-shadow: var(--shadow-card);
@@ -16,8 +16,8 @@
   justify-content: center;
   width: var(--touch-min);
   height: var(--touch-min);
-  border-radius: var(--radius-field);
-  background: var(--color-surface-muted);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-pastel-sky);
   color: var(--color-feedback-info);
 }
 
@@ -35,7 +35,6 @@
   font-size: var(--font-size-label);
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height);
-  text-transform: uppercase;
 }
 
 .title {

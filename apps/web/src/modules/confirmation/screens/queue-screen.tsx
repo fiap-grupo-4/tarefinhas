@@ -4,6 +4,7 @@ import type { ConfirmationQueueItem } from '@app/application';
 import { t } from '@app/i18n';
 import { Button, EmptyState } from '@app/ui-web';
 import Link from 'next/link';
+import { onlineManager } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import {
   errorMessage,
@@ -68,6 +69,8 @@ export function QueueScreen() {
 
   /** A failed row that left the queue cannot show its error, so the queue is read again to find out. */
   async function leftTheQueue(occurrenceId: string) {
+    // Offline the queue cannot be read, and its refetch would wait for the connection: the row keeps its error.
+    if (!onlineManager.isOnline()) return false;
     const fresh = await queue.refetch();
     return !(fresh.data ?? []).some((item) => item.occurrenceId === occurrenceId);
   }

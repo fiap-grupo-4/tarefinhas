@@ -4,6 +4,7 @@ import type { InMemoryBackend, SampleFamily } from '@app/application/testing';
 import { businessRules, fail } from '@app/domain';
 import { t } from '@app/i18n';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { useFamilyRealtime } from '@/shared';
@@ -233,6 +234,29 @@ describe('confirmation queue', () => {
     const notice = await screen.findByText(/pode já ter sido aplicada/);
     expect(notice.textContent).toContain('Lição de casa');
     expect(backend.balance(children.lia)).toBe(15);
+  });
+
+  it('shows an approval refused for being offline in its row at once', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const decide = backend.confirmations.decide;
+    let sent = 0;
+    backend.confirmations.decide = (input, key) => {
+      sent += 1;
+      return decide(input, key);
+    };
+    onlineManager.setOnline(false);
+    try {
+      await view.user.click(
+        await screen.findByRole('button', {
+          name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+        }),
+      );
+      expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+      expect(sent).toBe(0);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('refuses a return longer than the limit beside the field', async () => {

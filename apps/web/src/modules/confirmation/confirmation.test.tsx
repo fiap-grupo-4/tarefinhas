@@ -365,6 +365,28 @@ describe('confirmation queue', () => {
     await waitFor(() => expect(reads).toBe(2));
   });
 
+  it('says a failed task that already left the queue, and does not ask to try it again', async () => {
+    const { backend, theoId } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    await screen.findByRole('button', {
+      name: t('parents.queue.approveItem', { task: 'Desenhar', kid: 'Theo' }),
+    });
+    // Another guardian returns the drawing after the queue was shown.
+    backend.occurrences.set(theoId, { ...backend.occurrences.get(theoId)!, status: 'RETURNED' });
+    await view.user.click(screen.getByRole('button', { name: t('parents.queue.selectAll') }));
+    await view.user.click(
+      screen.getByRole('button', { name: t('parents.queue.approveSelected', { count: 2 }) }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain(
+        t('parents.queue.batchLeftQueue', { tasks: 'Desenhar (Theo)' }),
+      ),
+    );
+    expect(screen.getByRole('status').textContent).not.toContain(
+      t('parents.queue.batchFailed', { tasks: 'Desenhar (Theo)' }),
+    );
+  });
+
   it('names an item of the batch that the server gave no answer for', async () => {
     const { backend, children, tasks, theoId } = familyWithSubmissions();
     submit(backend, tasks.tidyRoom, children.lia);

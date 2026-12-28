@@ -308,6 +308,8 @@ function singleNoticeFor(
   return undefined;
 }
 
+const LEFT_QUEUE_CODES = new Set(['INVALID_TRANSITION', 'OCCURRENCE_ALREADY_APPROVED']);
+
 /** The result of a batch in words: what went through, what was already done, and which tasks failed. */
 function noticeFor(
   results: Parameters<typeof batchSummary>[0],
@@ -331,12 +333,23 @@ function noticeFor(
     );
   }
   // The refetch removes a failed item only if the server approved it, so the names come from the list shown before.
-  const failedNames = failedIds.map((id) => {
-    const item = items.find((entry) => entry.occurrenceId === id);
-    return item ? `${item.title} (${item.childNickname})` : id;
-  });
-  if (failedNames.length > 0) {
-    parts.push(t('parents.queue.batchFailed', { tasks: failedNames.join(', ') }));
+  const namesOf = (ids: string[]) =>
+    ids
+      .map((id) => {
+        const item = items.find((entry) => entry.occurrenceId === id);
+        return item ? `${item.title} (${item.childNickname})` : id;
+      })
+      .join(', ');
+  // A task refused because another guardian already decided it has left the queue: retrying it makes no sense.
+  const leftIds = results
+    .filter((result) => result.outcome === 'FAILED' && LEFT_QUEUE_CODES.has(result.errorCode ?? ''))
+    .map((result) => result.occurrenceId);
+  const stillWaitingIds = failedIds.filter((id) => !leftIds.includes(id));
+  if (leftIds.length > 0) {
+    parts.push(t('parents.queue.batchLeftQueue', { tasks: namesOf(leftIds) }));
   }
-  return { text: parts.join(' '), warning: failedNames.length > 0 };
+  if (stillWaitingIds.length > 0) {
+    parts.push(t('parents.queue.batchFailed', { tasks: namesOf(stillWaitingIds) }));
+  }
+  return { text: parts.join(' '), warning: failedIds.length > 0 };
 }

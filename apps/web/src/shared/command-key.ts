@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
+import { failureCode } from './result';
 
 /**
  * The idempotency keys of the sensitive commands on one screen. A retry of an action sends the key
@@ -22,3 +23,12 @@ export function useCommandKeys() {
     },
   };
 }
+
+const UNKNOWN_OUTCOME_CODES = new Set(['NETWORK_ERROR', 'REMOTE_ERROR', 'IDEMPOTENCY_CONFLICT']);
+
+/**
+ * When the answer never arrived or the server failed, the command may have been applied: its retry
+ * must keep the key. Any other refusal ends the action, so its key can be settled.
+ */
+export const isUnknownOutcome = (cause: unknown) =>
+  UNKNOWN_OUTCOME_CODES.has(failureCode(cause) ?? '');

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { useCommandKeys } from './command-key';
+import { isUnknownOutcome, useCommandKeys } from './command-key';
+import { AppFailure } from './result';
 
 describe('useCommandKeys', () => {
   it('gives a retry of the same action the key of its first attempt', () => {
@@ -35,5 +36,17 @@ describe('useCommandKeys', () => {
     const first = result.current.keyFor('approve:a');
     result.current.keyFor('approve:b');
     expect(result.current.keyFor('approve:a')).toBe(first);
+  });
+});
+
+describe('isUnknownOutcome', () => {
+  it('is true for failures that may have applied the command, and false for a definitive refusal', () => {
+    const failure = (code: string) =>
+      new AppFailure({ code, message: 'x' } as ConstructorParameters<typeof AppFailure>[0]);
+    expect(isUnknownOutcome(failure('NETWORK_ERROR'))).toBe(true);
+    expect(isUnknownOutcome(failure('REMOTE_ERROR'))).toBe(true);
+    expect(isUnknownOutcome(failure('IDEMPOTENCY_CONFLICT'))).toBe(true);
+    expect(isUnknownOutcome(failure('INVALID_TRANSITION'))).toBe(false);
+    expect(isUnknownOutcome(new Error('boom'))).toBe(false);
   });
 });

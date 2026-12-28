@@ -52,6 +52,9 @@ export function timeOf(instant: string): string {
 /** A real calendar day in `YYYY-MM-DD`, so that a bad URL is not sent to the use cases. */
 export function isIsoDay(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  // A year far from the present breaks the week arithmetic at its ends, and no family lives there.
+  const year = Number(value.slice(0, 4));
+  if (year < 1900 || year > 2100) return false;
   const date = parseDay(value);
   return localDay(date) === value;
 }

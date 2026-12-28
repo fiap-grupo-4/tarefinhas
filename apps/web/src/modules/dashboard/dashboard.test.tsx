@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createUseCases, type InMemoryBackend, type SampleFamily } from '@app/application/testing';
 import { appError } from '@app/application';
-import { fail } from '@app/domain';
+import { addDays, fail, startOfWeek } from '@app/domain';
 import { t } from '@app/i18n';
 import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/ren
 import { router } from '@/testing/router';
 import { useFamilyRealtime } from '@/shared';
 import { DayScreen, PanelScreen } from '.';
-import { localDay, timeOf } from './view-models/calendar';
+import { localDay, timeOf, weekRangeLabel } from './view-models/calendar';
 
 const today = localDay(new Date());
 
@@ -318,6 +318,45 @@ describe('panel of the week', () => {
     await screen.findByRole('region', { name: 'Semana de Lia' });
     fireEvent.click(screen.getByRole('button', { name: t('parents.panel.nextWeek') }));
     expect(router.path).toMatch(/semana=\d{4}-\d{2}-\d{2}/);
+  });
+
+  describe('the week in the URL', () => {
+    const currentWeekLabel = () => {
+      const start = startOfWeek(localDay(new Date()));
+      return weekRangeLabel(start, addDays(start, 6));
+    };
+
+    it.each([
+      ['an impossible month', '2030-13-01'],
+      ['a month and day of zero', '2030-00-00'],
+      ['a year at the end of the range', '9999-12-31'],
+      ['plain text', 'amanha'],
+      ['an empty value', ''],
+    ])('shows the current week for %s', async (_, value) => {
+      const { backend } = familyWithProgress();
+      renderApp(<PanelScreen />, { backend, path: `/painel?semana=${value}` });
+      await screen.findByRole('region', { name: 'Semana de Lia' });
+      expect(screen.getByText(currentWeekLabel())).toBeTruthy();
+    });
+
+    it('shows the current week when the parameter is repeated', async () => {
+      const { backend } = familyWithProgress();
+      renderApp(<PanelScreen />, {
+        backend,
+        path: '/painel?semana=2030-01-09&semana=2030-01-16',
+      });
+      await screen.findByRole('region', { name: 'Semana de Lia' });
+      expect(screen.getByText(currentWeekLabel())).toBeTruthy();
+    });
+
+    it('shows the Sunday-to-Saturday week of a day in the middle of it', async () => {
+      const { backend } = familyWithProgress();
+      renderApp(<PanelScreen />, { backend, path: '/painel?semana=2030-01-09' });
+      await screen.findByRole('region', { name: 'Semana de Lia' });
+      expect(screen.getByText('6 jan a 12 jan')).toBeTruthy();
+      expect(screen.getByRole('link', { name: /Ver o dia dom 6, Lia/ })).toBeTruthy();
+      expect(screen.getByRole('link', { name: /Ver o dia sáb 12, Lia/ })).toBeTruthy();
+    });
   });
 
   it('moves the focus to the error when answering a help request fails', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayLabel, localDay, minutesSince, weekRangeLabel } from './calendar';
+import { dayLabel, isIsoDay, localDay, minutesSince, weekRangeLabel } from './calendar';
 
 describe('localDay', () => {
   it('reads the calendar day from the device fields, not from UTC', () => {
@@ -30,5 +30,18 @@ describe('minutesSince', () => {
     const now = new Date('2030-01-05T12:00:00Z');
     expect(minutesSince('2030-01-05T11:58:00Z', now)).toBe(2);
     expect(minutesSince('2030-01-05T11:59:50Z', now)).toBe(1);
+  });
+});
+
+describe('isIsoDay', () => {
+  it('accepts a real day of a sane year', () => {
+    expect(isIsoDay('2030-01-09')).toBe(true);
+  });
+
+  it('refuses a month or a day that does not exist, and a year out of range', () => {
+    expect(isIsoDay('2030-13-01')).toBe(false);
+    expect(isIsoDay('2030-00-00')).toBe(false);
+    expect(isIsoDay('2030-02-30')).toBe(false);
+    expect(isIsoDay('9999-12-31')).toBe(false);
   });
 });

@@ -13,7 +13,7 @@ import { SchoolEvents } from '../components/school-events';
 import { TotalCard } from '../components/total-card';
 import { WeekNav } from '../components/week-nav';
 import styles from '../dashboard.module.css';
-import { localDay, weekRangeLabel } from '../view-models/calendar';
+import { isIsoDay, localDay, weekRangeLabel } from '../view-models/calendar';
 import { useConfirmationCount, useFamilyChildren } from '../view-models/use-family-data';
 import { useOpenHelpRequests } from '../view-models/use-help';
 import { useNow } from '../view-models/use-now';
@@ -22,23 +22,26 @@ import { weekTotals } from '../view-models/week';
 
 const UNKNOWN = '–';
 
-/** A week written in the URL as its first day; anything else is ignored. */
-function searchWeek(value: string | null): string | undefined {
-  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+/** The week in the URL, as the Sunday that starts it. Anything but one valid day shows the current week. */
+function weekFromQuery(values: string[]): string | undefined {
+  const [value] = values;
+  return values.length === 1 && value !== undefined && isIsoDay(value)
+    ? startOfWeek(value)
+    : undefined;
 }
 
 export function PanelScreen() {
   const now = useNow();
   const today = localDay(now);
-  const showWeek = (week: string | undefined) =>
-    router.replace(
-      week === undefined || week === startOfWeek(today) ? pathname : `${pathname}?semana=${week}`,
-    );
   // The week is in the URL, so Back from a day returns to the same week. Without it, the page
   // follows the turn of the week.
   const router = useRouter();
   const pathname = usePathname();
-  const chosenWeek = searchWeek(useSearchParams().get('semana'));
+  const showWeek = (week: string | undefined) =>
+    router.replace(
+      week === undefined || week === startOfWeek(today) ? pathname : `${pathname}?semana=${week}`,
+    );
+  const chosenWeek = weekFromQuery(useSearchParams().getAll('semana'));
   const weekOf = chosenWeek ?? startOfWeek(today);
   const [shownIndex, setShownIndex] = useState(0);
   const simple = useSimpleMode();

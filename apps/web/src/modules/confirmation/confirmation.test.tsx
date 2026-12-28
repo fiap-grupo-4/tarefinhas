@@ -223,7 +223,9 @@ describe('confirmation queue', () => {
     const notice = await screen.findByText(
       t('parents.queue.leftQueueRemoved', { task: 'Lição de casa' }),
     );
-    expect(notice.textContent).toBe('Lição de casa não está mais na fila, porque foi removida ou arquivada.');
+    expect(notice.textContent).toBe(
+      'Lição de casa não está mais na fila, porque foi removida ou arquivada.',
+    );
     expect(document.activeElement).toBe(notice);
     expect(screen.queryByRole('alert')).toBeNull();
   });

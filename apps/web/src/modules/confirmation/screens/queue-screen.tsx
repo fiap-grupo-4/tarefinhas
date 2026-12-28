@@ -338,7 +338,11 @@ const LEFT_QUEUE_CODES = new Set([
 ]);
 
 /** A failure of a row that left the queue: the notice names it, and says so when the outcome is unknown. */
-function leftQueueNotice(cause: unknown, items: ConfirmationQueueItem[], occurrenceId: string): Notice {
+function leftQueueNotice(
+  cause: unknown,
+  items: ConfirmationQueueItem[],
+  occurrenceId: string,
+): Notice {
   const task = items.find((entry) => entry.occurrenceId === occurrenceId)?.title ?? '';
   if (isUnknownOutcome(cause)) {
     return { text: t('parents.queue.leftQueueUnknown', { task }), warning: true };

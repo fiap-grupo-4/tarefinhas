@@ -45,18 +45,19 @@
   display: inline-flex;
 }
 
+/* Beside the icon, never over it: the icon says which tab this is. */
 .badge {
   position: absolute;
   top: calc(var(--space-1) * -1);
-  right: calc(var(--space-3) * -1);
-  min-width: 1.75em;
-  padding: 0 0.5em;
+  left: 100%;
+  min-width: 1.5em;
+  padding: 0 0.25em;
   border-radius: var(--radius-pill);
   background: var(--color-action-primary);
   color: var(--color-action-onPrimary);
   font-size: var(--font-size-caption);
   font-weight: var(--font-weight-extrabold);
-  line-height: 1.75;
+  line-height: 1.5;
   text-align: center;
 }
 

@@ -12,9 +12,16 @@ export function useAppQuery<T>(
   return useQuery({ queryKey, queryFn: () => unwrap(run()), ...options });
 }
 
+export interface MutationCallbacks<Input, Output> {
+  onSuccess?: (output: Output, input: Input) => unknown;
+  onError?: (cause: unknown, input: Input) => unknown;
+  /** Runs after success or failure: a failed command must still reload what it may have changed. */
+  onSettled?: (output: Output | undefined, cause: unknown, input: Input) => unknown;
+}
+
 export function useAppMutation<Input, Output>(
   run: (input: Input) => Promise<AppResult<Output>>,
-  options: { onSuccess?: (output: Output, input: Input) => unknown } = {},
+  callbacks: MutationCallbacks<Input, Output> = {},
 ) {
-  return useMutation({ mutationFn: (input: Input) => unwrap(run(input)), ...options });
+  return useMutation({ mutationFn: (input: Input) => unwrap(run(input)), ...callbacks });
 }

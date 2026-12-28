@@ -4,7 +4,6 @@ import type { DaySummary } from '@app/domain';
 import { t } from '@app/i18n';
 import Link from 'next/link';
 import { sharedStyles } from '@/shared';
-import { dayLabel } from '../view-models/calendar';
 import { dayPath } from '../view-models/day';
 import { weekCells } from '../view-models/week';
 import styles from '../dashboard.module.css';
@@ -46,7 +45,7 @@ export function WeekTable({
                 <Link
                   href={dayPath(cell.day, childId)}
                   aria-label={t('parents.panel.dayLink', {
-                    day: dayLabel(cell.day),
+                    day: `${cell.weekday} ${cell.dayNumber}`,
                     name: childName,
                   })}
                   aria-current={cell.isToday ? 'date' : undefined}

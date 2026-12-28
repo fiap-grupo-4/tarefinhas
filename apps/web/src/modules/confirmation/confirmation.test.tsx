@@ -123,6 +123,46 @@ describe('confirmation queue', () => {
     expect(document.activeElement).toBe(error);
   });
 
+  it('says in the notice when a return finds the task already approved by another guardian', async () => {
+    const { backend, tasks, children } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const occurrence = [...backend.occurrences.values()].find(
+      (entry) => entry.taskId === tasks.homework && entry.childId === children.lia,
+    )!;
+    await screen.findByText('Lição de casa');
+    backend.occurrences.set(occurrence.id, { ...occurrence, status: 'APPROVED' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.returnItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    await view.user.type(screen.getByLabelText(t('parents.queue.returnLabel')), 'Guarde o lápis');
+    await view.user.click(screen.getByRole('button', { name: t('parents.queue.returnSend') }));
+    const notice = await screen.findByText(
+      t('parents.queue.returnedAfterApproved', { task: 'Lição de casa' }),
+    );
+    expect(document.activeElement).toBe(notice);
+  });
+
+  it('says in the notice when an approval finds the task already returned', async () => {
+    const { backend, tasks, children } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const occurrence = [...backend.occurrences.values()].find(
+      (entry) => entry.taskId === tasks.homework && entry.childId === children.lia,
+    )!;
+    await screen.findByText('Lição de casa');
+    backend.occurrences.set(occurrence.id, { ...occurrence, status: 'RETURNED' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    const notice = await screen.findByText(
+      t('parents.queue.approvedAfterReturned', { task: 'Lição de casa' }),
+    );
+    expect(document.activeElement).toBe(notice);
+  });
+
   it('refuses a return longer than the limit beside the field', async () => {
     const { backend } = familyWithSubmissions();
     const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });

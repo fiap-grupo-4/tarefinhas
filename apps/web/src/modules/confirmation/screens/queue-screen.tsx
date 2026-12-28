@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import {
   errorMessage,
+  failureCode,
   Failure,
   Loading,
   Page,
@@ -64,6 +65,8 @@ export function QueueScreen() {
 
   function approveRefs(refs: QueueRef[]) {
     setNotice(undefined);
+    setRowErrors({});
+    setOutcomes({});
     approve.mutate(refs, {
       onSuccess: (results) => {
         const summary = batchSummary(results);
@@ -90,6 +93,11 @@ export function QueueScreen() {
       },
       onError: (cause) => {
         if (refs.length === 1) {
+          const refusal = refusalNotice('approve', failureCode(cause), items, refs[0]!.occurrenceId);
+          if (refusal) {
+            setNotice(refusal);
+            return;
+          }
           setRowErrors({ [refs[0]!.occurrenceId]: errorMessage(cause) });
         } else {
           setNotice({ text: errorMessage(cause), warning: true });
@@ -111,7 +119,16 @@ export function QueueScreen() {
             warning: false,
           });
         },
-        onError: (cause) => setRowErrors({ [item.occurrenceId]: errorMessage(cause) }),
+        onError: (cause) => {
+          const refusal = refusalNotice('return', failureCode(cause), items, item.occurrenceId);
+          if (refusal) {
+            setReturning(undefined);
+            setRowErrors({});
+            setNotice(refusal);
+            return;
+          }
+          setRowErrors({ [item.occurrenceId]: errorMessage(cause) });
+        },
       },
     );
   }
@@ -234,6 +251,29 @@ function refOf(item: ConfirmationQueueItem): QueueRef {
 
 function countNote(count: number) {
   return count === 1 ? t('parents.queue.countNoteOne') : t('parents.queue.countNote', { count });
+}
+
+/**
+ * The server refused because the task already has another decision: the notice says so, since the
+ * row may have left the queue by the time the answer arrives.
+ */
+function refusalNotice(
+  action: 'approve' | 'return',
+  code: string | undefined,
+  items: ConfirmationQueueItem[],
+  occurrenceId: string,
+): Notice | undefined {
+  const title = items.find((entry) => entry.occurrenceId === occurrenceId)?.title ?? '';
+  if (action === 'return' && code === 'OCCURRENCE_ALREADY_APPROVED') {
+    return { text: t('parents.queue.returnedAfterApproved', { task: title }), warning: true };
+  }
+  if (action === 'return' && code === 'INVALID_TRANSITION') {
+    return { text: t('parents.queue.returnedAfterDecided', { task: title }), warning: true };
+  }
+  if (action === 'approve' && code === 'INVALID_TRANSITION') {
+    return { text: t('parents.queue.approvedAfterReturned', { task: title }), warning: true };
+  }
+  return undefined;
 }
 
 /** One item gets its own sentence: the task, the child and the points it earned. */

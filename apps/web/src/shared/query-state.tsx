@@ -2,8 +2,9 @@
 
 import { t } from '@app/i18n';
 import { ErrorState, Skeleton } from '@app/ui-web';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { errorMessage } from './errors';
+import { focusHeading } from './focus-heading';
 import styles from './shared.module.css';
 
 export function Loading() {
@@ -30,6 +31,8 @@ interface QueryLike<T> {
   data: T | undefined;
   error: unknown;
   isError: boolean;
+  /** How many times it has failed: tells a new query from one being asked again. */
+  errorUpdateCount: number;
   refetch(): unknown;
 }
 
@@ -45,7 +48,28 @@ export function QueryState<T>({
   empty?: ReactNode;
   children: (data: T) => ReactNode;
 }) {
-  if (query.isError) return <Failure cause={query.error} onRetry={query.refetch} />;
+  // A query with no data forgets its error while asking again. It is held here, so that the button
+  // that was pressed stays on screen, and with it the focus.
+  const [lastError, setLastError] = useState<unknown>();
+  if (query.isError && query.error !== lastError) setLastError(query.error);
+  const askingAgain =
+    lastError !== undefined && query.data === undefined && query.errorUpdateCount > 0;
+  const failed = query.isError || askingAgain;
+  const retried = useRef(false);
+
+  // The retry worked and its button is gone.
+  useEffect(() => {
+    if (!retried.current || failed) return;
+    retried.current = false;
+    if (document.activeElement === document.body) focusHeading();
+  }, [failed]);
+
+  function retry() {
+    retried.current = true;
+    return query.refetch();
+  }
+
+  if (failed) return <Failure cause={query.error ?? lastError} onRetry={retry} />;
   if (query.data === undefined) return <Loading />;
   return isEmpty?.(query.data) ? empty : children(query.data);
 }

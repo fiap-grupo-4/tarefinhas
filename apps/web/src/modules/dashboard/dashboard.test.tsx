@@ -279,6 +279,14 @@ describe('panel of the week', () => {
     }
   });
 
+  it('offers one retry for a help list that cannot be loaded', async () => {
+    const { backend } = familyWithProgress();
+    backend.help.listActive = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    renderApp(<PanelScreen />, { backend, path: '/painel' });
+    await screen.findByText(t('errors.NETWORK_ERROR'));
+    expect(screen.getAllByRole('button', { name: t('common.actions.tryAgain') })).toHaveLength(1);
+  });
+
   it('moves the focus to the error when answering a help request fails', async () => {
     const { backend, tasks, children } = familyWithProgress();
     backend.activeChildId = children.theo;

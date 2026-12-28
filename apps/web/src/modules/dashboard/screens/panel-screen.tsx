@@ -130,9 +130,6 @@ export function PanelScreen() {
                 {queue.isError ? (
                   <Failure cause={queue.error} onRetry={() => queue.refetch()} />
                 ) : null}
-                {simple || !help.isError ? null : (
-                  <Failure cause={help.error} onRetry={() => help.refetch()} />
-                )}
 
                 {simple && shownChild ? (
                   <ChildWeekCard

@@ -1,4 +1,4 @@
-export { useCommandKeys } from './command-key';
+export { isUnknownOutcome, useCommandKeys } from './command-key';
 export { errorMessage } from './errors';
 export { Form } from './form';
 export { ComingSoon, Page, StandalonePage } from './page';

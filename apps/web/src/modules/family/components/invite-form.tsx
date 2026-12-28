@@ -79,7 +79,12 @@ export function InviteForm() {
         {invite.error && !invalidEmail ? (
           <Banner tone="danger" message={errorMessage(invite.error)} />
         ) : null}
-        <Button submit label={t('parents.family.createInvite')} loading={invite.isPending} />
+        <Button
+          submit
+          iconName="plus"
+          label={t('parents.family.createInvite')}
+          loading={invite.isPending}
+        />
       </Form>
       {invite.data ? <InviteLink url={invite.data.url} expiresAt={invite.data.expiresAt} /> : null}
     </div>

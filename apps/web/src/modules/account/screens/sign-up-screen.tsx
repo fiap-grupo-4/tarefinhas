@@ -50,6 +50,7 @@ function FamilyForm({
       <p className={sharedStyles.muted}>{t('parents.auth.familyStepDesc')}</p>
       <TextField
         label={t('parents.auth.name')}
+        requiredMark={t('common.form.required')}
         value={displayName}
         onChangeText={setDisplayName}
         autoComplete="name"
@@ -124,5 +125,9 @@ export function SignUpScreen() {
     );
   }
 
-  return <StandalonePage title={title}>{content()}</StandalonePage>;
+  return (
+    <StandalonePage title={title} width="medium">
+      {content()}
+    </StandalonePage>
+  );
 }

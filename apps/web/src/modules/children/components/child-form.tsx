@@ -3,7 +3,7 @@
 import { childChangesSchema } from '@app/domain';
 import { t } from '@app/i18n';
 import type { IconName } from '@app/icons';
-import { Banner, Button, IconPicker, Select, TextField } from '@app/ui-web';
+import { Banner, Button, IconPicker, SegmentedControl, TextField } from '@app/ui-web';
 import { useState } from 'react';
 import { errorMessage, Form, sharedStyles } from '@/shared';
 import { avatarIcons, avatarLabels, schoolStageOptions } from '../catalog';
@@ -55,6 +55,8 @@ export function ChildForm({
         helperText={t('parents.children.nicknameHint')}
         autoComplete="off"
         required
+        // The label of this field already says it.
+        requiredMark=""
         {...(error ? { error } : {})}
       />
       <IconPicker
@@ -64,7 +66,7 @@ export function ChildForm({
         value={profile.avatar as IconName}
         onValueChange={update('avatar')}
       />
-      <Select
+      <SegmentedControl
         label={t('parents.children.stageLabel')}
         options={schoolStageOptions}
         value={profile.schoolStage}

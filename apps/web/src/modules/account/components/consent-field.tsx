@@ -1,8 +1,8 @@
 'use client';
 
 import { t } from '@app/i18n';
-import { Button, Checkbox, Dialog } from '@app/ui-web';
-import { useState } from 'react';
+import { Checkbox } from '@app/ui-web';
+import styles from './consent-field.module.css';
 
 /** The consent is required to go on; the database keeps no record of it. */
 export function ConsentField({
@@ -14,28 +14,20 @@ export function ConsentField({
   onCheckedChange: (checked: boolean) => void;
   error?: string | undefined;
 }) {
-  const [termOpen, setTermOpen] = useState(false);
   return (
-    <div>
+    <div className={styles.consent}>
       <Checkbox
         label={t('parents.auth.consent')}
         checked={checked}
         onCheckedChange={onCheckedChange}
         required
+        requiredMark={t('common.form.required')}
         {...(error ? { error } : {})}
       />
-      <Button
-        variant="quiet"
-        label={t('parents.auth.readTerm')}
-        onPress={() => setTermOpen(true)}
-      />
-      <Dialog
-        open={termOpen}
-        title={t('parents.auth.termTitle')}
-        description={t('parents.auth.termBody')}
-        onClose={() => setTermOpen(false)}
-        closeLabel={t('common.actions.close')}
-      />
+      <details className={styles.term}>
+        <summary>{t('parents.auth.termTitle')}</summary>
+        <p>{t('parents.auth.termBody')}</p>
+      </details>
     </div>
   );
 }

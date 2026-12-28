@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { appError } from '@app/application';
-import { fail } from '@app/domain';
+import { fail, ok } from '@app/domain';
 import { t } from '@app/i18n';
 import { act, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -217,5 +217,41 @@ describe('family area', () => {
 
     await screen.findByText(t('parents.childMode.wrongPin'));
     await waitFor(() => expect(document.activeElement).toBe(pin));
+  });
+});
+
+describe('waiting confirmations in the menu', () => {
+  const shell = (
+    <SessionGate>
+      <FamilyShell>content</FamilyShell>
+    </SessionGate>
+  );
+  const waiting = (count: number) => async () =>
+    ok(Array.from({ length: count }, (_, index) => ({ occurrenceId: String(index) })) as never);
+  const counted = (count: number) =>
+    screen.findAllByRole('button', {
+      name: new RegExp(`${count} ${t('parents.nav.waitingBadge')}`),
+    });
+
+  it('counts the queue in both navigations and follows it', async () => {
+    const { backend } = guardianBackend();
+    backend.confirmations.queue = waiting(3);
+    const view = renderApp(shell, { backend, path: '/painel' });
+    expect(await counted(3)).toHaveLength(2);
+
+    backend.confirmations.queue = waiting(2);
+    await act(() => view.queryClient.invalidateQueries({ queryKey: queryKeys.queue }));
+    expect(await counted(2)).toHaveLength(2);
+  });
+
+  it('stays quiet when the queue cannot be read, and never blocks the screen', async () => {
+    const { backend } = guardianBackend();
+    const queue = vi.fn(async () => fail(appError('NETWORK_ERROR', 'offline')));
+    backend.confirmations.queue = queue;
+    renderApp(shell, { backend, path: '/painel' });
+    expect(await screen.findByText('content')).toBeTruthy();
+    await waitFor(() => expect(queue).toHaveBeenCalled());
+    expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull();
+    expect(screen.queryByText(new RegExp(t('parents.nav.waitingBadge')))).toBeNull();
   });
 });

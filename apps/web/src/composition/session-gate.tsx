@@ -3,7 +3,14 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ChildDeviceScreen, ChildModeScreen } from '@/modules/account';
-import { Failure, Loading, sessionIdentity, useSession, useSignedOutByChoice } from '@/shared';
+import {
+  Failure,
+  Loading,
+  sessionIdentity,
+  sharedStyles,
+  useSession,
+  useSignedOutByChoice,
+} from '@/shared';
 import { familyAccess } from './session-routing';
 
 /** Renders the guardian screens only after the session says so: nothing private before that. */
@@ -30,7 +37,9 @@ export function SessionGate({ children }: { children: ReactNode }) {
   }, [destination, router]);
 
   const failure = session.isError ? (
-    <Failure cause={session.error} onRetry={session.refetch} />
+    <div className={sharedStyles.notice}>
+      <Failure cause={session.error} onRetry={session.refetch} />
+    </div>
   ) : null;
   if (access?.kind === 'allow') {
     // Kept mounted, out of reach, so that a passing failure loses no form and no one-time link.

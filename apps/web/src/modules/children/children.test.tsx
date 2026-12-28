@@ -29,6 +29,25 @@ describe('children list', () => {
     await waitFor(() => expect(screen.queryByText('Theo')).toBeNull());
   });
 
+  // A button disabled under the focus drops it, and the dialog stops hearing Escape.
+  it('keeps the confirm button focusable while archiving, still sending it once', async () => {
+    const view = renderApp(<ChildrenScreen />, { path: '/criancas' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.children.archiveName', { name: 'Theo' }),
+      }),
+    );
+    const save = vi.fn(() => new Promise<never>(() => {}));
+    view.backend.childRepository.save = save;
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', {
+      name: t('parents.children.archive'),
+    }) as HTMLButtonElement;
+    await view.user.click(confirm);
+    await view.user.click(confirm);
+    expect(confirm.disabled).toBe(false);
+    expect(save).toHaveBeenCalledOnce();
+  });
+
   it('announces inside the dialog that archiving did not work', async () => {
     const view = renderApp(<ChildrenScreen />, { path: '/criancas' });
     await view.user.click(

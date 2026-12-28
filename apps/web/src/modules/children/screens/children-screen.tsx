@@ -105,7 +105,7 @@ export function ChildrenScreen() {
         primaryAction={{
           label: t('parents.children.archive'),
           variant: 'primary',
-          disabled: archive.isPending,
+          // Not disabled while asking: that would throw the focus out of the dialog.
           onPress: () => archiving && !archive.isPending && archive.mutate(archiving.id),
         }}
         secondaryAction={{

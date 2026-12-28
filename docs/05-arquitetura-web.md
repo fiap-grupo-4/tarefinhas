@@ -108,10 +108,10 @@ A API aceita chamadas do navegador só das origens de `PUBLIC_WEB_URL` e `CORS_O
 | `errorMessage(cause)`, `failureCode(cause)` | Texto de `errors.json` para o código; nunca mostra mensagem técnica |
 | `<QueryState query isEmpty empty>` | Carregando, erro com "Tentar de novo" e vazio. Também `<Loading>` e `<Failure>` |
 | `<Form onSubmit>` | Ignora envio duplo e leva o foco ao primeiro campo com erro. Use `<Button submit>` |
-| `<Page title backTo>` | Tela dentro do menu dos pais. `<StandalonePage title>` para telas sem menu |
+| `<Page title backTo>` | Tela dentro do menu dos pais. `<StandalonePage title width aside>` para telas sem menu |
 | `sharedStyles` | Classes de layout com tokens (`stack`, `list`, `row`, `actions`, `muted`, `link`) |
 | `useToast().show(texto, tom)` | Aviso temporário |
-| `useSession()`, `useRefreshSession()`, `useSignOut()` | Sessão atual, releitura depois de mudá-la e saída |
+| `useSession()`, `useRefreshSession()`, `useSignOut(destino?)` | Sessão atual, releitura depois de mudá-la e saída; trocar de conta ou de família descarta o que estava em cache |
 | `useSimpleMode()` | Verdadeiro no modo simples |
 | `safeReturnPath(valor)` | Aceita só caminho interno como destino de retorno |
 

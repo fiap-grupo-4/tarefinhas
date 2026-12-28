@@ -1,3 +1,4 @@
+export { Brand, BrandMark } from './brand';
 export { errorMessage } from './errors';
 export { Form } from './form';
 export { ComingSoon, Page, StandalonePage } from './page';

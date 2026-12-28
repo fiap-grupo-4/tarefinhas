@@ -46,6 +46,23 @@ describe('family', () => {
 });
 
 describe('cancelling an invite', () => {
+  it('keeps the confirm button focusable while cancelling', async () => {
+    const { backend } = guardianBackend();
+    await backend.account.createInvite('bruno@demo.dev');
+    backend.account.cancelInvite = () => new Promise<never>(() => {});
+    const view = renderApp(<FamilyScreen />, { backend, path: '/familia' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.family.cancelName', { email: 'bruno@demo.dev' }),
+      }),
+    );
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', {
+      name: t('parents.family.cancelInvite'),
+    }) as HTMLButtonElement;
+    await view.user.click(confirm);
+    expect(confirm.disabled).toBe(false);
+  });
+
   it('announces inside the dialog that it did not work', async () => {
     const { backend } = guardianBackend();
     await backend.account.createInvite('bruno@demo.dev');

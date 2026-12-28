@@ -58,6 +58,7 @@ export function RecoveryRequestScreen() {
           keyboardType="email"
           autoComplete="email"
           required
+          requiredMark={t('common.form.required')}
           {...(error ? { error } : {})}
         />
         {send.isSuccess ? (

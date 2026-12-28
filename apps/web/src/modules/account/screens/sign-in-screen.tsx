@@ -77,6 +77,7 @@ export function SignInScreen() {
         <Form onSubmit={submit}>
           <TextField
             label={t('parents.auth.email')}
+            requiredMark={t('common.form.required')}
             value={email}
             onChangeText={setEmail}
             keyboardType="email"
@@ -101,15 +102,19 @@ export function SignInScreen() {
               }
             />
           ) : null}
-          <Button submit label={t('parents.auth.signIn')} loading={signIn.isPending} />
+          <div className={sharedStyles.actions}>
+            <Button submit label={t('parents.auth.signIn')} loading={signIn.isPending} />
+            <Link className={sharedStyles.link} href="/recuperar-senha">
+              {t('parents.auth.forgot')}
+            </Link>
+          </div>
         </Form>
-        <Link className={sharedStyles.link} href="/recuperar-senha">
-          {t('parents.auth.forgot')}
-        </Link>
-        <p className={sharedStyles.muted}>{t('parents.auth.firstTime')}</p>
-        <Link className={sharedStyles.link} href="/cadastro">
-          {t('parents.auth.signUp')}
-        </Link>
+        <p className={sharedStyles.actions}>
+          <span className={sharedStyles.muted}>{t('parents.auth.firstTime')}</span>
+          <Link className={sharedStyles.link} href="/cadastro">
+            {t('parents.auth.signUp')}
+          </Link>
+        </p>
       </>
     );
   }

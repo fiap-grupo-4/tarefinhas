@@ -58,6 +58,7 @@ function JoinForm({
         onChangeText={setDisplayName}
         autoComplete="name"
         required
+        requiredMark={t('common.form.required')}
         {...(error ? { error } : {})}
       />
       <ConsentField checked={accepted} onCheckedChange={setAccepted} error={consentError} />
@@ -112,7 +113,7 @@ export function AcceptInviteScreen({ token }: { token: string }) {
     if (data.status === 'SIGNED_OUT' || creatingAccount) {
       return (
         <>
-          <Link className={sharedStyles.link} href={signInHref}>
+          <Link className={sharedStyles.primaryLink} href={signInHref}>
             {t('parents.family.haveAccountSignIn')}
           </Link>
           <p className={sharedStyles.muted}>{t('parents.family.noAccountYet')}</p>

@@ -1,7 +1,7 @@
 'use client';
 
 import { t } from '@app/i18n';
-import { Banner, Button } from '@app/ui-web';
+import { Banner, Button, Heading, Icon } from '@app/ui-web';
 import { useEffect, useRef } from 'react';
 import { sharedStyles, useSimpleMode, useToast } from '@/shared';
 import { useRemainingSeconds } from '../view-models/use-remaining-seconds';
@@ -50,21 +50,22 @@ export function PairingCode({
         />
       ) : (
         <>
-          <p className={sharedStyles.muted}>{t('parents.pairing.codeLabel')}</p>
+          <Heading level={2}>{t('parents.pairing.codeLabel')}</Heading>
           <p className={sharedStyles.code} aria-hidden="true">
             {code.slice(0, 3)} {code.slice(3)}
           </p>
           <p className={sharedStyles.srOnly}>
             {t('parents.pairing.codeSpoken', { code: code.split('').join(' ') })}
           </p>
-          <p className={sharedStyles.text}>
+          <p className={sharedStyles.identity}>
+            <Icon name="clock" />
             {t('parents.pairing.validFor', { time: clock(remaining) })}
           </p>
         </>
       )}
       <div className={sharedStyles.actions}>
         {expired ? null : (
-          <Button iconName="notebook-pen" label={t('parents.pairing.copyCode')} onPress={copy} />
+          <Button iconName="copy" label={t('parents.pairing.copyCode')} onPress={copy} />
         )}
         {/* Never disabled while asking: a disabled button throws the focus away. */}
         {expired || !simple ? (

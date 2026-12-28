@@ -133,21 +133,51 @@ describe('set PIN', () => {
     return renderApp(<PinScreen />, { backend: family.backend, path: '/cadastro/pin' });
   };
 
-  it('asks again when the two PINs differ', async () => {
+  const press = (view: ReturnType<typeof renderApp>, name: string) =>
+    view.user.click(screen.getByRole('button', { name }));
+
+  it('asks only for the confirmation again when the two PINs differ', async () => {
     const view = open();
-    await view.user.type(await findField(t('parents.pin.label')), '1234');
-    await view.user.type(field(t('parents.pin.confirmLabel')), '4321{Enter}');
+    await view.user.type(await findField(t('parents.pin.label')), '1234{Enter}');
+    await view.user.type(await findField(t('parents.pin.confirmLabel')), '4321{Enter}');
     expect(await screen.findByText(t('parents.auth.pinMismatch'))).toBeTruthy();
+    const confirmation = field(t('parents.pin.confirmLabel')) as HTMLInputElement;
+    expect(confirmation.value).toBe('');
+    expect(document.activeElement).toBe(confirmation);
     expect(view.backend.guardianPin).toBeUndefined();
     await expectNoAxeViolations(view.container);
   });
 
-  it('saves a matching PIN and goes on to the first child', async () => {
+  it('saves a matching PIN, one value per step, and goes on to the first child', async () => {
     const view = open();
-    await view.user.type(await findField(t('parents.pin.label')), '1234');
-    await view.user.type(field(t('parents.pin.confirmLabel')), '1234{Enter}');
+    await view.user.type(await findField(t('parents.pin.label')), '1234{Enter}');
+    const confirmation = await findField(t('parents.pin.confirmLabel'));
+    expect(screen.queryByLabelText(new RegExp(t('parents.pin.label')))).toBeNull();
+    expect(document.activeElement).toBe(confirmation);
+    await view.user.type(confirmation, '1234{Enter}');
     await waitFor(() => expect(view.router.path).toBe('/cadastro/crianca'));
     expect(view.backend.guardianPin).toBe('1234');
+  });
+
+  it('takes the PIN from the keypad, saying how much was typed', async () => {
+    const view = open();
+    const pin = (await findField(t('parents.pin.label'))) as HTMLInputElement;
+    for (const digit of ['1', '2', '3', '9']) await press(view, digit);
+    await press(view, t('parents.pin.eraseLast'));
+    expect(screen.getByRole('status').textContent).toBe(t('parents.pin.typed', { count: 3 }));
+    await press(view, '4');
+    expect(pin.value).toBe('1234');
+    await press(view, t('parents.pin.clearLabel'));
+    expect(pin.value).toBe('');
+  });
+
+  it('accepts a pasted PIN and starts over on request', async () => {
+    const view = open();
+    await view.user.click(await findField(t('parents.pin.label')));
+    await view.user.paste('12-34');
+    await press(view, t('common.actions.continue'));
+    await press(view, t('parents.pin.startOver'));
+    expect((field(t('parents.pin.label')) as HTMLInputElement).value).toBe('');
   });
 
   it('cannot change the PIN from child mode', async () => {

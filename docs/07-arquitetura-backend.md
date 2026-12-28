@@ -68,11 +68,31 @@ No `guardian`, a edição é limitada à própria linha e às colunas `display_n
 
 A criação de grupo de escolha usa a função `create_choice_group`, que grava o grupo e associa as 2 ou 3 tarefas numa única transação, com os privilégios de quem chama (o RLS decide). Tarefa de outra família, arquivada ou já agrupada cancela tudo.
 
-A tarefa é salva junto com etapas e atribuições pela função `save_task`, numa única transação e com os privilégios de quem chama. Um gatilho em `task` impede que categoria, grupo de escolha ou evento escolar apontem para outra família (chaves estrangeiras não passam pelo RLS).
+A tarefa é salva junto com etapas e atribuições pela função `save_task`, numa única transação e com os privilégios de quem chama. Cada tarefa carrega a versão lida (`updatedAt`): gravar sobre uma versão antiga falha com `CONFLICT`, e por isso a edição de um responsável não apaga a de outro nem o grupo de escolha (RN-23). Se a tarefa foi salva e a sincronização das ocorrências falhou, o resultado vem com `occurrencesPending`, e `syncTaskOccurrences` repete só a sincronização.
+
+Um gatilho em `task` impede que categoria, grupo de escolha ou evento escolar apontem para outra família (chaves estrangeiras não passam pelo RLS). Ele roda depois do RLS e com os privilégios de quem chama. Linhas gravadas antes dele não são revistas; a consulta abaixo, somente leitura, lista as que apontam para outra família:
+
+```sql
+select t.id, t.family_id,
+  coalesce(c.family_id <> t.family_id, false) as foreign_category,
+  coalesce(g.family_id <> t.family_id, false) as foreign_choice_group,
+  coalesce(e.family_id <> t.family_id, false) as foreign_school_event
+from public.task t
+join public.category c on c.id = t.category_id
+left join public.choice_group g on g.id = t.choice_group_id
+left join public.school_event e on e.id = t.school_event_id
+where c.family_id <> t.family_id
+   or g.family_id <> t.family_id
+   or e.family_id <> t.family_id;
+```
 
 Os adaptadores de `packages/infrastructure` devolvem `AppResult`: erro de leitura ou gravação chega à interface, e gravação que não alcança nenhuma linha (RLS) falha com `NOT_FOUND`.
 
-Recuperação de senha: o link do e-mail volta para o `redirectTo` com os tokens no fragmento da URL (fluxo `implicit`). O app entrega a URL ao caso de uso `openRecoverySession`, limpa o endereço e chama `updatePassword`. O `redirectTo` precisa estar em `additional_redirect_urls` (`supabase/config.jsonc` e painel de produção).
+Recuperação de senha usa PKCE: o link do e-mail volta para o `redirectTo` com um código de uso único (`?code=`), que só o aparelho que pediu consegue trocar por sessão. Tokens na URL não são aceitos. O app entrega a URL a `openRecoverySession` (que encerra o modo criança) e a sessão fica como `PASSWORD_RECOVERY` até `updatePassword`. Aberto em outro navegador ou aparelho, o erro é `RECOVERY_LINK_OTHER_DEVICE`. Os clientes precisam passar um `storage` persistente a `createInfrastructure`, ou o código não sobrevive ao recarregamento da página.
+
+`redirectTo` precisa estar na lista de URLs permitidas. Em produção, cadastrar somente a URL exata da tela de nova senha, sem curinga; os curingas de `supabase/config.jsonc` valem apenas para o ambiente local.
+
+`currentSession` distingue `SIGNED_OUT`, `NO_FAMILY`, `PASSWORD_RECOVERY`, `CHILD_DEVICE` (aparelho pareado) e `GUARDIAN`. Uma criança pareada marca como lidas as próprias notificações (só `read_at`).
 
 Tabelas das duas últimas linhas só recebem escrita da API, que usa a chave de serviço. Mudança de estado da ocorrência (`status`) também é exclusiva da API.
 
@@ -193,7 +213,9 @@ Formato único de erro: `{ code, message, details? }`. `code` é estável (ex.: 
 
 As tarefas são idempotentes: executar duas vezes não duplica ocorrências nem resumos.
 
-Todo push para responsável (ajuda e resumo diário) consulta o horário silencioso dele no fuso da família e, dentro da janela, é enviado sem som (RN-56).
+Todo push para responsável (ajuda e resumo diário) consulta o horário silencioso dele no fuso da família e, dentro da janela, é enviado sem som (RN-56). Se a consulta do horário ou o cálculo do fuso falhar, o push vai com som. No resumo diário, a falha de um destinatário não interrompe os demais e libera a reserva do dia para nova tentativa dentro da mesma hora.
+
+O campo `sound` do push vale apenas no iOS. No Android o silêncio depende de o app mobile criar antes um canal de notificação sem som e de o envio indicar esse canal; a API ainda não envia `channelId`, porque o Android descarta a notificação cujo canal não existe no aparelho.
 
 ## Views de leitura
 

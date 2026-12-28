@@ -113,5 +113,5 @@ Valores numéricos (limites, limiares) são propostas iniciais e ficam em config
 | RN-53 | Na primeira abertura, o tema e o movimento reduzido seguem a configuração do sistema; depois prevalece a preferência salva. |
 | RN-54 | O tamanho de fonte escolhido multiplica a escala do sistema, nunca a substitui. |
 | RN-55 | O perfil também guarda: ler em voz alta (desligado por padrão), ocultar o relógio (desligado por padrão), apoio padrão (`FULL`, `MILESTONES` ou `TASK_ONLY`; padrão `FULL`) e horário silencioso (início e fim em HH:MM, ou nenhum; padrão nenhum). |
-| RN-56 | Push enviado a um responsável dentro do horário silencioso dele, no fuso da família, chega sem som. A janela inclui o início, exclui o fim e pode atravessar a meia-noite. A notificação dentro do app é criada na hora, inclusive em pedido de ajuda. |
+| RN-56 | Push enviado a um responsável dentro do horário silencioso dele, no fuso da família, chega sem som. A janela inclui o início, exclui o fim e pode atravessar a meia-noite. A notificação dentro do app é criada na hora, inclusive em pedido de ajuda. O envio sem som vale no iOS; no Android depende de o app mobile criar antes um canal silencioso. |
 | RN-57 | Cada tarefa tem um nível de apoio (`FULL`, `MILESTONES` ou `TASK_ONLY`; padrão `FULL`). |

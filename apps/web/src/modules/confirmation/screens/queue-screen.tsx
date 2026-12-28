@@ -338,15 +338,15 @@ const LEFT_QUEUE_CODES = new Set([
 ]);
 
 /** A failure of a row that left the queue: the notice names it, and says so when the outcome is unknown. */
-function leftQueueNotice(
-  cause: unknown,
-  items: ConfirmationQueueItem[],
-  occurrenceId: string,
-): Notice {
+function leftQueueNotice(cause: unknown, items: ConfirmationQueueItem[], occurrenceId: string): Notice {
   const task = items.find((entry) => entry.occurrenceId === occurrenceId)?.title ?? '';
-  return isUnknownOutcome(cause)
-    ? { text: t('parents.queue.leftQueueUnknown', { task }), warning: true }
-    : { text: t('parents.queue.leftQueue', { task, reason: errorMessage(cause) }), warning: true };
+  if (isUnknownOutcome(cause)) {
+    return { text: t('parents.queue.leftQueueUnknown', { task }), warning: true };
+  }
+  if (failureCode(cause) === 'NOT_FOUND') {
+    return { text: t('parents.queue.leftQueueRemoved', { task }), warning: true };
+  }
+  return { text: t('parents.queue.leftQueueRefused', { task }), warning: true };
 }
 
 /** The result of a batch in words: what went through, what was already done, and which tasks failed. */

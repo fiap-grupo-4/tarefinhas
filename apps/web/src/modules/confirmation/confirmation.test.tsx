@@ -196,8 +196,10 @@ describe('confirmation queue', () => {
     await returnAndWait('Lição de casa');
     await returnAndWait('Arrumar o quarto');
     // The second return started from its own button, so the focus was not on the notice before it.
-    expect(document.activeElement).toBe(
-      screen.getByText(t('parents.queue.returnedToast', { name: 'Lia' })),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByText(t('parents.queue.returnedToast', { name: 'Lia' })),
+      ),
     );
   });
 
@@ -218,7 +220,10 @@ describe('confirmation queue', () => {
     );
     await view.user.type(screen.getByLabelText(t('parents.queue.returnLabel')), 'Guarde o lápis');
     await view.user.click(screen.getByRole('button', { name: t('parents.queue.returnSend') }));
-    const notice = await screen.findByText(/Lição de casa saiu da fila/);
+    const notice = await screen.findByText(
+      t('parents.queue.leftQueueRemoved', { task: 'Lição de casa' }),
+    );
+    expect(notice.textContent).toBe('Lição de casa não está mais na fila, porque foi removida ou arquivada.');
     expect(document.activeElement).toBe(notice);
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -491,6 +496,40 @@ describe('confirmation queue', () => {
       expect(within(screen.getByRole('dialog')).getByRole('img')).not.toBe(first),
     );
     expect(screen.queryByText(t('parents.queue.photoUnavailable'))).toBeNull();
+  });
+
+  it('says a batch task that is no longer there left the queue, and does not ask to try it again', async () => {
+    const { backend, theoId } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    await screen.findByRole('button', {
+      name: t('parents.queue.approveItem', { task: 'Desenhar', kid: 'Theo' }),
+    });
+    // The drawing was archived with its child after the queue was shown.
+    const approveBatch = backend.confirmations.approveBatch;
+    backend.confirmations.approveBatch = async (ids, key) => {
+      const result = await approveBatch(ids, key);
+      if (!result.success) return result;
+      return {
+        ...result,
+        data: result.data.map((item) =>
+          item.occurrenceId === theoId
+            ? { ...item, outcome: 'FAILED' as const, errorCode: 'NOT_FOUND' }
+            : item,
+        ),
+      };
+    };
+    await view.user.click(screen.getByRole('button', { name: t('parents.queue.selectAll') }));
+    await view.user.click(
+      screen.getByRole('button', { name: t('parents.queue.approveSelected', { count: 2 }) }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain(
+        t('parents.queue.batchLeftQueue', { tasks: 'Desenhar (Theo)' }),
+      ),
+    );
+    expect(screen.getByRole('status').textContent).not.toContain(
+      t('parents.queue.batchFailed', { tasks: 'Desenhar (Theo)' }),
+    );
   });
 
   it('says a failed task that already left the queue, and does not ask to try it again', async () => {

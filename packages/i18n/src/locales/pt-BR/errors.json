@@ -45,5 +45,7 @@
   "WEAK_PASSWORD": "A senha precisa ter pelo menos 8 caracteres.",
   "SAME_PASSWORD": "Escolha uma senha diferente da atual.",
   "INVALID_REDIRECT_URL": "Não foi possível montar o link de recuperação.",
-  "INVALID_DATE_RANGE": "Revise o período escolhido."
+  "INVALID_DATE_RANGE": "Revise o período escolhido.",
+  "REMOTE_ERROR": "Não foi possível falar com o servidor. Tente novamente.",
+  "NETWORK_ERROR": "Sem conexão com o servidor. Verifique a internet e tente novamente."
 }

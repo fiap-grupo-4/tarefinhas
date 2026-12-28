@@ -1,6 +1,7 @@
 import type { SchoolEventRepository } from '@app/application';
 import type { SchoolEvent, SchoolEventType } from '@app/domain';
-import type { DbClient } from '../supabase';
+import { fail, ok } from '@app/domain';
+import { remoteError, writtenResult, type DbClient } from '../supabase';
 
 type Row = {
   id: string;
@@ -36,32 +37,39 @@ export class SupabaseSchoolEventRepository implements SchoolEventRepository {
       .order('day')
       .order('start_time', { nullsFirst: false });
     if (options.childId) query = query.eq('child_id', options.childId);
-    const { data } = await query;
-    return (data ?? []).map(toEvent);
+    const { data, error } = await query;
+    return error ? fail(remoteError(error)) : ok((data ?? []).map(toEvent));
   }
 
   async get(id: string) {
-    const { data } = await this.supabase
+    const { data, error } = await this.supabase
       .from('school_event')
       .select('*')
       .eq('id', id)
       .maybeSingle();
-    return data ? toEvent(data) : undefined;
+    return error ? fail(remoteError(error)) : ok(data ? toEvent(data) : undefined);
   }
 
   async save(event: SchoolEvent) {
-    await this.supabase.from('school_event').upsert({
-      id: event.id,
-      family_id: event.familyId,
-      child_id: event.childId,
-      type: event.type,
-      title: event.title,
-      day: event.day,
-      start_time: event.startTime ?? null,
-    });
+    return writtenResult(
+      await this.supabase
+        .from('school_event')
+        .upsert({
+          id: event.id,
+          family_id: event.familyId,
+          child_id: event.childId,
+          type: event.type,
+          title: event.title,
+          day: event.day,
+          start_time: event.startTime ?? null,
+        })
+        .select('id'),
+    );
   }
 
   async delete(id: string) {
-    await this.supabase.from('school_event').delete().eq('id', id);
+    return writtenResult(
+      await this.supabase.from('school_event').delete().eq('id', id).select('id'),
+    );
   }
 }

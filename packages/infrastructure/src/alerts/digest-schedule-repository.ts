@@ -8,29 +8,30 @@ export class SupabaseDigestScheduleRepository implements DigestScheduleRepositor
   constructor(private readonly supabase: DbClient) {}
 
   private async userId() {
-    const { data } = await this.supabase.auth.getUser();
-    return data.user?.id;
+    const { data, error } = await this.supabase.auth.getUser();
+    if (error) return fail(remoteError(error));
+    return data.user ? ok(data.user.id) : noGuardian();
   }
 
   async get() {
-    const userId = await this.userId();
-    if (!userId) return noGuardian();
+    const user = await this.userId();
+    if (!user.success) return user;
     const { data, error } = await this.supabase
       .from('guardian')
       .select('digest_time')
-      .eq('auth_user_id', userId)
+      .eq('auth_user_id', user.data)
       .maybeSingle();
     if (error) return fail(remoteError(error));
     return data ? ok({ digestTime: data.digest_time?.slice(0, 5) ?? null }) : noGuardian();
   }
 
   async save(digestTime: string | null) {
-    const userId = await this.userId();
-    if (!userId) return noGuardian();
+    const user = await this.userId();
+    if (!user.success) return user;
     const { data, error } = await this.supabase
       .from('guardian')
       .update({ digest_time: digestTime })
-      .eq('auth_user_id', userId)
+      .eq('auth_user_id', user.data)
       .select('id');
     if (error) return fail(remoteError(error));
     return data.length ? ok(undefined) : noGuardian();

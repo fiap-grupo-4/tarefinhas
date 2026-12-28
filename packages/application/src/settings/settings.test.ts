@@ -1,4 +1,6 @@
+import { fail, ok } from '@app/domain';
 import { describe, expect, it } from 'vitest';
+import { appError } from '../shared';
 import { createUseCases, createSampleFamily } from '../testing';
 
 import { GetPreferences, type PreferencesCache, type PreferencesRepository } from './index';
@@ -27,8 +29,8 @@ describe('GetPreferences', () => {
 
   it('falls back to the cache when the repository is unavailable', async () => {
     const preferencesRepository: PreferencesRepository = {
-      get: () => Promise.reject(new Error('offline')),
-      save: () => Promise.resolve(),
+      get: async () => fail(appError('REMOTE_ERROR', 'offline')),
+      save: async () => ok(undefined),
     };
     const cached = {
       theme: 'dark' as const,

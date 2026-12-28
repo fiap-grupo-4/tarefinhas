@@ -1,4 +1,9 @@
-import type { HelpGateway, HelpRequestRange, HelpRequestSummary } from '@app/application';
+import type {
+  AppResult,
+  HelpGateway,
+  HelpRequestRange,
+  HelpRequestSummary,
+} from '@app/application';
 import { fail, ok, type HelpAnswer, type HelpRequestStatus } from '@app/domain';
 import { apiCall, type ApiClient } from '../api-client';
 import { remoteError, type DbClient } from '../supabase';
@@ -54,13 +59,14 @@ export class HybridHelpGateway implements HelpGateway {
     );
   }
 
-  async listActive(): Promise<HelpRequestSummary[]> {
-    const { data } = await this.supabase
+  async listActive(): Promise<AppResult<HelpRequestSummary[]>> {
+    const { data, error } = await this.supabase
       .from('help_request')
       .select('*, child(nickname), occurrence(title_snapshot)')
       .in('status', ['OPEN', 'ON_THE_WAY'])
       .order('created_at', { ascending: false });
-    return ((data ?? []) as unknown as HelpRow[]).map(toSummary);
+    if (error) return fail(remoteError(error));
+    return ok(((data ?? []) as unknown as HelpRow[]).map(toSummary));
   }
 
   async listByDay({ childId, from, to }: HelpRequestRange) {

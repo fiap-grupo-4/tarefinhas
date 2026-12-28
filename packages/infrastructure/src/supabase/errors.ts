@@ -23,6 +23,17 @@ export function remoteError(error: RemoteErrorLike | null | undefined): AppError
   return appError(code, error.message ?? 'Unexpected remote error', error.details);
 }
 
+export const recordNotFound = () => fail(appError('NOT_FOUND', 'Record not found'));
+
+/** Outcome of a write that selects the rows it touched: RLS hides rows instead of failing. */
+export function writtenResult(response: {
+  data: unknown[] | null;
+  error: RemoteErrorLike | null;
+}): AppResult<void> {
+  if (response.error) return fail(remoteError(response.error));
+  return response.data?.length ? ok(undefined) : recordNotFound();
+}
+
 export function supabaseResult<T>(
   response: { data: T | null; error: RemoteErrorLike | null },
   { allowEmpty = false }: { allowEmpty?: boolean } = {},

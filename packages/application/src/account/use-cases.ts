@@ -82,8 +82,7 @@ export class SignOut implements UseCase<void, void> {
 
   async execute() {
     await this.deps.activeChild.set(undefined);
-    await this.deps.auth.signOut();
-    return ok(undefined);
+    return this.deps.auth.signOut();
   }
 }
 
@@ -115,7 +114,9 @@ export class GetCurrentSession implements UseCase<void, CurrentSession> {
   constructor(private readonly deps: { auth: AuthGateway; families: FamilyGateway }) {}
 
   async execute() {
-    const user = await this.deps.auth.currentUser();
+    const current = await this.deps.auth.currentUser();
+    if (!current.success) return current;
+    const user = current.data;
     if (!user) return ok<CurrentSession>({ status: 'SIGNED_OUT' });
     const guardian = await this.deps.families.currentGuardian();
     if (!guardian.success) return guardian;
@@ -142,7 +143,9 @@ export class OpenChildMode implements UseCase<{ childId: string }, void> {
   ) {}
 
   async execute(input: { childId: string }) {
-    const child = await this.deps.children.get(input.childId);
+    const found = await this.deps.children.get(input.childId);
+    if (!found.success) return found;
+    const child = found.data;
     if (!child || child.archived) return fail(appError('NOT_FOUND', 'Child not found'));
     await this.deps.activeChild.set(child.id);
     return ok(undefined);
@@ -181,7 +184,8 @@ export class PairDevice implements UseCase<{ code: string }, ChildProfile> {
     if (!isPairingCodeFormat(code))
       return fail(appError('PAIRING_CODE_INVALID', 'Pairing code is invalid'));
     const current = await this.deps.auth.currentUser();
-    if (!current?.isAnonymous) {
+    if (!current.success) return current;
+    if (!current.data?.isAnonymous) {
       const session = await this.deps.auth.signInAnonymously();
       if (!session.success) return session;
     }
@@ -244,7 +248,7 @@ export class ListGuardians implements UseCase<void, GuardianSummary[]> {
   constructor(private readonly families: FamilyGateway) {}
 
   async execute() {
-    return ok(await this.families.listGuardians());
+    return this.families.listGuardians();
   }
 }
 

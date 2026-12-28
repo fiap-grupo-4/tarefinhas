@@ -6,7 +6,8 @@ import type {
   SchoolEventType,
   SupportLevel,
 } from '@app/domain';
-import type { DbClient } from '../supabase';
+import { fail, ok } from '@app/domain';
+import { remoteError, type DbClient } from '../supabase';
 
 type MyDayRow = {
   id: string | null;
@@ -68,14 +69,15 @@ export class SupabaseMyDayQuery implements MyDayQuery {
   constructor(private readonly supabase: DbClient) {}
 
   async items(childId: string, day: string) {
-    const { data } = await this.supabase
+    const { data, error } = await this.supabase
       .from('my_day')
       .select('*')
       .eq('child_id', childId)
       .eq('day', day)
       .order('scheduled_time', { nullsFirst: false })
       .order('position');
-    return ((data ?? []) as MyDayRow[]).map(toEntry);
+    if (error) return fail(remoteError(error));
+    return ok(((data ?? []) as MyDayRow[]).map(toEntry));
   }
 }
 
@@ -83,12 +85,15 @@ export class SupabaseWeeklyPanelQuery implements WeeklyPanelQuery {
   constructor(private readonly supabase: DbClient) {}
 
   async occurrences(childId: string, from: string, to: string) {
-    const { data } = await this.supabase
+    const { data, error } = await this.supabase
       .from('occurrence')
       .select('day, status')
       .eq('child_id', childId)
       .gte('day', from)
       .lte('day', to);
-    return (data ?? []).map((row) => ({ day: row.day, status: row.status as OccurrenceStatus }));
+    if (error) return fail(remoteError(error));
+    return ok(
+      (data ?? []).map((row) => ({ day: row.day, status: row.status as OccurrenceStatus })),
+    );
   }
 }

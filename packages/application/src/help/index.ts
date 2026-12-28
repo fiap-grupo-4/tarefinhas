@@ -1,4 +1,4 @@
-import { fail, ok, type HelpAnswer, type HelpRequestStatus } from '@app/domain';
+import { fail, type HelpAnswer, type HelpRequestStatus } from '@app/domain';
 import { appError, type AppResult, type IdempotencyKeyFactory, type UseCase } from '../shared';
 
 export interface HelpRequestSummary {
@@ -33,7 +33,7 @@ export interface HelpGateway {
     answer: HelpAnswer,
     idempotencyKey: string,
   ): Promise<AppResult<{ helpRequestId: string; status: HelpRequestStatus }>>;
-  listActive(): Promise<HelpRequestSummary[]>;
+  listActive(): Promise<AppResult<HelpRequestSummary[]>>;
   /** Every request, whatever its status, ordered by day and then creation. */
   listByDay(range: HelpRequestRange): Promise<AppResult<DayHelpRequest[]>>;
 }
@@ -64,7 +64,7 @@ export class ListOpenHelpRequests implements UseCase<void, HelpRequestSummary[]>
   constructor(private readonly help: HelpGateway) {}
 
   async execute() {
-    return ok(await this.help.listActive());
+    return this.help.listActive();
   }
 }
 

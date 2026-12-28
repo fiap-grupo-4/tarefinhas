@@ -144,7 +144,8 @@ describe.runIf(serviceRoleKey)('help history', () => {
     });
     const childId = fixture.childIds[0] as string;
     const tasks = new SupabaseTaskRepository(fixture.supabase);
-    const task = (await tasks.list())[0]?.task;
+    const listed = await tasks.list();
+    const task = listed.success ? listed.data[0]?.task : undefined;
     const day = '2040-03-15';
     const occurrence = await admin
       .from('occurrence')

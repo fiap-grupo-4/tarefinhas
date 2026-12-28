@@ -10,10 +10,11 @@ export interface AuthGateway {
   signUp(input: { email: string; password: string }): Promise<AppResult<AuthUser>>;
   signIn(input: { email: string; password: string }): Promise<AppResult<AuthUser>>;
   signInAnonymously(): Promise<AppResult<AuthUser>>;
-  signOut(): Promise<void>;
+  signOut(): Promise<AppResult<void>>;
   requestPasswordReset(email: string, redirectTo?: string): Promise<AppResult<void>>;
   updatePassword(password: string): Promise<AppResult<void>>;
-  currentUser(): Promise<AuthUser | undefined>;
+  /** `undefined` when signed out; a failure when that cannot be told. */
+  currentUser(): Promise<AppResult<AuthUser | undefined>>;
 }
 
 export interface GuardianSummary {
@@ -40,7 +41,7 @@ export interface FamilyGateway {
     familyName: string;
     displayName: string;
   }): Promise<AppResult<{ familyId: string }>>;
-  listGuardians(): Promise<GuardianSummary[]>;
+  listGuardians(): Promise<AppResult<GuardianSummary[]>>;
 }
 
 export interface ChildProfile {

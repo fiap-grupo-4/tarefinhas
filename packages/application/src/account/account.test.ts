@@ -122,7 +122,7 @@ describe('Pairing', () => {
     const paired = await useCases.account.pairDevice.execute({ code });
     expect(paired.success && paired.data.childId).toBe(children.lia);
     expect(paired.success && paired.data.nickname).toBe('Lia');
-    expect((await backend.auth.currentUser())?.isAnonymous).toBe(true);
+    expect(await backend.auth.currentUser()).toMatchObject({ data: { isAnonymous: true } });
   });
 
   it('rejects expired codes and revokes devices', async () => {

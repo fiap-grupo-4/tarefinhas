@@ -1,2 +1,2 @@
 export { createSupabaseClient, type DbClient, type SupabaseOptions } from './client';
-export { remoteError, supabaseResult } from './errors';
+export { recordNotFound, remoteError, supabaseResult, writtenResult } from './errors';

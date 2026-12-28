@@ -1,7 +1,7 @@
 import type { TaskRepository, TaskWithAssignments } from '@app/application';
-import { taskSchema, type Task, type TaskStep } from '@app/domain';
+import { fail, ok, taskSchema, type Task, type TaskStep } from '@app/domain';
 import type { Json } from '../database.types';
-import type { DbClient } from '../supabase';
+import { remoteError, type DbClient } from '../supabase';
 
 const TASK_SELECT = '*, task_step(*), task_assignment(child_id)';
 
@@ -64,17 +64,18 @@ export class SupabaseTaskRepository implements TaskRepository {
   async list(options?: { includeArchived?: boolean }) {
     let query = this.supabase.from('task').select(TASK_SELECT).order('title');
     if (!options?.includeArchived) query = query.eq('archived', false);
-    const { data } = await query;
-    return ((data ?? []) as TaskRow[]).map(toTask);
+    const { data, error } = await query;
+    return error ? fail(remoteError(error)) : ok(((data ?? []) as TaskRow[]).map(toTask));
   }
 
   async get(id: string) {
-    const { data } = await this.supabase
+    const { data, error } = await this.supabase
       .from('task')
       .select(TASK_SELECT)
       .eq('id', id)
       .maybeSingle();
-    return data ? toTask(data as TaskRow) : undefined;
+    if (error) return fail(remoteError(error));
+    return ok(data ? toTask(data as TaskRow) : undefined);
   }
 
   async save(task: Task, childIds: string[]) {
@@ -96,7 +97,7 @@ export class SupabaseTaskRepository implements TaskRepository {
       choice_group_id: task.choiceGroupId ?? null,
       school_event_id: task.schoolEventId ?? null,
     };
-    const { data: updated } = await this.supabase
+    const updated = await this.supabase
       .from('task')
       .update({
         category_id: row.category_id,
@@ -117,10 +118,15 @@ export class SupabaseTaskRepository implements TaskRepository {
       })
       .eq('id', task.id)
       .select('id');
-    if (!updated?.length) await this.supabase.from('task').insert(row);
-    await this.supabase.from('task_step').delete().eq('task_id', task.id);
+    if (updated.error) return fail(remoteError(updated.error));
+    if (!updated.data?.length) {
+      const inserted = await this.supabase.from('task').insert(row);
+      if (inserted.error) return fail(remoteError(inserted.error));
+    }
+    const cleared = await this.supabase.from('task_step').delete().eq('task_id', task.id);
+    if (cleared.error) return fail(remoteError(cleared.error));
     if (task.steps?.length) {
-      await this.supabase.from('task_step').insert(
+      const steps = await this.supabase.from('task_step').insert(
         task.steps.map((step) => ({
           id: step.id,
           task_id: task.id,
@@ -129,16 +135,20 @@ export class SupabaseTaskRepository implements TaskRepository {
           image: step.image ?? null,
         })),
       );
+      if (steps.error) return fail(remoteError(steps.error));
     }
-    await this.supabase.from('task_assignment').delete().eq('task_id', task.id);
+    const unassigned = await this.supabase.from('task_assignment').delete().eq('task_id', task.id);
+    if (unassigned.error) return fail(remoteError(unassigned.error));
     if (childIds.length) {
-      await this.supabase.from('task_assignment').insert(
+      const assigned = await this.supabase.from('task_assignment').insert(
         childIds.map((childId) => ({
           task_id: task.id,
           child_id: childId,
           family_id: task.familyId,
         })),
       );
+      if (assigned.error) return fail(remoteError(assigned.error));
     }
+    return ok(undefined);
   }
 }

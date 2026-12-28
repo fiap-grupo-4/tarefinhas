@@ -9,6 +9,7 @@ import {
 } from '@app/domain';
 import { describe, expect, it } from 'vitest';
 import type { FamilyGateway } from '../../account';
+import type { AppResult } from '../../shared';
 import type { DigestScheduleRepository } from '../../alerts';
 import type { ChildRepository } from '../../children';
 import type { HelpGateway } from '../../help';
@@ -27,6 +28,12 @@ export interface ContractContext<T> {
 
 type Factory<T> = () => Promise<ContractContext<T>>;
 
+async function unwrap<T>(result: Promise<AppResult<T>>): Promise<T> {
+  const settled = await result;
+  if (!settled.success) throw new Error(`${settled.error.code}: ${settled.error.message}`);
+  return settled.data;
+}
+
 let contractSequence = 0;
 const randomUUID = () =>
   `00000000-0000-4000-8000-${String((contractSequence += 1)).padStart(12, '0')}`;
@@ -43,19 +50,21 @@ export function describeChildRepositoryContract(name: string, factory: Factory<C
         schoolStage: 'ELEMENTARY_1',
         archived: false,
       };
-      await repository.save(child);
-      expect(await repository.get(child.id)).toEqual(child);
-      await repository.save({ ...child, nickname: 'Contrato 2', archived: true });
-      expect((await repository.get(child.id))?.nickname).toBe('Contrato 2');
-      expect((await repository.list()).some((entry) => entry.id === child.id)).toBe(false);
+      await unwrap(repository.save(child));
+      expect(await unwrap(repository.get(child.id))).toEqual(child);
+      await unwrap(repository.save({ ...child, nickname: 'Contrato 2', archived: true }));
+      expect((await unwrap(repository.get(child.id)))?.nickname).toBe('Contrato 2');
+      expect((await unwrap(repository.list())).some((entry) => entry.id === child.id)).toBe(false);
       expect(
-        (await repository.list({ includeArchived: true })).some((entry) => entry.id === child.id),
+        (await unwrap(repository.list({ includeArchived: true }))).some(
+          (entry) => entry.id === child.id,
+        ),
       ).toBe(true);
     });
 
     it('returns undefined for unknown children', async () => {
       const { repository } = await factory();
-      expect(await repository.get(randomUUID())).toBeUndefined();
+      expect(await unwrap(repository.get(randomUUID()))).toBeUndefined();
     });
   });
 }
@@ -84,8 +93,8 @@ export function describeTaskRepositoryContract(name: string, factory: Factory<Ta
           { id: randomUUID(), position: 2, text: 'Segunda' },
         ],
       };
-      await repository.save(task, childIds);
-      const stored = await repository.get(task.id);
+      await unwrap(repository.save(task, childIds));
+      const stored = await unwrap(repository.get(task.id));
       expect(stored?.task).toMatchObject({
         title: task.title,
         recurrence: task.recurrence,
@@ -98,16 +107,20 @@ export function describeTaskRepositoryContract(name: string, factory: Factory<Ta
       expect(stored?.task.steps?.map((step) => step.text)).toEqual(['Primeira', 'Segunda']);
       expect([...(stored?.childIds ?? [])].sort()).toEqual([...childIds].sort());
 
-      await repository.save(
-        { ...task, title: 'Editada', steps: [], archived: true, supportLevel: 'TASK_ONLY' },
-        childIds.slice(0, 1),
+      await unwrap(
+        repository.save(
+          { ...task, title: 'Editada', steps: [], archived: true, supportLevel: 'TASK_ONLY' },
+          childIds.slice(0, 1),
+        ),
       );
-      const edited = await repository.get(task.id);
+      const edited = await unwrap(repository.get(task.id));
       expect(edited?.task.title).toBe('Editada');
       expect(edited?.task.supportLevel).toBe('TASK_ONLY');
       expect(edited?.task.steps ?? []).toEqual([]);
       expect(edited?.childIds).toEqual(childIds.slice(0, 1));
-      expect((await repository.list()).some((entry) => entry.task.id === task.id)).toBe(false);
+      expect((await unwrap(repository.list())).some((entry) => entry.task.id === task.id)).toBe(
+        false,
+      );
     });
   });
 }
@@ -124,12 +137,14 @@ export function describeRewardRepositoryContract(name: string, factory: Factory<
         cost: 40,
         archived: false,
       };
-      await repository.save(reward);
-      expect(await repository.get(reward.id)).toEqual(reward);
-      await repository.save({ ...reward, archived: true });
-      expect((await repository.list()).some((entry) => entry.id === reward.id)).toBe(false);
+      await unwrap(repository.save(reward));
+      expect(await unwrap(repository.get(reward.id))).toEqual(reward);
+      await unwrap(repository.save({ ...reward, archived: true }));
+      expect((await unwrap(repository.list())).some((entry) => entry.id === reward.id)).toBe(false);
       expect(
-        (await repository.list({ includeArchived: true })).some((entry) => entry.id === reward.id),
+        (await unwrap(repository.list({ includeArchived: true }))).some(
+          (entry) => entry.id === reward.id,
+        ),
       ).toBe(true);
     });
   });
@@ -151,18 +166,26 @@ export function describeSchoolEventRepositoryContract(
         day: '2030-05-10',
         startTime: '08:00',
       };
-      await repository.save(event);
-      expect(await repository.get(event.id)).toEqual(event);
+      await unwrap(repository.save(event));
+      expect(await unwrap(repository.get(event.id))).toEqual(event);
       expect(
         (
-          await repository.list({ childId: event.childId, from: '2030-05-01', to: '2030-05-31' })
+          await unwrap(
+            repository.list({ childId: event.childId, from: '2030-05-01', to: '2030-05-31' }),
+          )
         ).map((e) => e.id),
       ).toContain(event.id);
       expect(
-        await repository.list({ childId: event.childId, from: '2030-06-01', to: '2030-06-30' }),
+        await unwrap(
+          repository.list({ childId: event.childId, from: '2030-06-01', to: '2030-06-30' }),
+        ),
       ).toEqual([]);
-      await repository.delete(event.id);
-      expect(await repository.get(event.id)).toBeUndefined();
+      await unwrap(repository.delete(event.id));
+      expect(await unwrap(repository.get(event.id))).toBeUndefined();
+      expect(await repository.delete(event.id)).toMatchObject({
+        success: false,
+        error: { code: 'NOT_FOUND' },
+      });
     });
   });
 }
@@ -181,11 +204,11 @@ export function describePreferencesRepositoryContract(
         fontLevel: 3 as const,
         contrast: 'high' as const,
       };
-      await repository.save(child, preferences);
-      expect(await repository.get(child)).toEqual(preferences);
-      await repository.save(guardian, defaultPreferences({ colorScheme: 'dark' }));
-      expect((await repository.get(guardian))?.theme).toBe('dark');
-      expect((await repository.get(child))?.fontLevel).toBe(3);
+      await unwrap(repository.save(child, preferences));
+      expect(await unwrap(repository.get(child))).toEqual(preferences);
+      await unwrap(repository.save(guardian, defaultPreferences({ colorScheme: 'dark' })));
+      expect((await unwrap(repository.get(guardian)))?.theme).toBe('dark');
+      expect((await unwrap(repository.get(child)))?.fontLevel).toBe(3);
 
       const adapted = {
         ...preferences,
@@ -194,10 +217,10 @@ export function describePreferencesRepositoryContract(
         defaultSupport: 'TASK_ONLY' as const,
         quietHours: { start: '21:30', end: '07:00' },
       };
-      await repository.save(guardian, adapted);
-      expect(await repository.get(guardian)).toEqual(adapted);
-      await repository.save(guardian, { ...adapted, quietHours: null });
-      expect((await repository.get(guardian))?.quietHours).toBeNull();
+      await unwrap(repository.save(guardian, adapted));
+      expect(await unwrap(repository.get(guardian))).toEqual(adapted);
+      await unwrap(repository.save(guardian, { ...adapted, quietHours: null }));
+      expect((await unwrap(repository.get(guardian)))?.quietHours).toBeNull();
     });
   });
 }
@@ -245,22 +268,24 @@ export function describeChoiceGroupRepositoryContract(
       const { repository, tasks, familyId, childIds, categoryId } = await factory();
       const taskIds = [uniqueId(), uniqueId(), uniqueId()] as const;
       for (const id of taskIds) {
-        await tasks.save(
-          {
-            id,
-            familyId,
-            categoryId,
-            title: 'Opção de contrato',
-            icon: 'gift',
-            recurrence: { type: 'DAILY' },
-            period: 'NIGHT',
-            confirmationLevel: 'TRUST',
-            points: 5 as Points,
-            freeOrder: false,
-            archived: false,
-            supportLevel: 'FULL',
-          },
-          childIds,
+        await unwrap(
+          tasks.save(
+            {
+              id,
+              familyId,
+              categoryId,
+              title: 'Opção de contrato',
+              icon: 'gift',
+              recurrence: { type: 'DAILY' },
+              period: 'NIGHT',
+              confirmationLevel: 'TRUST',
+              points: 5 as Points,
+              freeOrder: false,
+              archived: false,
+              supportLevel: 'FULL',
+            },
+            childIds,
+          ),
         );
       }
       const [first, second, third] = taskIds;
@@ -270,7 +295,7 @@ export function describeChoiceGroupRepositoryContract(
         title: 'Escolha de contrato',
         taskIds: ids,
       });
-      const groupOf = async (id: string) => (await tasks.get(id))?.task.choiceGroupId;
+      const groupOf = async (id: string) => (await unwrap(tasks.get(id)))?.task.choiceGroupId;
 
       const created = group([first, second]);
       expect((await repository.create(created)).success).toBe(true);

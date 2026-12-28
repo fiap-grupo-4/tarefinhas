@@ -6,7 +6,7 @@ import {
   type ProfileType,
   type SystemSettings,
 } from '@app/domain';
-import { fromDomain, type UseCase } from '../shared';
+import { fromDomain, type AppResult, type UseCase } from '../shared';
 
 export interface ProfileRef {
   profileId: string;
@@ -14,8 +14,8 @@ export interface ProfileRef {
 }
 
 export interface PreferencesRepository {
-  get(profile: ProfileRef): Promise<Preferences | undefined>;
-  save(profile: ProfileRef, preferences: Preferences): Promise<void>;
+  get(profile: ProfileRef): Promise<AppResult<Preferences | undefined>>;
+  save(profile: ProfileRef, preferences: Preferences): Promise<AppResult<void>>;
 }
 
 export interface PreferencesCache {
@@ -32,13 +32,9 @@ export class GetPreferences implements UseCase<
   ) {}
 
   async execute(input: { profile: ProfileRef; system?: SystemSettings }) {
-    let saved: Preferences | undefined;
-    try {
-      saved = await this.deps.preferences.get(input.profile);
-      if (saved) await this.deps.cache.write(input.profile, saved);
-    } catch {
-      saved = undefined;
-    }
+    const remote = await this.deps.preferences.get(input.profile);
+    let saved = remote.success ? remote.data : undefined;
+    if (saved) await this.deps.cache.write(input.profile, saved);
     saved ??= await this.deps.cache.read(input.profile);
     return ok(resolvePreferences(saved, input.system));
   }
@@ -55,7 +51,8 @@ export class SavePreferences implements UseCase<
   async execute(input: { profile: ProfileRef; preferences: unknown }) {
     const preferences = fromDomain(validatePreferences(input.preferences));
     if (!preferences.success) return preferences;
-    await this.deps.preferences.save(input.profile, preferences.data);
+    const saved = await this.deps.preferences.save(input.profile, preferences.data);
+    if (!saved.success) return saved;
     await this.deps.cache.write(input.profile, preferences.data);
     return preferences;
   }

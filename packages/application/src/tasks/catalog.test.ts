@@ -73,7 +73,7 @@ describe('Task support level', () => {
       changes: { supportLevel: 'MILESTONES' },
     });
     const items = await backend.myDay.items(children.lia, backend.today());
-    expect(items).toContainEqual(
+    expect(items.success && items.data).toContainEqual(
       expect.objectContaining({ taskId: tasks.homework, supportLevel: 'MILESTONES' }),
     );
   });

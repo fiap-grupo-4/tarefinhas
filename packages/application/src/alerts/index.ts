@@ -31,8 +31,8 @@ export interface NotificationItem {
 }
 
 export interface NotificationsRepository {
-  list(limit: number): Promise<NotificationItem[]>;
-  markRead(id: string): Promise<void>;
+  list(limit: number): Promise<AppResult<NotificationItem[]>>;
+  markRead(id: string): Promise<AppResult<void>>;
 }
 
 export interface PushRegistrationGateway {
@@ -69,7 +69,7 @@ export class ListNotifications implements UseCase<{ limit?: number }, Notificati
   constructor(private readonly notifications: NotificationsRepository) {}
 
   async execute(input: { limit?: number } = {}) {
-    return ok(await this.notifications.list(input.limit ?? 30));
+    return this.notifications.list(input.limit ?? 30);
   }
 }
 
@@ -77,8 +77,7 @@ export class MarkNotificationRead implements UseCase<{ notificationId: string },
   constructor(private readonly notifications: NotificationsRepository) {}
 
   async execute(input: { notificationId: string }) {
-    await this.notifications.markRead(input.notificationId);
-    return ok(undefined);
+    return this.notifications.markRead(input.notificationId);
   }
 }
 

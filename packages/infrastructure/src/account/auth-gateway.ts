@@ -1,6 +1,7 @@
 import { appError, type AuthGateway, type AuthUser } from '@app/application';
 import { ok } from '@app/domain';
 import { remoteError } from '../supabase';
+import { isSignedOut } from './session-errors';
 import type { DbClient } from '../supabase';
 import { fail } from '@app/domain';
 
@@ -30,7 +31,8 @@ export class SupabaseAuthGateway implements AuthGateway {
   }
 
   async signOut() {
-    await this.supabase.auth.signOut();
+    const { error } = await this.supabase.auth.signOut();
+    return error ? fail(remoteError(error)) : ok(undefined);
   }
 
   async requestPasswordReset(email: string, redirectTo?: string) {
@@ -53,7 +55,8 @@ export class SupabaseAuthGateway implements AuthGateway {
   }
 
   async currentUser() {
-    const { data } = await this.supabase.auth.getUser();
-    return data.user ? toAuthUser(data.user) : undefined;
+    const { data, error } = await this.supabase.auth.getUser();
+    if (error && !isSignedOut(error)) return fail(remoteError(error));
+    return ok(data.user ? toAuthUser(data.user) : undefined);
   }
 }

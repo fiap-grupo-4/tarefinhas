@@ -7,9 +7,9 @@ export interface TaskWithAssignments {
 }
 
 export interface TaskRepository {
-  list(options?: { includeArchived?: boolean }): Promise<TaskWithAssignments[]>;
-  get(id: string): Promise<TaskWithAssignments | undefined>;
-  save(task: Task, childIds: string[]): Promise<void>;
+  list(options?: { includeArchived?: boolean }): Promise<AppResult<TaskWithAssignments[]>>;
+  get(id: string): Promise<AppResult<TaskWithAssignments | undefined>>;
+  save(task: Task, childIds: string[]): Promise<AppResult<void>>;
 }
 
 export interface OccurrenceState {

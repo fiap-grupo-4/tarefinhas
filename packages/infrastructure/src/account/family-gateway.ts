@@ -1,7 +1,8 @@
-import type { FamilyGateway, GuardianSummary } from '@app/application';
+import type { AppResult, FamilyGateway, GuardianSummary } from '@app/application';
 import { remoteError } from '../supabase';
 import { fail, ok } from '@app/domain';
 import type { DbClient } from '../supabase';
+import { isSignedOut } from './session-errors';
 
 export class SupabaseFamilyGateway implements FamilyGateway {
   constructor(private readonly supabase: DbClient) {}
@@ -16,7 +17,8 @@ export class SupabaseFamilyGateway implements FamilyGateway {
   }
 
   async currentGuardian() {
-    const { data: auth } = await this.supabase.auth.getUser();
+    const { data: auth, error: authError } = await this.supabase.auth.getUser();
+    if (authError && !isSignedOut(authError)) return fail(remoteError(authError));
     if (!auth.user) return ok(undefined);
     const { data, error } = await this.supabase
       .from('guardian')
@@ -31,16 +33,19 @@ export class SupabaseFamilyGateway implements FamilyGateway {
     );
   }
 
-  async listGuardians(): Promise<GuardianSummary[]> {
-    const [{ data, error }, { data: auth }] = await Promise.all([
+  async listGuardians(): Promise<AppResult<GuardianSummary[]>> {
+    const [{ data, error }, { data: auth, error: authError }] = await Promise.all([
       this.supabase.from('guardian').select('id, display_name, auth_user_id'),
       this.supabase.auth.getUser(),
     ]);
-    if (error) return [];
-    return (data ?? []).map((guardian) => ({
-      id: guardian.id,
-      displayName: guardian.display_name,
-      isCurrentUser: guardian.auth_user_id === auth.user?.id,
-    }));
+    if (error) return fail(remoteError(error));
+    if (authError) return fail(remoteError(authError));
+    return ok(
+      (data ?? []).map((guardian) => ({
+        id: guardian.id,
+        displayName: guardian.display_name,
+        isCurrentUser: guardian.auth_user_id === auth.user?.id,
+      })),
+    );
   }
 }

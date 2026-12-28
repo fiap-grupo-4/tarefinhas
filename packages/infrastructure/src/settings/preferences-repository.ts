@@ -1,6 +1,6 @@
 import type { PreferencesRepository, ProfileRef } from '@app/application';
-import type { Preferences } from '@app/domain';
-import type { DbClient } from '../supabase';
+import { fail, ok, type Preferences } from '@app/domain';
+import { remoteError, writtenResult, type DbClient } from '../supabase';
 
 type Row = {
   child_id: string | null;
@@ -46,16 +46,16 @@ export class SupabasePreferencesRepository implements PreferencesRepository {
   constructor(private readonly supabase: DbClient) {}
 
   async get(profile: ProfileRef) {
-    const { data } = await this.supabase
+    const { data, error } = await this.supabase
       .from('preferences')
       .select('*')
       .eq(columnOf(profile), profile.profileId)
       .maybeSingle();
-    return data ? toPreferences(data) : undefined;
+    return error ? fail(remoteError(error)) : ok(data ? toPreferences(data) : undefined);
   }
 
   async save(profile: ProfileRef, preferences: Preferences) {
-    await this.supabase
+    const response = await this.supabase
       .from('preferences')
       .update({
         theme: preferences.theme,
@@ -72,6 +72,8 @@ export class SupabasePreferencesRepository implements PreferencesRepository {
         quiet_hours_end: preferences.quietHours?.end ?? null,
         updated_at: new Date().toISOString(),
       })
-      .eq(columnOf(profile), profile.profileId);
+      .eq(columnOf(profile), profile.profileId)
+      .select('id');
+    return writtenResult(response);
   }
 }

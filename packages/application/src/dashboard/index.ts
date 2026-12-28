@@ -16,7 +16,7 @@ import {
   type SchoolEventType,
   type SupportLevel,
 } from '@app/domain';
-import type { Clock, UseCase } from '../shared';
+import type { AppResult, Clock, UseCase } from '../shared';
 
 export type MyDayEntry = MyDayItem & {
   icon: string;
@@ -33,7 +33,7 @@ export type MyDayEntry = MyDayItem & {
 };
 
 export interface MyDayQuery {
-  items(childId: string, day: string): Promise<MyDayEntry[]>;
+  items(childId: string, day: string): Promise<AppResult<MyDayEntry[]>>;
 }
 
 export interface WeeklyPanelQuery {
@@ -41,7 +41,7 @@ export interface WeeklyPanelQuery {
     childId: string,
     from: string,
     to: string,
-  ): Promise<{ day: string; status: OccurrenceStatus }[]>;
+  ): Promise<AppResult<{ day: string; status: OccurrenceStatus }[]>>;
 }
 
 export interface MyDayView {
@@ -68,7 +68,9 @@ export class GetMyDay implements UseCase<{ childId: string; day?: string | undef
     const day = input.day ?? localDay(now);
     const period = periodForTime(localTime(now));
     const currentPeriod: Period = period.success ? period.data : 'MORNING';
-    const items = await this.deps.myDay.items(input.childId, day);
+    const read = await this.deps.myDay.items(input.childId, day);
+    if (!read.success) return read;
+    const items = read.data;
     const choiceCounts = new Map<string, number>();
     for (const item of items) {
       if (item.choiceGroupId)
@@ -96,6 +98,7 @@ export class GetWeeklyPanel implements UseCase<
     const from = startOfWeek(input.weekOf ?? localDay(this.deps.clock.now()));
     const to = addDays(from, 6);
     const occurrences = await this.deps.panel.occurrences(input.childId, from, to);
-    return ok({ from, to, days: summarizeWeek(eachDay(from, to), occurrences) });
+    if (!occurrences.success) return occurrences;
+    return ok({ from, to, days: summarizeWeek(eachDay(from, to), occurrences.data) });
   }
 }

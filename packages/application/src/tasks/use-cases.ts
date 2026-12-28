@@ -66,7 +66,8 @@ export class CreateTask implements UseCase<
       }),
     );
     if (!task.success) return task;
-    await this.deps.tasks.save(task.data, input.childIds);
+    const saved = await this.deps.tasks.save(task.data, input.childIds);
+    if (!saved.success) return saved;
     const synced = await this.deps.commands.syncTaskOccurrences(task.data.id);
     return synced.success ? task : synced;
   }
@@ -81,14 +82,17 @@ export class UpdateTask implements UseCase<
   ) {}
 
   async execute(input: { taskId: string; changes: Partial<TaskInput>; childIds?: string[] }) {
-    const current = await this.deps.tasks.get(input.taskId);
+    const found = await this.deps.tasks.get(input.taskId);
+    if (!found.success) return found;
+    const current = found.data;
     if (!current) return fail(appError('NOT_FOUND', 'Task not found'));
     const childIds = input.childIds ?? current.childIds;
     const children = requireChildren(childIds);
     if (!children.success) return children;
     const task = fromDomain(updateTask(current.task, input.changes));
     if (!task.success) return task;
-    await this.deps.tasks.save(task.data, childIds);
+    const saved = await this.deps.tasks.save(task.data, childIds);
+    if (!saved.success) return saved;
     const synced = await this.deps.commands.syncTaskOccurrences(task.data.id);
     return synced.success ? task : synced;
   }
@@ -100,10 +104,12 @@ export class ArchiveTask implements UseCase<{ taskId: string }, Task> {
   ) {}
 
   async execute(input: { taskId: string }) {
-    const current = await this.deps.tasks.get(input.taskId);
-    if (!current) return fail(appError('NOT_FOUND', 'Task not found'));
-    const archived = archiveTask(current.task);
-    await this.deps.tasks.save(archived, current.childIds);
+    const found = await this.deps.tasks.get(input.taskId);
+    if (!found.success) return found;
+    if (!found.data) return fail(appError('NOT_FOUND', 'Task not found'));
+    const archived = archiveTask(found.data.task);
+    const saved = await this.deps.tasks.save(archived, found.data.childIds);
+    if (!saved.success) return saved;
     const synced = await this.deps.commands.syncTaskOccurrences(archived.id);
     return synced.success ? ok(archived) : synced;
   }
@@ -113,7 +119,7 @@ export class ListTasks implements UseCase<{ includeArchived?: boolean }, TaskWit
   constructor(private readonly tasks: TaskRepository) {}
 
   async execute(input: { includeArchived?: boolean } = {}) {
-    return ok(await this.tasks.list(input));
+    return this.tasks.list(input);
   }
 }
 
@@ -121,8 +127,9 @@ export class GetTask implements UseCase<{ taskId: string }, TaskWithAssignments>
   constructor(private readonly tasks: TaskRepository) {}
 
   async execute(input: { taskId: string }) {
-    const task = await this.tasks.get(input.taskId);
-    return task ? ok(task) : fail(appError('NOT_FOUND', 'Task not found'));
+    const found = await this.tasks.get(input.taskId);
+    if (!found.success) return found;
+    return found.data ? ok(found.data) : fail(appError('NOT_FOUND', 'Task not found'));
   }
 }
 

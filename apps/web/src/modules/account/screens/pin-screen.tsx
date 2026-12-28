@@ -2,8 +2,8 @@
 
 import { validateGuardianPin } from '@app/domain';
 import { t } from '@app/i18n';
-import { Banner, Button } from '@app/ui-web';
-import { useState } from 'react';
+import { Banner, Button, Surface } from '@app/ui-web';
+import { useEffect, useRef, useState } from 'react';
 import {
   errorMessage,
   Failure,
@@ -11,71 +11,124 @@ import {
   Loading,
   sharedStyles,
   StandalonePage,
-  useAppMutation,
+  useSecretMutation,
   useRefreshSession,
   useSimpleMode,
   useUseCases,
 } from '@/shared';
 import { PinInput } from '../components/pin-input';
+import { PinDots, PinKeypad } from '../components/pin-keypad';
 import { stepPaths, useRedirect, useSignUpStep } from '../view-models/use-sign-up-step';
 
-/** First PIN only: once there is one, this step is behind the guardian. */
+/**
+ * First PIN only: once there is one, this step is behind the guardian. One value at a time: the PIN,
+ * then the same PIN again.
+ */
 export function PinScreen() {
   const useCases = useUseCases();
   const refreshSession = useRefreshSession();
   const simple = useSimpleMode();
   const { step, failure, retry } = useSignUpStep();
-  const [pin, setPin] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  const [errors, setErrors] = useState<{ pin?: string; confirmation?: string }>({});
-  const save = useAppMutation(
+  const [chosen, setChosen] = useState<string>();
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState<string>();
+  const entry = useRef<HTMLDivElement>(null);
+  const confirming = chosen !== undefined;
+  const wasConfirming = useRef(confirming);
+  const save = useSecretMutation(
     (value: string) => useCases.account.setGuardianPin.execute({ pin: value }),
     { onSuccess: refreshSession },
   );
   useRedirect(step && step !== 'pin' ? stepPaths[step] : undefined);
 
-  function submit() {
-    if (!validateGuardianPin(pin).success) {
-      return setErrors({ pin: t('parents.pin.fourDigits') });
-    }
-    if (pin !== confirmation) {
-      setConfirmation('');
-      return setErrors({ confirmation: t('parents.auth.pinMismatch') });
-    }
-    setErrors({});
-    return save.mutateAsync(pin);
+  // The field of the next step is a new one: without this the focus stays on the old button.
+  useEffect(() => {
+    if (wasConfirming.current === confirming) return;
+    wasConfirming.current = confirming;
+    entry.current?.querySelector('input')?.focus();
+  }, [confirming]);
+
+  function goTo(nextChosen: string | undefined) {
+    setChosen(nextChosen);
+    setTyped('');
+    setError(undefined);
+    save.reset();
   }
+
+  function type(pin: string) {
+    setError(undefined);
+    setTyped(pin);
+  }
+
+  function submit() {
+    if (!validateGuardianPin(typed).success) return setError(t('parents.pin.fourDigits'));
+    if (!confirming) return goTo(typed);
+    if (typed !== chosen) {
+      setTyped('');
+      return setError(t('parents.auth.pinMismatch'));
+    }
+    setError(undefined);
+    return save.mutateAsync(typed);
+  }
+
+  const explanation = (
+    <>
+      {simple ? (
+        <p className={sharedStyles.muted}>{t('parents.auth.stepOf', { current: 2, total: 4 })}</p>
+      ) : null}
+      <p className={sharedStyles.muted}>{t('parents.auth.pinDesc')}</p>
+      {simple ? null : (
+        <Surface tone="sky" padding={3}>
+          <div className={sharedStyles.stack}>
+            <strong>{t('parents.pin.whyTitle')}</strong>
+            <span>{t('parents.pin.whyChild')}</span>
+            <span>{t('parents.pin.whyChoose')}</span>
+          </div>
+        </Surface>
+      )}
+    </>
+  );
 
   function content() {
     if (failure) return <Failure cause={failure} onRetry={retry} />;
     if (step !== 'pin') return <Loading />;
     return (
-      <>
-        <p className={sharedStyles.text}>{t('parents.auth.pinDesc')}</p>
-        {simple ? (
-          <p className={sharedStyles.muted}>{t('parents.auth.stepOf', { current: 2, total: 4 })}</p>
-        ) : (
-          <p className={sharedStyles.muted}>{t('parents.auth.pinHint')}</p>
-        )}
-        <Form onSubmit={submit}>
+      <Form onSubmit={submit}>
+        <div ref={entry} className={sharedStyles.stack}>
+          <PinDots value={typed} />
           <PinInput
-            label={t('parents.pin.label')}
-            value={pin}
-            onChangeText={setPin}
-            error={errors.pin}
+            key={confirming ? 'confirmation' : 'pin'}
+            label={confirming ? t('parents.pin.confirmLabel') : t('parents.pin.label')}
+            value={typed}
+            onChangeText={type}
+            error={error}
           />
-          <PinInput
-            label={t('parents.pin.confirmLabel')}
-            value={confirmation}
-            onChangeText={setConfirmation}
-            error={errors.confirmation}
+          <PinKeypad value={typed} onChange={type} />
+        </div>
+        {save.error ? <Banner tone="danger" message={errorMessage(save.error)} /> : null}
+        <Button
+          submit
+          label={confirming ? t('parents.auth.pinNext') : t('common.actions.continue')}
+          loading={save.isPending}
+        />
+        {confirming ? (
+          <Button
+            variant="quiet"
+            label={t('parents.pin.startOver')}
+            onPress={() => goTo(undefined)}
           />
-          {save.error ? <Banner tone="danger" message={errorMessage(save.error)} /> : null}
-          <Button submit label={t('parents.auth.pinNext')} loading={save.isPending} />
-        </Form>
-      </>
+        ) : null}
+      </Form>
     );
   }
 
-  return <StandalonePage title={t('parents.auth.pinTitle')}>{content()}</StandalonePage>;
+  return (
+    <StandalonePage
+      title={confirming ? t('parents.pin.confirmTitle') : t('parents.auth.pinTitle')}
+      width="wide"
+      aside={explanation}
+    >
+      {content()}
+    </StandalonePage>
+  );
 }

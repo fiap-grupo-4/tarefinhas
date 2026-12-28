@@ -12,6 +12,7 @@ export function PasswordField({
   autoComplete,
   error,
   helperText,
+  hint,
 }: {
   label: string;
   value: string;
@@ -19,6 +20,8 @@ export function PasswordField({
   autoComplete: 'current-password' | 'new-password';
   error?: string | undefined;
   helperText?: string | undefined;
+  /** Read with the field, for when the same rule is also drawn beside it. */
+  hint?: string | undefined;
 }) {
   const [visible, setVisible] = useState(false);
   return (
@@ -30,12 +33,15 @@ export function PasswordField({
         secureTextEntry={!visible}
         autoComplete={autoComplete}
         required
+        requiredMark={t('common.form.required')}
         {...(error ? { error } : {})}
         {...(helperText ? { helperText } : {})}
+        {...(hint ? { accessibilityHint: hint } : {})}
       />
       <div>
         <Button
           variant="quiet"
+          iconName={visible ? 'eye-off' : 'eye'}
           label={visible ? t('parents.auth.hidePassword') : t('parents.auth.showPassword')}
           onPress={() => setVisible(!visible)}
         />

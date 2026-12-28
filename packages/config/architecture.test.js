@@ -124,3 +124,14 @@ describe('web module boundaries', () => {
     expect(await rejected("import { value } from '@/shared';")).toBe(false);
   });
 });
+
+describe('web shared helpers', () => {
+  it('do not depend on the composition root', async () => {
+    const messages = await lint(
+      [...base, ...moduleBoundaries],
+      'src/shared/use-simple-mode.ts',
+      "import { value } from '@/composition/theme-provider'; export { value };",
+    );
+    expect(messages.some((message) => message.ruleId === 'no-restricted-imports')).toBe(true);
+  });
+});

@@ -16,6 +16,9 @@ import {
   useSignOut,
   useSimpleMode,
   useServices,
+  useFieldErrors,
+  useSecretMutation,
+  KeepOnFailure,
 } from '@/shared';
 import { ConsentField } from '../components/consent-field';
 import { NewAccountForm, type NewAccount } from '../components/new-account-form';
@@ -33,7 +36,7 @@ function FamilyForm({
 }) {
   const [displayName, setDisplayName] = useState('');
   const [accepted, setAccepted] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const { errors, setErrors, correcting } = useFieldErrors<'displayName' | 'consent'>();
   const signOut = useSignOut();
 
   function submit() {
@@ -50,13 +53,18 @@ function FamilyForm({
       <p className={sharedStyles.muted}>{t('parents.auth.familyStepDesc')}</p>
       <TextField
         label={t('parents.auth.name')}
+        requiredMark={t('common.form.required')}
         value={displayName}
-        onChangeText={setDisplayName}
+        onChangeText={correcting(setDisplayName, 'displayName')}
         autoComplete="name"
         required
         {...(errors.displayName ? { error: errors.displayName } : {})}
       />
-      <ConsentField checked={accepted} onCheckedChange={setAccepted} error={errors.consent} />
+      <ConsentField
+        checked={accepted}
+        onCheckedChange={correcting(setAccepted, 'consent')}
+        error={errors.consent}
+      />
       {failure ? <Banner tone="danger" message={errorMessage(failure)} /> : null}
       <Button submit label={t('parents.auth.createFamily')} loading={pending} />
       <Button variant="quiet" label={t('parents.auth.useOtherAccount')} onPress={signOut} />
@@ -68,10 +76,10 @@ export function SignUpScreen() {
   const { useCases, createFamily: createOwnFamily } = useServices();
   const refreshSession = useRefreshSession();
   const simple = useSimpleMode();
-  const { session, step, failure, retry } = useSignUpStep();
+  const { session, step, lastStep, failure, retry } = useSignUpStep();
 
   const familyName = (name: string) => t('parents.auth.defaultFamilyName', { name });
-  const createAccount = useAppMutation((account: NewAccount) =>
+  const createAccount = useSecretMutation((account: NewAccount) =>
     useCases.account.createFamily.execute({
       ...account,
       familyName: familyName(account.displayName.trim()),
@@ -89,12 +97,13 @@ export function SignUpScreen() {
   useRedirect(destination);
 
   const title =
-    step === 'family' && !busy ? t('parents.auth.familyStepTitle') : t('parents.auth.signUpTitle');
+    lastStep === 'family' && !busy
+      ? t('parents.auth.familyStepTitle')
+      : t('parents.auth.signUpTitle');
 
   function content() {
-    if (failure) return <Failure cause={failure} onRetry={retry} />;
     if (!session || destination) return <Loading />;
-    if (step === 'family' && !createAccount.isPending) {
+    if (lastStep === 'family' && !createAccount.isPending) {
       return (
         <FamilyForm
           pending={createFamily.isPending}
@@ -124,5 +133,15 @@ export function SignUpScreen() {
     );
   }
 
-  return <StandalonePage title={title}>{content()}</StandalonePage>;
+  return (
+    <StandalonePage title={title} width="medium">
+      {failure && !lastStep ? (
+        <Failure cause={failure} onRetry={retry} />
+      ) : (
+        <KeepOnFailure failure={failure} onRetry={retry}>
+          {content()}
+        </KeepOnFailure>
+      )}
+    </StandalonePage>
+  );
 }

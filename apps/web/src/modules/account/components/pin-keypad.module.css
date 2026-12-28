@@ -1,0 +1,35 @@
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.dot,
+.filled {
+  width: var(--space-4);
+  height: var(--space-4);
+  border: var(--border-width) solid var(--color-text-default);
+  border-radius: var(--radius-pill);
+}
+
+.filled {
+  background: var(--color-text-default);
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.keys > button {
+  min-height: var(--space-8);
+  font-size: var(--font-size-title);
+}
+
+/* The two words must not force the grid wider than a small screen with large text. */
+.keys > button:nth-child(10),
+.keys > button:nth-child(12) {
+  padding-inline: 0;
+  font-size: var(--font-size-label);
+}

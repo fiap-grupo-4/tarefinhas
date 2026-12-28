@@ -3,7 +3,15 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ChildDeviceScreen, ChildModeScreen } from '@/modules/account';
-import { Failure, Loading, useSession } from '@/shared';
+import {
+  Failure,
+  KeepOnFailure,
+  Loading,
+  sessionIdentity,
+  sharedStyles,
+  useSession,
+  useSignedOutByChoice,
+} from '@/shared';
 import { familyAccess } from './session-routing';
 
 /** Renders the guardian screens only after the session says so: nothing private before that. */
@@ -12,9 +20,13 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const redirected = useRef(false);
-  // A failed check is neither signed out nor a guardian, whatever an earlier answer said.
-  const access = session.isError || !session.data ? undefined : familyAccess(session.data, path);
-  const destination = access?.kind === 'redirect' ? access.to : undefined;
+  const signedOutByChoice = useSignedOutByChoice();
+  const access = session.data ? familyAccess(session.data, path) : undefined;
+  // A failed check decides nothing: what it last answered may no longer hold.
+  const answer = session.isError ? undefined : access;
+  const leaving = signedOutByChoice && !session.isError && session.data?.status === 'SIGNED_OUT';
+  const refused = answer?.kind === 'redirect' ? answer.to : undefined;
+  const destination = leaving ? '/entrar' : refused;
 
   useEffect(() => {
     if (!destination) {
@@ -25,8 +37,26 @@ export function SessionGate({ children }: { children: ReactNode }) {
     }
   }, [destination, router]);
 
-  if (session.isError) return <Failure cause={session.error} onRetry={session.refetch} />;
+  if (access?.kind === 'allow') {
+    // The key starts the screens over for another account or family.
+    return (
+      <KeepOnFailure
+        key={sessionIdentity(session.data)}
+        failure={session.error}
+        onRetry={session.refetch}
+      >
+        {children}
+      </KeepOnFailure>
+    );
+  }
+  if (session.isError) {
+    return (
+      <div className={sharedStyles.notice}>
+        <Failure cause={session.error} onRetry={session.refetch} />
+      </div>
+    );
+  }
   if (access?.kind === 'child-mode') return <ChildModeScreen />;
   if (access?.kind === 'child-device') return <ChildDeviceScreen />;
-  return access?.kind === 'allow' ? children : <Loading />;
+  return <Loading />;
 }

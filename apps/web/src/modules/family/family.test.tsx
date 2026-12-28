@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { t } from '@app/i18n';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
+import { queryKeys } from '@/shared';
+import { cached, expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { AcceptInviteScreen, ApprovalHistoryScreen, FamilyScreen } from '.';
 
 const field = (label: string) => screen.getByLabelText(new RegExp(`^${label}`));
@@ -42,6 +43,50 @@ describe('family', () => {
       within(dialog).getByRole('button', { name: t('parents.family.cancelInvite') }),
     );
     expect(await screen.findByText(t('parents.family.statusCANCELLED'))).toBeTruthy();
+  });
+});
+
+describe('cancelling an invite', () => {
+  it('keeps the confirm button focusable while cancelling', async () => {
+    const { backend } = guardianBackend();
+    await backend.account.createInvite('bruno@demo.dev');
+    const cancelInvite = vi.fn(() => new Promise<never>(() => {}));
+    backend.account.cancelInvite = cancelInvite;
+    const view = renderApp(<FamilyScreen />, { backend, path: '/familia' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.family.cancelName', { email: 'bruno@demo.dev' }),
+      }),
+    );
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', {
+      name: t('parents.family.cancelInvite'),
+    }) as HTMLButtonElement;
+    await view.user.dblClick(confirm);
+    expect(confirm.disabled).toBe(false);
+    expect(cancelInvite).toHaveBeenCalledOnce();
+    await waitFor(() => expect(confirm.getAttribute('aria-busy')).toBe('true'));
+  });
+
+  it('announces inside the dialog that it did not work', async () => {
+    const { backend } = guardianBackend();
+    await backend.account.createInvite('bruno@demo.dev');
+    backend.account.cancelInvite = async () => ({
+      success: false,
+      error: { code: 'NETWORK_ERROR', message: 'x' },
+    });
+    const view = renderApp(<FamilyScreen />, { backend, path: '/familia' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.family.cancelName', { email: 'bruno@demo.dev' }),
+      }),
+    );
+    const dialog = screen.getByRole('dialog');
+    await view.user.click(
+      within(dialog).getByRole('button', { name: t('parents.family.cancelInvite') }),
+    );
+    expect((await within(dialog).findByRole('alert')).textContent).toContain(
+      t('errors.NETWORK_ERROR'),
+    );
   });
 });
 
@@ -98,8 +143,30 @@ describe('accept invite', () => {
     const { token } = await inviteFrom(backend);
     await backend.auth.signUp({ email: 'bruno@demo.dev', password: 'senha-muito-boa' });
     const view = renderApp(<AcceptInviteScreen token={token} />, { backend });
-    await view.user.type(await findField(t('parents.auth.name')), 'Bruno{Enter}');
+    await view.user.type(await findField(t('parents.auth.name')), 'Bruno');
+    await view.user.click(field(t('parents.auth.consent')));
+    await view.user.click(button(t('parents.family.join')));
     await waitFor(() => expect(view.router.path).toBe('/painel'));
+  });
+
+  it('requires the consent of an existing account too', async () => {
+    const { backend } = guardianBackend();
+    const { token } = await inviteFrom(backend);
+    await backend.auth.signUp({ email: 'bruno@demo.dev', password: 'senha-muito-boa' });
+    const accept = vi.spyOn(backend.account, 'acceptInvite');
+    const view = renderApp(<AcceptInviteScreen token={token} />, { backend });
+    await view.user.type(await findField(t('parents.auth.name')), 'Bruno{Enter}');
+    expect(await screen.findByText(t('parents.auth.consentMissing'))).toBeTruthy();
+    expect(accept).not.toHaveBeenCalled();
+    await expectNoAxeViolations(view.container);
+  });
+
+  it('keeps the invite when the guest switches accounts', async () => {
+    const view = renderApp(<AcceptInviteScreen token="abc" />, { path: '/convite/abc' });
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.auth.useOtherAccount') }),
+    );
+    await waitFor(() => expect(view.router.path).toBe('/entrar?next=%2Fconvite%2Fabc'));
   });
 
   it.each(['INVITE_ALREADY_USED', 'INVITE_EXPIRED', 'INVITE_CANCELLED'] as const)(
@@ -124,6 +191,29 @@ describe('accept invite', () => {
     const view = renderApp(<AcceptInviteScreen token="nope" />, { backend });
     await createAccount(view);
     expect(await screen.findByText(t('parents.family.notFound'))).toBeTruthy();
+  });
+
+  it('reads a malformed link as one that does not exist', async () => {
+    const { backend } = guardianBackend();
+    backend.currentUserId = undefined;
+    backend.account.acceptInvite = async () => ({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'x' },
+    });
+    const view = renderApp(<AcceptInviteScreen token="cut-short" />, { backend });
+    await createAccount(view);
+    expect(await screen.findByText(t('parents.family.notFound'))).toBeTruthy();
+  });
+
+  it('refuses a name the server would refuse, before creating the account', async () => {
+    const { backend } = guardianBackend();
+    const { token } = await inviteFrom(backend);
+    const signUp = vi.spyOn(backend.auth, 'signUp');
+    const view = renderApp(<AcceptInviteScreen token={token} />, { backend });
+    await view.user.type(await findField(t('parents.auth.name')), 'B'.repeat(61));
+    await view.user.click(button(t('parents.family.createAndJoin')));
+    expect(await screen.findByText(t('parents.auth.nameTooLong'))).toBeTruthy();
+    expect(signUp).not.toHaveBeenCalled();
   });
 
   it('does not accept with an account that already has a family', async () => {
@@ -182,5 +272,64 @@ describe('approval history', () => {
   it('shows the empty state', async () => {
     renderApp(<ApprovalHistoryScreen />);
     expect(await screen.findByText(t('parents.history.empty'))).toBeTruthy();
+  });
+});
+
+describe('a failed session check while accepting an invite', () => {
+  it('keeps what the guest typed, out of reach', async () => {
+    const { backend } = guardianBackend();
+    const { token } = await inviteFrom(backend);
+    const view = renderApp(<AcceptInviteScreen token={token} />, { backend });
+    const name = (await findField(t('parents.auth.name'))) as HTMLInputElement;
+    await view.user.type(name, 'Bruno');
+
+    backend.auth.currentUser = async () => ({
+      success: false,
+      error: { code: 'NETWORK_ERROR', message: 'x' },
+    });
+    await act(() => view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(name.isConnected).toBe(true);
+    expect(name.closest('[hidden][inert]')).not.toBeNull();
+    expect(name.value).toBe('Bruno');
+  });
+
+  it('clears the errors of a guest as the fields are filled', async () => {
+    const { backend } = guardianBackend();
+    const { token } = await inviteFrom(backend);
+    await backend.auth.signUp({ email: 'bruno@demo.dev', password: 'senha-muito-boa' });
+    const view = renderApp(<AcceptInviteScreen token={token} />, { backend });
+    await findField(t('parents.auth.name'));
+    await view.user.click(button(t('parents.family.join')));
+    await view.user.type(field(t('parents.auth.name')), 'B');
+    expect(screen.queryByText(t('parents.auth.nameMissing'))).toBeNull();
+    await view.user.click(field(t('parents.auth.consent')));
+    expect(screen.queryByText(t('parents.auth.consentMissing'))).toBeNull();
+  });
+
+  it('leaves no password in the command cache', async () => {
+    const { backend } = guardianBackend();
+    const { token } = await inviteFrom(backend);
+    const view = renderApp(<AcceptInviteScreen token={token} />, { backend });
+    await view.user.type(await findField(t('parents.auth.name')), 'Bruno');
+    await view.user.type(field(t('parents.auth.email')), 'bruno@demo.dev');
+    await view.user.type(field(t('parents.auth.password')), 'senha-secreta');
+    await view.user.click(field(t('parents.auth.consent')));
+    await view.user.click(button(t('parents.family.createAndJoin')));
+    await waitFor(() => expect(view.router.path).toBe('/painel'));
+    expect(cached(view.queryClient)).not.toContain('senha-secreta');
+  });
+});
+
+describe('an invite e-mail the server refused', () => {
+  it('stops being refused as it is corrected', async () => {
+    const view = renderApp(<FamilyScreen />, { path: '/familia' });
+    await screen.findByText('Ana');
+    await view.user.type(field(t('parents.family.inviteEmail')), 'torto');
+    await view.user.click(button(t('parents.family.createInvite')));
+    expect(await screen.findByText(t('errors.INVALID_EMAIL'))).toBeTruthy();
+    await view.user.type(field(t('parents.family.inviteEmail')), '@demo.dev');
+    expect(screen.queryByText(t('errors.INVALID_EMAIL'))).toBeNull();
+    expect(document.activeElement).toBe(field(t('parents.family.inviteEmail')));
   });
 });

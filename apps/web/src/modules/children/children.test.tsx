@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { appError } from '@app/application';
-import { fail } from '@app/domain';
+import { fail, ok } from '@app/domain';
 import { t } from '@app/i18n';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -27,6 +27,42 @@ describe('children list', () => {
       within(dialog).getByRole('button', { name: t('parents.children.archive') }),
     );
     await waitFor(() => expect(screen.queryByText('Theo')).toBeNull());
+  });
+
+  // A button disabled under the focus drops it, and the dialog stops hearing Escape.
+  it('keeps the confirm button focusable while archiving, still sending it once', async () => {
+    const view = renderApp(<ChildrenScreen />, { path: '/criancas' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.children.archiveName', { name: 'Theo' }),
+      }),
+    );
+    const save = vi.fn(() => new Promise<never>(() => {}));
+    view.backend.childRepository.save = save;
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', {
+      name: t('parents.children.archive'),
+    }) as HTMLButtonElement;
+    await view.user.click(confirm);
+    await view.user.click(confirm);
+    expect(confirm.disabled).toBe(false);
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('announces inside the dialog that archiving did not work', async () => {
+    const view = renderApp(<ChildrenScreen />, { path: '/criancas' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.children.archiveName', { name: 'Theo' }),
+      }),
+    );
+    view.backend.childRepository.save = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const dialog = screen.getByRole('dialog');
+    await view.user.click(
+      within(dialog).getByRole('button', { name: t('parents.children.archive') }),
+    );
+    expect((await within(dialog).findByRole('alert')).textContent).toContain(
+      t('errors.NETWORK_ERROR'),
+    );
   });
 
   it('adds a child, refusing an empty nickname next to the field', async () => {
@@ -119,5 +155,59 @@ describe('pairing', () => {
     );
     expect(await screen.findByText(t('parents.pairing.expired'))).toBeTruthy();
     expect(button(t('parents.pairing.newCode'))).toBeTruthy();
+  });
+
+  async function withCode() {
+    const view = renderApp(<PairingScreen />, { path: '/criancas/parear' });
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.pairing.generate') }),
+    );
+    await screen.findByRole('button', { name: t('parents.pairing.copyCode') });
+    return view;
+  }
+  const spoken = (code: string | undefined) =>
+    t('parents.pairing.codeSpoken', { code: (code as string).split('').join(' ') });
+
+  it('keeps the focus on the screen through generating codes', async () => {
+    const view = await withCode();
+    expect(document.activeElement).not.toBe(document.body);
+    await view.user.click(button(t('parents.pairing.newCode')));
+    await waitFor(() => expect(view.backend.pairingCodes.size).toBe(2));
+    const [, second] = [...view.backend.pairingCodes.keys()];
+    expect(await screen.findByText(spoken(second))).toBeTruthy();
+    expect(document.activeElement).toBe(button(t('parents.pairing.newCode')));
+  });
+
+  it('keeps the valid code when a new one cannot be generated', async () => {
+    const view = await withCode();
+    const [first] = [...view.backend.pairingCodes.keys()];
+    view.backend.account.createPairingCode = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    await view.user.click(button(t('parents.pairing.newCode')));
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(screen.getByText(spoken(first))).toBeTruthy();
+  });
+});
+
+describe('child form and pairing details', () => {
+  it('says once that the nickname is required, and drops its error as it is typed', async () => {
+    const view = renderApp(<FirstChildScreen />, { path: '/cadastro/crianca' });
+    await screen.findByRole('button', { name: t('parents.children.save') });
+    const label = (nickname() as HTMLInputElement).labels?.[0]?.textContent ?? '';
+    expect(label.split(t('common.form.required'))).toHaveLength(2);
+
+    await view.user.click(button(t('parents.children.save')));
+    expect(screen.getByText(t('parents.children.nicknameMissing'))).toBeTruthy();
+    await view.user.type(nickname(), 'N');
+    expect(screen.queryByText(t('parents.children.nicknameMissing'))).toBeNull();
+  });
+
+  it('never shows more time than a code is valid for', async () => {
+    const view = renderApp(<PairingScreen />, { path: '/criancas/parear' });
+    view.backend.account.createPairingCode = async () =>
+      ok({ code: '123456', expiresAt: new Date(Date.now() + 601_500).toISOString() });
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.pairing.generate') }),
+    );
+    expect(await screen.findByText(t('parents.pairing.validFor', { time: '10:00' }))).toBeTruthy();
   });
 });

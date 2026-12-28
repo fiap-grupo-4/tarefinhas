@@ -13,7 +13,8 @@
     "children": "Crianças",
     "family": "Família",
     "waitingBadge": "aguardando",
-    "exit": "Sair"
+    "exit": "Sair",
+    "queueShort": "Fila"
   },
   "auth": {
     "signInTitle": "Entrar na sua família",
@@ -54,7 +55,7 @@
     "pinDesc": "O PIN tem 4 números. Serve para sair do modo criança: só quem sabe o PIN volta para a área dos pais.",
     "pinWhy": "Para que serve",
     "pinWhyDesc": "Quando a criança usa o aparelho, ela fica só na área dela. Para sair, o aparelho pede o PIN.",
-    "pinHint": "Escolha números fáceis para você e difíceis de adivinhar. Dá para trocar depois, em Ajustes.",
+    "pinHint": "Escolha números fáceis para você e difíceis de adivinhar.",
     "pinMismatch": "Os dois PINs não ficaram iguais. Sem problema: digite o PIN de confirmação de novo.",
     "pinTypeHere": "Ou digite o PIN aqui",
     "pinNext": "Continuar: cadastrar a primeira criança",
@@ -74,7 +75,12 @@
     "createFamily": "Criar família",
     "useOtherAccount": "Sair e usar outra conta",
     "sessionError": "Não deu para conferir a sua sessão.",
-    "consentMissing": "Marque o aceite para continuar."
+    "consentMissing": "Marque o aceite para continuar.",
+    "nameTooLong": "Use até 60 letras no nome.",
+    "strongPassword": "Uma senha forte tem:",
+    "ruleLength": "8 caracteres ou mais",
+    "ruleDone": "feito",
+    "ruleMissing": "falta"
   },
   "children": {
     "title": "Crianças",
@@ -660,13 +666,24 @@
     "label": "PIN de 4 números",
     "confirmLabel": "Repita o PIN",
     "fourDigits": "O PIN precisa ter 4 números.",
-    "save": "Salvar PIN"
+    "save": "Salvar PIN",
+    "confirmTitle": "Digite o PIN de novo para confirmar",
+    "typed": "{{count}} de 4 números digitados",
+    "erase": "Apagar",
+    "eraseLast": "Apagar último número",
+    "clear": "Limpar",
+    "clearLabel": "Limpar números digitados",
+    "startOver": "Começar de novo",
+    "whyTitle": "Para que serve",
+    "whyChild": "Quando a criança usa o aparelho, ela fica só na área dela. Para sair, o aparelho pede o PIN.",
+    "whyChoose": "Escolha números fáceis para você e difíceis de adivinhar."
   },
   "childMode": {
     "title": "Modo criança ligado",
     "description": "Para voltar à área dos pais, digite o PIN.",
     "pinLabel": "PIN dos responsáveis",
-    "leave": "Sair do modo criança"
+    "leave": "Sair do modo criança",
+    "wrongPin": "Esse PIN não é o da família. Tente de novo."
   },
   "childDevice": {
     "title": "Este aparelho é de uma criança",

@@ -68,18 +68,26 @@ export function InviteForm() {
     <div className={sharedStyles.stack}>
       <Form onSubmit={() => invite.mutateAsync(email)}>
         <TextField
-          label={t('parents.family.inviteEmail')}
+          label={`${t('parents.family.inviteEmail')} ${t('common.form.optional')}`}
           value={email}
-          onChangeText={setEmail}
+          onChangeText={(typed) => {
+            if (invite.error) invite.reset();
+            setEmail(typed);
+          }}
           keyboardType="email"
           autoComplete="off"
-          helperText={`${t('parents.family.inviteReason')} ${t('common.form.optional')}`}
+          helperText={t('parents.family.inviteReason')}
           {...(invalidEmail ? { error: errorMessage(invite.error) } : {})}
         />
         {invite.error && !invalidEmail ? (
           <Banner tone="danger" message={errorMessage(invite.error)} />
         ) : null}
-        <Button submit label={t('parents.family.createInvite')} loading={invite.isPending} />
+        <Button
+          submit
+          iconName="plus"
+          label={t('parents.family.createInvite')}
+          loading={invite.isPending}
+        />
       </Form>
       {invite.data ? <InviteLink url={invite.data.url} expiresAt={invite.data.expiresAt} /> : null}
     </div>

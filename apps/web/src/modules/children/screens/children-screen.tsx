@@ -2,7 +2,7 @@
 
 import type { Child } from '@app/domain';
 import { t } from '@app/i18n';
-import { Button, Dialog, EmptyState, Heading, Surface } from '@app/ui-web';
+import { Banner, Button, Dialog, EmptyState, Heading, Surface } from '@app/ui-web';
 import { useState } from 'react';
 import { errorMessage, Page, QueryState, sharedStyles, useSimpleMode, useToast } from '@/shared';
 import { ChildForm } from '../components/child-form';
@@ -99,22 +99,23 @@ export function ChildrenScreen() {
       <Dialog
         open={archiving !== undefined}
         title={t('parents.children.archiveTitle', { name: archiving?.nickname ?? '' })}
-        description={
-          archive.error ? errorMessage(archive.error) : t('parents.children.archiveDesc')
-        }
+        description={t('parents.children.archiveDesc')}
         onClose={() => setArchiving(undefined)}
         closeLabel={t('common.actions.close')}
         primaryAction={{
           label: t('parents.children.archive'),
           variant: 'primary',
-          disabled: archive.isPending,
+          // Not disabled while asking: that would throw the focus out of the dialog.
+          busy: archive.isPending,
           onPress: () => archiving && !archive.isPending && archive.mutate(archiving.id),
         }}
         secondaryAction={{
           label: t('common.actions.cancel'),
           onPress: () => setArchiving(undefined),
         }}
-      />
+      >
+        {archive.error ? <Banner tone="danger" message={errorMessage(archive.error)} /> : null}
+      </Dialog>
     </Page>
   );
 }

@@ -28,7 +28,6 @@ export function PhotoDialog({
   const focusImageWhenShown = useRef(false);
   const label = t('parents.queue.evidenceTitle', { task: title });
 
-
   // The alert takes the focus when it appears, so the focus stays in the dialog and not on the body.
   useEffect(() => {
     if (failed) alertRef.current?.focus();

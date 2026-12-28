@@ -44,12 +44,7 @@ export function ReturnForm({
           {...(refusal ? { error: refusalText(refusal) } : {})}
         />
         <div className={styles.actions}>
-          <Button
-            submit
-            label={t('parents.queue.returnSend')}
-            loading={pending}
-            disabled={pending}
-          />
+          <Button submit label={t('parents.queue.returnSend')} busy={pending} />
           <Button variant="quiet" label={t('common.actions.cancel')} onPress={onCancel} />
         </div>
       </div>

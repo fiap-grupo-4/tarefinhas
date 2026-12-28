@@ -85,6 +85,7 @@ export function QueueScreen() {
   }
 
   function approveRefs(refs: QueueRef[]) {
+    if (busy) return;
     setNotice(undefined);
     setRowErrors({});
     setOutcomes({});
@@ -133,6 +134,7 @@ export function QueueScreen() {
   }
 
   function returnItem(item: ConfirmationQueueItem, message: string) {
+    if (busy) return;
     setRowErrors({});
     returnTask.mutate(
       { occurrenceId: item.occurrenceId, submittedAt: item.submittedAt, message },
@@ -167,9 +169,10 @@ export function QueueScreen() {
 
   const toggle = (item: ConfirmationQueueItem) => {
     const key = queueRefKey(refOf(item));
-    setSelected((list) =>
-      list.includes(key) ? list.filter((entry) => entry !== key) : [...list, key],
-    );
+    setSelected((list) => {
+      if (list.includes(key)) return list.filter((entry) => entry !== key);
+      return list.length < BATCH_LIMIT ? [...list, key] : list;
+    });
   };
   const selectedRefs = selectedItems.map(refOf);
 
@@ -180,17 +183,24 @@ export function QueueScreen() {
           <p className={sharedStyles.muted}>
             {queue.data ? countNote(items.length) : t('parents.queue.loading')}
           </p>
+          {!simple && items.length > BATCH_LIMIT ? (
+            <p className={sharedStyles.muted}>
+              {t('parents.queue.batchLimit', { count: BATCH_LIMIT })}
+            </p>
+          ) : null}
           {simple || items.length === 0 ? null : (
             <div className={sharedStyles.actions}>
               <Button
                 variant="secondary"
                 label={t('parents.queue.selectAll')}
-                disabled={busy}
-                onPress={() => setSelected(items.map((item) => queueRefKey(refOf(item))))}
+                onPress={() =>
+                  setSelected(items.slice(0, BATCH_LIMIT).map((item) => queueRefKey(refOf(item))))
+                }
               />
               <Button
                 label={t('parents.queue.approveSelected', { count: selectedRefs.length })}
-                disabled={busy || selectedRefs.length === 0}
+                busy={busy}
+                disabled={selectedRefs.length === 0}
                 onPress={() => approveRefs(selectedRefs)}
               />
             </div>
@@ -281,6 +291,9 @@ export function QueueScreen() {
 function refOf(item: ConfirmationQueueItem): QueueRef {
   return { occurrenceId: item.occurrenceId, submittedAt: item.submittedAt };
 }
+
+/** The API refuses a batch with more items than this. */
+const BATCH_LIMIT = 100;
 
 function countNote(count: number) {
   return count === 1 ? t('parents.queue.countNoteOne') : t('parents.queue.countNote', { count });

@@ -73,14 +73,12 @@ export function QueueRow(props: QueueRowProps) {
               variant="secondary"
               label={t('parents.queue.return')}
               accessibilityLabel={t('parents.queue.returnItem', label)}
-              disabled={pending}
               onPress={props.onToggleReturn}
             />
             <Button
               label={t('parents.queue.approve')}
               accessibilityLabel={t('parents.queue.approveItem', label)}
-              loading={approving}
-              disabled={pending}
+              busy={approving}
               onPress={props.onApprove}
             />
           </div>

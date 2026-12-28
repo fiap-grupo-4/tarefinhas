@@ -378,6 +378,39 @@ describe('panel of the week', () => {
     expect(document.activeElement).toBe(error);
   });
 
+  it('keeps the focus on a help answer while it runs, sends it once, and keeps the focus after it fails', async () => {
+    const { backend, tasks, children } = familyWithProgress();
+    backend.activeChildId = children.theo;
+    setStatus(backend, tasks.homework, children.theo, 'PENDING');
+    await createUseCases(backend).help.requestHelp.execute({
+      occurrenceId: occurrenceOf(backend, tasks.homework, children.theo).id,
+    });
+    let calls = 0;
+    let release = () => undefined as void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    backend.help.answer = async () => {
+      calls += 1;
+      await gate;
+      return fail(appError('NETWORK_ERROR', 'offline'));
+    };
+    const view = renderApp(<PanelScreen />, { backend, path: '/painel' });
+    const onMyWay = await screen.findByRole('button', {
+      name: t('parents.panel.onMyWayFor', { task: 'Lição de casa', name: 'Theo' }),
+    });
+    onMyWay.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(calls).toBe(1));
+    expect(onMyWay.hasAttribute('disabled')).toBe(false);
+    expect(document.activeElement).toBe(onMyWay);
+    await view.user.keyboard('{Enter}');
+    expect(calls).toBe(1);
+    release();
+    const error = await screen.findByRole('alert');
+    expect(document.activeElement).toBe(error);
+  });
+
   it('invites to add a child when the family has none', async () => {
     const { backend } = guardianBackend();
     backend.children.clear();

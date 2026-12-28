@@ -213,6 +213,7 @@
     "countNote": "{{count}} confirmações aguardando você. Os pontos só entram quando alguém aprova.",
     "selectAll": "Selecionar todas",
     "approveSelected": "Aprovar selecionadas ({{count}})",
+    "batchLimit": "Para aprovar em lote, selecione até {{count}} de cada vez.",
     "loading": "Carregando as confirmações",
     "selectItem": "Selecionar {{task}} de {{kid}}",
     "approve": "Aprovar",

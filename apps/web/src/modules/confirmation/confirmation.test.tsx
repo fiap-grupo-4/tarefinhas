@@ -230,6 +230,141 @@ describe('confirmation queue', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('keeps the focus on an approval while it runs, sends it once, and keeps the focus after it fails', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    let calls = 0;
+    let release = () => undefined as void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    backend.confirmations.decide = async () => {
+      calls += 1;
+      await gate;
+      return fail(appError('NETWORK_ERROR', 'offline'));
+    };
+    const approve = await screen.findByRole('button', {
+      name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+    });
+    approve.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(calls).toBe(1));
+    expect(approve.hasAttribute('disabled')).toBe(false);
+    expect(document.activeElement).toBe(approve);
+    await view.user.keyboard('{Enter}');
+    expect(calls).toBe(1);
+    release();
+    const error = await screen.findByRole('alert');
+    expect(document.activeElement).toBe(error);
+  });
+
+  it('keeps the focus on a return while it runs, sends it once, and keeps the focus after it fails', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    let calls = 0;
+    let release = () => undefined as void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    backend.confirmations.decide = async (input) => {
+      if (input.decision !== 'RETURN') return fail(appError('NETWORK_ERROR', 'offline'));
+      calls += 1;
+      await gate;
+      return fail(appError('NETWORK_ERROR', 'offline'));
+    };
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.returnItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    await view.user.type(screen.getByLabelText(t('parents.queue.returnLabel')), 'Guarde o lápis');
+    const send = screen.getByRole('button', { name: t('parents.queue.returnSend') });
+    send.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(calls).toBe(1));
+    expect(send.hasAttribute('disabled')).toBe(false);
+    expect(document.activeElement).toBe(send);
+    await view.user.keyboard('{Enter}');
+    expect(calls).toBe(1);
+    release();
+    await screen.findByRole('alert');
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('keeps the focus on a batch while it runs, sends it once, and keeps the focus after it fails', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    await screen.findByRole('button', {
+      name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+    });
+    let calls = 0;
+    let release = () => undefined as void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    backend.confirmations.approveBatch = async () => {
+      calls += 1;
+      await gate;
+      return fail(appError('NETWORK_ERROR', 'offline'));
+    };
+    await view.user.click(screen.getByRole('button', { name: t('parents.queue.selectAll') }));
+    const batch = screen.getByRole('button', {
+      name: t('parents.queue.approveSelected', { count: 2 }),
+    });
+    batch.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(calls).toBe(1));
+    expect(batch.hasAttribute('disabled')).toBe(false);
+    expect(document.activeElement).toBe(batch);
+    await view.user.keyboard('{Enter}');
+    expect(calls).toBe(1);
+    release();
+    await waitFor(() => expect(screen.getByRole('status').textContent).not.toBe(''));
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('selects at most 100 items at once, says so, and keeps a hand-picked 101st out', async () => {
+    const { backend } = familyWithSubmissions();
+    const sample = [...backend.occurrences.values()].find((entry) => entry.status === 'SUBMITTED')!;
+    for (let index = 0; index < 100; index += 1) {
+      backend.occurrences.set(`extra-${index}`, { ...sample, id: `extra-${index}` });
+    }
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.queue.selectAll') }),
+    );
+    expect(
+      screen.getByRole('button', { name: t('parents.queue.approveSelected', { count: 100 }) }),
+    ).toBeTruthy();
+    expect(screen.getByText(t('parents.queue.batchLimit', { count: 100 }))).toBeTruthy();
+    const unchecked = screen
+      .getAllByRole('checkbox')
+      .find((box) => !(box as HTMLInputElement).checked);
+    expect(unchecked).toBeTruthy();
+    await view.user.click(unchecked!);
+    expect(
+      screen.getByRole('button', { name: t('parents.queue.approveSelected', { count: 100 }) }),
+    ).toBeTruthy();
+  });
+
+  it('moves the focus off the row when an approval removes it, never to the body', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const approve = await screen.findByRole('button', {
+      name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+    });
+    approve.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', {
+          name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+        }),
+      ).toBeNull(),
+    );
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
   it('says the outcome is unknown when the server failed after the task left the queue', async () => {
     const { backend, tasks, children } = familyWithSubmissions();
     const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });

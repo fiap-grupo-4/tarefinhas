@@ -28,6 +28,7 @@ export function HelpRequests({ now }: { now: Date }) {
   }, [answer.error]);
 
   function respond(request: HelpRequestSummary, nextAnswer: 'ON_THE_WAY' | 'RESOLVED') {
+    if (answer.isPending) return;
     setMessage(undefined);
     answer.mutate(
       { helpRequestId: request.id, answer: nextAnswer },
@@ -81,7 +82,7 @@ export function HelpRequests({ now }: { now: Date }) {
                           <Button
                             label={t('parents.panel.onMyWay')}
                             accessibilityLabel={t('parents.panel.onMyWayFor', label)}
-                            disabled={answer.isPending}
+                            busy={answer.isPending}
                             onPress={() => respond(request, 'ON_THE_WAY')}
                           />
                         ) : null}
@@ -89,7 +90,7 @@ export function HelpRequests({ now }: { now: Date }) {
                           variant="secondary"
                           label={t('parents.panel.resolved')}
                           accessibilityLabel={t('parents.panel.resolvedFor', label)}
-                          disabled={answer.isPending}
+                          busy={answer.isPending}
                           onPress={() => respond(request, 'RESOLVED')}
                         />
                       </div>

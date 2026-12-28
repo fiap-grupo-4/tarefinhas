@@ -46,9 +46,12 @@ export function useSignUpStep() {
     { enabled: needsChildren },
   );
   const failed = session.isError ? session : children.isError ? children : undefined;
+  const lastStep = session.data ? stepOf(session.data, children.data?.length) : undefined;
   return {
     session: session.data,
-    step: session.data && !failed ? stepOf(session.data, children.data?.length) : undefined,
+    step: failed ? undefined : lastStep,
+    /** What the last answer said, for the screen kept under a failure. */
+    lastStep,
     failure: failed?.error,
     retry: () => failed?.refetch(),
   };

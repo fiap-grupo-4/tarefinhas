@@ -33,10 +33,13 @@ export function FamilyScreen() {
                 {list.map((guardian) => (
                   <li key={guardian.id} className={sharedStyles.identity}>
                     <Avatar name={guardian.displayName} size={40} />
-                    <span>{guardian.displayName}</span>
-                    {guardian.isCurrentUser ? (
-                      <span className={sharedStyles.muted}>({t('parents.family.you')})</span>
-                    ) : null}
+                    {/* One block of text: as two columns, each one broke inside the word. */}
+                    <span>
+                      {guardian.displayName}
+                      {guardian.isCurrentUser ? (
+                        <span className={sharedStyles.muted}> ({t('parents.family.you')})</span>
+                      ) : null}
+                    </span>
                   </li>
                 ))}
               </ul>

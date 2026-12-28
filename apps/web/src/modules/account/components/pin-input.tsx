@@ -1,5 +1,6 @@
 'use client';
 
+import { t } from '@app/i18n';
 import { TextField } from '@app/ui-web';
 
 export function PinInput({
@@ -22,6 +23,7 @@ export function PinInput({
       secureTextEntry
       autoComplete="off"
       required
+      requiredMark={t('common.form.required')}
       {...(error ? { error } : {})}
     />
   );

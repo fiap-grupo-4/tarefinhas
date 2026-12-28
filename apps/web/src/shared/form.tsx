@@ -10,30 +10,45 @@ import styles from './shared.module.css';
 export function Form({ onSubmit, children }: { onSubmit: () => unknown; children: ReactNode }) {
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
-  const [refusals, setRefusals] = useState(0);
+  const awaitingFocus = useRef(false);
+  const [, setAttempts] = useState(0);
 
+  // Every render: a refusal from the server may be shown well after the submit has settled.
   useEffect(() => {
-    if (refusals > 0) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [refusals]);
+    if (!awaitingFocus.current) return;
+    const invalid = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (!invalid) return;
+    awaitingFocus.current = false;
+    invalid.focus();
+  });
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (running.current) return;
     running.current = true;
+    awaitingFocus.current = true;
     const submitted = onSubmit();
-    setRefusals((count) => count + 1);
+    // Renders even when the screen repeats the same message, which alone would render nothing.
+    setAttempts((count) => count + 1);
     try {
       await submitted;
     } catch {
       // The screen shows the failure from the state of its mutation.
     } finally {
       running.current = false;
-      setRefusals((count) => count + 1);
+      setAttempts((count) => count + 1);
     }
   }
 
   return (
-    <form ref={form} className={styles.form} noValidate onSubmit={handleSubmit}>
+    <form
+      ref={form}
+      className={styles.form}
+      noValidate
+      onSubmit={handleSubmit}
+      // Back to typing: a later message must not pull the focus away.
+      onInput={() => (awaitingFocus.current = false)}
+    >
       {children}
     </form>
   );

@@ -48,4 +48,25 @@ describe('TabBar', () => {
     );
     expect(screen.getByText('3')).toBeTruthy();
   });
+
+  it('says what the badge counts', async () => {
+    await render(
+      <TabBar
+        items={[
+          {
+            key: 'queue',
+            label: 'Queue',
+            iconName: 'check',
+            badgeLabel: '3',
+            badgeDescription: 'waiting',
+          },
+        ]}
+        activeKey="queue"
+        onChange={() => {}}
+        accessibilityLabel="Main"
+      />,
+      { wrapper: Wrapper },
+    );
+    expect(screen.getByRole('tab', { name: 'Queue, 3 waiting' })).toBeTruthy();
+  });
 });

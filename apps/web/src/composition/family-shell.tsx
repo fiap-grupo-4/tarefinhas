@@ -4,7 +4,7 @@ import { t } from '@app/i18n';
 import { Button, Dialog, SideNav, TabBar } from '@app/ui-web';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import { sharedStyles, useFamilyRealtime, useSession, useSignOut } from '@/shared';
+import { BrandMark, sharedStyles, useFamilyRealtime, useSession, useSignOut } from '@/shared';
 import styles from './family-shell.module.css';
 import {
   activeDestination,
@@ -12,9 +12,11 @@ import {
   otherDestinations,
   tabDestinations,
 } from './navigation';
+import { useWaitingCount } from './use-waiting-count';
 
 const EXIT = 'exit';
 const MORE = 'more';
+const QUEUE = '/confirmacoes';
 
 export function FamilyShell({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -22,7 +24,26 @@ export function FamilyShell({ children }: { children: ReactNode }) {
   const signOut = useSignOut();
   const session = useSession().data;
   const [moreOpen, setMoreOpen] = useState(false);
-  useFamilyRealtime(session?.status === 'GUARDIAN' ? session.familyId : undefined);
+  const familyId = session?.status === 'GUARDIAN' ? session.familyId : undefined;
+  useFamilyRealtime(familyId);
+  const waiting = useWaitingCount(familyId !== undefined);
+  const counted = t('parents.nav.waitingBadge');
+  const groups = navigationGroups.map((group) => ({
+    ...group,
+    items: group.items.map((item) =>
+      item.key === QUEUE && waiting ? { ...item, count: waiting, countLabel: counted } : item,
+    ),
+  }));
+  // Five items share one narrow row, so the longest name is shortened there.
+  const tabs = tabDestinations.map((item) =>
+    item.key === QUEUE
+      ? {
+          ...item,
+          label: t('parents.nav.queueShort'),
+          ...(waiting ? { badgeLabel: String(waiting), badgeDescription: counted } : {}),
+        }
+      : item,
+  );
 
   const exit = { key: EXIT, label: t('parents.nav.exit'), iconName: 'log-out' as const };
   const active = activeDestination(path);
@@ -42,7 +63,12 @@ export function FamilyShell({ children }: { children: ReactNode }) {
       </a>
       <div className={styles.side}>
         <SideNav
-          groups={[...navigationGroups, { key: 'session', items: [exit] }]}
+          header={
+            <div className={styles.brand}>
+              <BrandMark />
+            </div>
+          }
+          groups={[...groups, { key: 'session', items: [exit] }]}
           activeKey={active}
           onChange={open}
           accessibilityLabel={t('parents.shell.menu')}
@@ -53,10 +79,7 @@ export function FamilyShell({ children }: { children: ReactNode }) {
       </main>
       <div className={styles.tabs}>
         <TabBar
-          items={[
-            ...tabDestinations,
-            { key: MORE, label: t('parents.nav.more'), iconName: 'menu' },
-          ]}
+          items={[...tabs, { key: MORE, label: t('parents.nav.more'), iconName: 'menu' }]}
           activeKey={activeTab}
           onChange={open}
           accessibilityLabel={t('parents.shell.tabs')}

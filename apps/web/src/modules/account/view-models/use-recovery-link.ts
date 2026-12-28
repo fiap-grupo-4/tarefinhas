@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { unwrap, useRefreshSession, useUseCases } from '@/shared';
 
-const carriesLink = /[?&#](code|error|error_code)=/;
+// Tokens in the fragment are of no use here, and must not stay in the address either.
+const carriesLink = /[?&#](code|error|error_code|access_token|refresh_token)=/;
 
 /**
  * Hands the recovery link of the address over, once. The link works a single time, so it leaves the
@@ -27,7 +28,8 @@ export function useRecoveryLink() {
       opening.current = unwrap(useCases.account.openRecoverySession.execute({ url: link })).then(
         refreshSession,
       );
-      window.history.replaceState(window.history.state, '', window.location.pathname);
+      // Not the current state: Next marks its own and then keeps its copy of the old address.
+      window.history.replaceState(null, '', window.location.pathname);
     }
     opening.current.then(
       () => listening && setState({ pending: false }),

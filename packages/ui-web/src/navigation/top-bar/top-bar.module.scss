@@ -19,14 +19,12 @@
 
 .title {
   margin: 0;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--color-text-default);
   font-family: var(--font-family-heading);
   font-size: var(--font-size-title);
   font-weight: var(--font-weight-black);
   line-height: var(--line-height-title);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .actions {

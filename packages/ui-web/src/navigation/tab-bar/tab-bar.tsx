@@ -18,7 +18,17 @@ export function TabBar({ items, activeKey, onChange, accessibilityLabel, testID 
           >
             <span className={styles.iconWrap}>
               <Icon name={item.iconName as IconName} />
-              {item.badgeLabel ? <span className={styles.badge}>{item.badgeLabel}</span> : null}
+              {item.badgeLabel ? (
+                <span className={styles.badge}>
+                  {item.badgeLabel}
+                  {item.badgeDescription ? (
+                    <>
+                      {' '}
+                      <span className={styles.srOnly}>{item.badgeDescription}</span>
+                    </>
+                  ) : null}
+                </span>
+              ) : null}
             </span>
             <span className={styles.label}>{item.label}</span>
           </button>

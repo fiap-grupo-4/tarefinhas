@@ -1,6 +1,7 @@
 .row {
   display: inline-grid;
   place-items: center;
+  align-self: flex-start;
   min-width: var(--touch-min);
   min-height: var(--touch-min);
 }

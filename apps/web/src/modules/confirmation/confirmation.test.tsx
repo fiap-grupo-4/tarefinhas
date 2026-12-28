@@ -290,6 +290,31 @@ describe('confirmation queue', () => {
     await waitFor(() => expect(reads).toBeGreaterThan(0));
   });
 
+  it('retries the photo link once on its own, then says it failed and offers to try again', async () => {
+    const { backend, tasks, children } = familyWithSubmissions();
+    submit(backend, tasks.tidyRoom, children.lia, { evidencePath: 'lia/room.jpg' });
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    await view.user.click(
+      await screen.findByRole('button', { name: new RegExp(t('parents.queue.seePhoto')) }),
+    );
+    let reads = 0;
+    const queue = backend.confirmations.queue;
+    backend.confirmations.queue = (options) => {
+      reads += 1;
+      return queue(options);
+    };
+    fireEvent.error(within(screen.getByRole('dialog')).getByRole('img'));
+    await waitFor(() => expect(reads).toBe(1));
+    fireEvent.error(within(screen.getByRole('dialog')).getByRole('img'));
+    expect(await screen.findByText(t('parents.queue.photoUnavailable'))).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(reads).toBe(1);
+    await view.user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('common.actions.tryAgain') }),
+    );
+    await waitFor(() => expect(reads).toBe(2));
+  });
+
   it('names an item of the batch that the server gave no answer for', async () => {
     const { backend, children, tasks, theoId } = familyWithSubmissions();
     submit(backend, tasks.tidyRoom, children.lia);

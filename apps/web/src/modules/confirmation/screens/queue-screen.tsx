@@ -63,6 +63,15 @@ export function QueueScreen() {
     approve.isPending ? (approve.variables ?? []).map((ref) => ref.occurrenceId) : [],
   );
 
+  /** Asks for a fresh photo link; the photo closes when the item has no evidence any more. */
+  async function refreshPhoto() {
+    const fresh = await queue.refetch();
+    const stillHasPhoto = fresh.data?.some(
+      (item) => item.occurrenceId === photoId && item.evidenceUrl,
+    );
+    if (!stillHasPhoto) setPhotoId(undefined);
+  }
+
   function approveRefs(refs: QueueRef[]) {
     setNotice(undefined);
     setRowErrors({});
@@ -238,7 +247,7 @@ export function QueueScreen() {
           title={photo.title}
           url={photo.evidenceUrl}
           onClose={() => setPhotoId(undefined)}
-          onExpired={() => void queue.refetch()}
+          onRefresh={refreshPhoto}
         />
       ) : null}
     </Page>

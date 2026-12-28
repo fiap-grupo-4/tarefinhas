@@ -241,6 +241,7 @@
     "alreadyOne": "1 já estava aprovada por outro responsável.",
     "alreadyMany": "{{count}} já estavam aprovadas por outro responsável.",
     "batchFailed": "Não foi possível aprovar: {{tasks}}. Tente de novo.",
+    "photoUnavailable": "A foto não abriu. Tente de novo.",
     "returnTooLong": "Use até {{max}} caracteres.",
     "previous": "Anterior",
     "seePhotoOf": "Ver foto de {{task}}, {{kid}}",

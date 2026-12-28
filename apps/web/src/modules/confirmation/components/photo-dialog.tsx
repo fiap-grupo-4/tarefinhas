@@ -26,21 +26,29 @@ export function PhotoDialog({
   const [attempt, setAttempt] = useState(0);
   const alertRef = useRef<HTMLDivElement>(null);
   const focusImageWhenShown = useRef(false);
+  const latestTitle = useRef(title);
   const label = t('parents.queue.evidenceTitle', { task: title });
+
+  useEffect(() => {
+    latestTitle.current = title;
+  }, [title]);
 
   // The alert takes the focus when it appears, so the focus stays in the dialog and not on the body.
   useEffect(() => {
     if (failed) alertRef.current?.focus();
   }, [failed]);
 
-  function handleError() {
+  async function handleError() {
     if (autoRetried) {
       setFailed(true);
       return;
     }
     setAutoRetried(true);
+    const requestedFor = title;
+    await onRefresh();
+    // The dialog moved to another photo while the link was read: this answer no longer applies.
+    if (latestTitle.current !== requestedFor) return;
     setAttempt((count) => count + 1);
-    void onRefresh();
   }
 
   async function tryAgain() {

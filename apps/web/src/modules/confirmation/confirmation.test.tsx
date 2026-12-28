@@ -463,6 +463,36 @@ describe('confirmation queue', () => {
     await waitFor(() => expect(document.activeElement).toBe(image));
   });
 
+  it('mounts the new image only after the fresh link has arrived', async () => {
+    const { backend, tasks, children } = familyWithSubmissions();
+    submit(backend, tasks.tidyRoom, children.lia, { evidencePath: 'lia/room.jpg' });
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    await view.user.click(
+      await screen.findByRole('button', { name: new RegExp(t('parents.queue.seePhoto')) }),
+    );
+    let reads = 0;
+    let release = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const queue = backend.confirmations.queue;
+    backend.confirmations.queue = async (options) => {
+      reads += 1;
+      await gate;
+      return queue(options);
+    };
+    const first = within(screen.getByRole('dialog')).getByRole('img');
+    fireEvent.error(first);
+    await waitFor(() => expect(reads).toBe(1));
+    // The refetch is still pending: the broken link must not be replaced by a remount yet.
+    expect(within(screen.getByRole('dialog')).getByRole('img')).toBe(first);
+    release();
+    await waitFor(() =>
+      expect(within(screen.getByRole('dialog')).getByRole('img')).not.toBe(first),
+    );
+    expect(screen.queryByText(t('parents.queue.photoUnavailable'))).toBeNull();
+  });
+
   it('says a failed task that already left the queue, and does not ask to try it again', async () => {
     const { backend, theoId } = familyWithSubmissions();
     const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });

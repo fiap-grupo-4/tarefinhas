@@ -464,6 +464,7 @@ export class InMemoryBackend {
       this.tasks.clear();
       this.occurrences.clear();
       this.ledger.length = 0;
+      this.guardians.length = 0;
       return ok(undefined);
     },
   };
@@ -1117,6 +1118,9 @@ export class InMemoryBackend {
       this.cachedPreferences.get(`${profile.profileType}:${profile.profileId}`),
     write: async (profile, preferences) => {
       this.cachedPreferences.set(`${profile.profileType}:${profile.profileId}`, preferences);
+    },
+    clear: async () => {
+      this.cachedPreferences.clear();
     },
   };
 

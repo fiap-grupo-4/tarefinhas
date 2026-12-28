@@ -173,6 +173,24 @@ describe('Invites', () => {
   });
 });
 
+describe('children preferences kept on this device', () => {
+  it('are cleared when the guardian signs out', async () => {
+    const { backend } = createSampleFamily({ clock });
+    backend.cachedPreferences.set('CHILD:child-1', { theme: 'dark' } as never);
+    const useCases = createUseCases(backend);
+    expect((await useCases.account.signOut.execute()).success).toBe(true);
+    expect(backend.cachedPreferences.size).toBe(0);
+  });
+
+  it('are cleared when the family is deleted', async () => {
+    const { backend } = createSampleFamily({ clock });
+    backend.cachedPreferences.set('CHILD:child-1', { theme: 'dark' } as never);
+    const useCases = createUseCases(backend);
+    await useCases.account.deleteFamily.execute({ pin: '1234', confirmation: true });
+    expect(backend.cachedPreferences.size).toBe(0);
+  });
+});
+
 describe('DeleteFamily', () => {
   it('requires confirmation and the guardian PIN', async () => {
     const { backend } = createSampleFamily({ clock });

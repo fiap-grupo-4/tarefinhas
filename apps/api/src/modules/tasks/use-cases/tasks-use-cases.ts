@@ -227,7 +227,12 @@ export function createTasksUseCases(deps: TasksUseCaseDeps) {
         }
         const today = await familyToday(tasks, guardian.familyId);
         const existing = await tasks.listTaskOccurrences(taskId, today);
-        const changes = applyTaskChangeToOccurrences(aggregate.task, existing, today);
+        const changes = applyTaskChangeToOccurrences(
+          aggregate.task,
+          existing,
+          today,
+          aggregate.childIds,
+        );
         await tasks.updateOccurrenceSnapshots(changes.update);
         await tasks.deleteOccurrences(changes.remove);
 

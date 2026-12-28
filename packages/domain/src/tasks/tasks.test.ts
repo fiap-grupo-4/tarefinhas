@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Points } from '../shared';
+import { weekdayOf, type Points } from '../shared';
 import {
   applyTaskChangeToOccurrences,
   archiveTask,
@@ -171,7 +171,7 @@ describe('Task editing (RN-13, RN-14)', () => {
       buildOccurrence({ id: 'started', status: 'IN_PROGRESS' }),
       buildOccurrence({ id: 'approved', status: 'APPROVED' }),
     ];
-    const plan = applyTaskChangeToOccurrences(task, occurrences, '2026-12-16');
+    const plan = applyTaskChangeToOccurrences(task, occurrences, '2026-12-16', [childA]);
     expect(plan.update.map((occurrence) => occurrence.id)).toEqual(['future']);
     expect(plan.update[0]).toMatchObject({
       titleSnapshot: 'Escovar bem os dentes',
@@ -180,11 +180,51 @@ describe('Task editing (RN-13, RN-14)', () => {
     expect(plan.remove).toEqual([]);
   });
 
+  it('removes future pending occurrences that the new recurrence no longer produces', () => {
+    const task = buildTask({ recurrence: { type: 'WEEKLY', weekday: weekdayOf('2026-12-18') } });
+    const plan = applyTaskChangeToOccurrences(
+      task,
+      [
+        buildOccurrence({ id: 'off-day', day: '2026-12-17' }),
+        buildOccurrence({ id: 'on-day', day: '2026-12-18' }),
+      ],
+      '2026-12-16',
+      [childA],
+    );
+    expect(plan.remove).toEqual(['off-day']);
+    expect(plan.update.map((occurrence) => occurrence.id)).toEqual(['on-day']);
+  });
+
+  it('removes future pending occurrences of a child who is no longer assigned', () => {
+    const plan = applyTaskChangeToOccurrences(
+      buildTask(),
+      [buildOccurrence({ id: 'removed-child', childId: childB })],
+      '2026-12-16',
+      [childA],
+    );
+    expect(plan).toEqual({ update: [], remove: ['removed-child'] });
+  });
+
+  it('keeps started occurrences, today included, even when they no longer match', () => {
+    const task = buildTask({ recurrence: { type: 'WEEKLY', weekday: weekdayOf('2026-12-18') } });
+    const plan = applyTaskChangeToOccurrences(
+      task,
+      [
+        buildOccurrence({ id: 'started-later', day: '2026-12-17', currentStep: 1 }),
+        buildOccurrence({ id: 'started-today', day: '2026-12-16', status: 'IN_PROGRESS' }),
+      ],
+      '2026-12-16',
+      [childA],
+    );
+    expect(plan).toEqual({ update: [], remove: [] });
+  });
+
   it('removes future not started occurrences when archived', () => {
     const plan = applyTaskChangeToOccurrences(
       archiveTask(buildTask()),
       [buildOccurrence({ id: 'future' }), buildOccurrence({ id: 'approved', status: 'APPROVED' })],
       '2026-12-16',
+      [childA],
     );
     expect(plan).toEqual({ update: [], remove: ['future'] });
   });

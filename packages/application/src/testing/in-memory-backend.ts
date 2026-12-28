@@ -47,6 +47,7 @@ import {
 import type {
   AccountGateway,
   ActiveChildStore,
+  RecoverySessionStore,
   AuthGateway,
   AuthUser,
   FamilyGateway,
@@ -214,6 +215,15 @@ export class InMemoryBackend {
   readonly ids: IdGenerator = { next: () => this.uuid() };
   readonly idempotencyKeys: IdempotencyKeyFactory = { create: () => `key-${this.uuid()}` };
 
+  private recoveryUserId: string | undefined;
+
+  readonly recovery: RecoverySessionStore = {
+    get: async () => this.recoveryUserId,
+    set: async (userId) => {
+      this.recoveryUserId = userId;
+    },
+  };
+
   readonly activeChild: ActiveChildStore = {
     get: async () => this.activeChildId,
     set: async (childId) => {
@@ -255,19 +265,26 @@ export class InMemoryBackend {
       if (user) {
         const token = this.uuid();
         this.recoveryTokens.set(token, user.id);
-        this.lastRecoveryUrl = `${redirectTo ?? 'http://localhost:3000'}#access_token=${token}&type=recovery`;
+        this.lastRecoveryUrl = `${redirectTo ?? 'http://localhost:3000'}?code=${token}`;
       }
       return ok(undefined);
     },
     sessionFromRecoveryUrl: async (url) => {
-      const token = /[#&]access_token=([^&]+)&type=recovery/.exec(url)?.[1] ?? '';
-      const user = this.users.get(this.recoveryTokens.get(token) ?? '');
-      if (!user) {
-        return url.includes('error_code=otp_expired')
-          ? fail(appError('RECOVERY_LINK_EXPIRED', 'The recovery link has expired'))
-          : fail(appError('RECOVERY_LINK_INVALID', 'This is not a valid recovery link'));
+      if (url.includes('error_code=otp_expired')) {
+        return fail(appError('RECOVERY_LINK_EXPIRED', 'The recovery link has expired'));
       }
-      this.recoveryTokens.delete(token);
+      const code = /[?&]code=([^&#]+)/.exec(url)?.[1];
+      if (!code) {
+        return fail(appError('RECOVERY_LINK_INVALID', 'This is not a valid recovery link'));
+      }
+      // As on a real device: only a code asked for here, and not used yet, can be exchanged.
+      const user = this.users.get(this.recoveryTokens.get(code) ?? '');
+      if (!user) {
+        return fail(
+          appError('RECOVERY_LINK_OTHER_DEVICE', 'The link was not requested on this device'),
+        );
+      }
+      this.recoveryTokens.delete(code);
       this.currentUserId = user.id;
       return ok({ id: user.id, email: user.email, isAnonymous: false });
     },

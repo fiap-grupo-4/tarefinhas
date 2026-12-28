@@ -35,45 +35,66 @@ describe('SupabaseAuthGateway password recovery', () => {
 });
 
 describe('SupabaseAuthGateway recovery link', () => {
-  const tokens = 'access_token=a.b.c&expires_in=3600&refresh_token=r1&token_type=bearer';
-  const link = `http://localhost:3000/reset-password#${tokens}&type=recovery`;
+  const page = 'http://localhost:3000/reset-password';
   const user = { id: 'user-1', email: 'ana@demo.dev' };
+  const exchanged = { data: { user, redirectType: 'recovery' }, error: null };
+  const failure = (error: { name: string; code?: string }) => ({
+    data: { user: null },
+    error: { message: 'x', ...error },
+  });
 
-  it('turns the tokens of the link into a session', async () => {
-    const setSession = vi.fn().mockResolvedValue({ data: { user }, error: null });
-    const result = await gateway({ setSession }).sessionFromRecoveryUrl(link);
-    expect(setSession).toHaveBeenCalledWith({ access_token: 'a.b.c', refresh_token: 'r1' });
-    expect(result).toEqual({ success: true, data: { ...user, isAnonymous: false } });
+  it('exchanges the code of the link, once even when asked twice at a time', async () => {
+    const exchangeCodeForSession = vi.fn().mockResolvedValue(exchanged);
+    const auth = gateway({ exchangeCodeForSession });
+    const url = `${page}?code=abc-123`;
+    const results = await Promise.all([
+      auth.sessionFromRecoveryUrl(url),
+      auth.sessionFromRecoveryUrl(url),
+    ]);
+    expect(exchangeCodeForSession.mock.calls).toEqual([['abc-123']]);
+    expect(results).toEqual(
+      Array(2).fill({ success: true, data: { ...user, isAnonymous: false } }),
+    );
   });
 
   it.each([
     ['#error=access_denied&error_code=otp_expired&error_description=x', 'RECOVERY_LINK_EXPIRED'],
     ['?error=access_denied&error_code=otp_expired', 'RECOVERY_LINK_EXPIRED'],
-    ['#error=server_error', 'RECOVERY_LINK_INVALID'],
-    [`#${tokens}&type=magiclink`, 'RECOVERY_LINK_INVALID'],
-    ['#type=recovery&access_token=%E0%A4%A', 'RECOVERY_LINK_INVALID'],
+    ['?code=abc&error=server_error', 'RECOVERY_LINK_INVALID'],
+    ['#access_token=a.b.c&refresh_token=r1&type=recovery', 'RECOVERY_LINK_INVALID'],
+    ['?code=%E0%A4%A', 'RECOVERY_LINK_INVALID'],
     ['', 'RECOVERY_LINK_INVALID'],
   ])('refuses %s without touching the session', async (suffix, code) => {
-    const setSession = vi.fn();
-    const result = await gateway({ setSession }).sessionFromRecoveryUrl(
-      `http://localhost:3000/reset-password${suffix}`,
-    );
+    const exchangeCodeForSession = vi.fn();
+    const result = await gateway({ exchangeCodeForSession }).sessionFromRecoveryUrl(page + suffix);
     expect(result).toMatchObject({ success: false, error: { code } });
-    expect(setSession).not.toHaveBeenCalled();
+    expect(exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
-  it('tells a refused token apart from an unreachable server', async () => {
-    for (const [name, code] of [
-      ['AuthApiError', 'RECOVERY_LINK_INVALID'],
-      ['AuthRetryableFetchError', 'REMOTE_ERROR'],
-    ]) {
-      const setSession = vi
-        .fn()
-        .mockResolvedValue({ data: { user: null }, error: { name, message: 'x' } });
-      expect(await gateway({ setSession }).sessionFromRecoveryUrl(link)).toMatchObject({
-        success: false,
-        error: { code },
-      });
-    }
+  it.each([
+    [{ name: 'AuthPKCECodeVerifierMissingError' }, 'RECOVERY_LINK_OTHER_DEVICE'],
+    [{ name: 'AuthApiError', code: 'bad_code_verifier' }, 'RECOVERY_LINK_OTHER_DEVICE'],
+    [{ name: 'AuthApiError', code: 'flow_state_not_found' }, 'RECOVERY_LINK_EXPIRED'],
+    [{ name: 'AuthApiError', code: 'flow_state_expired' }, 'RECOVERY_LINK_EXPIRED'],
+    [{ name: 'AuthApiError', code: 'validation_failed' }, 'RECOVERY_LINK_INVALID'],
+    [{ name: 'AuthRetryableFetchError' }, 'REMOTE_ERROR'],
+  ])('maps %o to %s', async (error, code) => {
+    const exchangeCodeForSession = vi.fn().mockResolvedValue(failure(error));
+    const result = await gateway({ exchangeCodeForSession }).sessionFromRecoveryUrl(
+      `${page}?code=abc`,
+    );
+    expect(result).toMatchObject({ success: false, error: { code } });
+  });
+
+  it('refuses a code that did not come from a recovery request', async () => {
+    const exchangeCodeForSession = vi
+      .fn()
+      .mockResolvedValue({ data: { user, redirectType: null }, error: null });
+    const signOut = vi.fn().mockResolvedValue({ error: null });
+    const result = await gateway({ exchangeCodeForSession, signOut }).sessionFromRecoveryUrl(
+      `${page}?code=abc`,
+    );
+    expect(result).toMatchObject({ success: false, error: { code: 'RECOVERY_LINK_INVALID' } });
+    expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
   });
 });

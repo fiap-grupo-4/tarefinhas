@@ -74,7 +74,13 @@ import {
   SubmitOccurrence,
   UpdateTask,
 } from '../tasks';
-import type { AccountGateway, ActiveChildStore, AuthGateway, FamilyGateway } from '../account';
+import type {
+  AccountGateway,
+  ActiveChildStore,
+  AuthGateway,
+  FamilyGateway,
+  RecoverySessionStore,
+} from '../account';
 import type {
   FamilyEventsChannel,
   DigestScheduleRepository,
@@ -103,6 +109,7 @@ export interface Ports {
   families: FamilyGateway;
   account: AccountGateway;
   activeChild: ActiveChildStore;
+  recovery: RecoverySessionStore;
   childRepository: ChildRepository;
   taskRepository: TaskRepository;
   commands: OccurrenceCommandGateway;
@@ -160,9 +167,17 @@ export function createUseCases(backend: Ports) {
       cancelInvite: new CancelInvite(backend.account),
       acceptInvite: new AcceptInvite(backend.account),
       listGuardians: new ListGuardians(backend.families),
-      getCurrentSession: new GetCurrentSession({ auth: backend.auth, families: backend.families }),
-      updatePassword: new UpdatePassword(backend.auth),
-      openRecoverySession: new OpenRecoverySession(backend.auth),
+      getCurrentSession: new GetCurrentSession({
+        auth: backend.auth,
+        families: backend.families,
+        recovery: backend.recovery,
+      }),
+      updatePassword: new UpdatePassword({ auth: backend.auth, recovery: backend.recovery }),
+      openRecoverySession: new OpenRecoverySession({
+        auth: backend.auth,
+        activeChild: backend.activeChild,
+        recovery: backend.recovery,
+      }),
       deleteFamily: new DeleteFamily({ account: backend.account, auth: backend.auth }),
     },
     children: {

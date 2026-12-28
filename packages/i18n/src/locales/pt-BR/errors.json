@@ -57,5 +57,6 @@
   "EMAIL_ALREADY_REGISTERED": "Este e-mail já tem uma conta. Entre ou recupere a senha.",
   "ANONYMOUS_SIGN_IN_DISABLED": "Não é possível conectar este aparelho agora. Tente novamente mais tarde.",
   "TERMS_REQUIRED": "É preciso aceitar o consentimento para criar a conta.",
-  "CONFIRMATION_REQUIRED": "Confirme a exclusão para continuar."
+  "CONFIRMATION_REQUIRED": "Confirme a exclusão para continuar.",
+  "RECOVERY_LINK_OTHER_DEVICE": "Abra o link no mesmo aparelho e navegador em que pediu a nova senha, ou peça um novo link aqui."
 }

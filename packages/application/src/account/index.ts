@@ -10,6 +10,7 @@ export type {
   GuardianSummary,
   InviteStatus,
   InviteSummary,
+  RecoverySessionStore,
 } from './ports';
 export {
   AcceptInvite,

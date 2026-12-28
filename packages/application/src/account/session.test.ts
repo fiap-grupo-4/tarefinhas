@@ -118,19 +118,40 @@ describe('OpenRecoverySession', () => {
     expect(updated.success).toBe(true);
   });
 
-  it('refuses a used link and anything that is not a recovery link', async () => {
+  it('is reported as a recovery session until the password changes', async () => {
     const { useCases, url } = await setup();
     await useCases.account.openRecoverySession.execute({ url });
-    for (const link of [url, redirectTo, '']) {
+    const during = await useCases.account.getCurrentSession.execute();
+    expect(during.success && during.data.status).toBe('PASSWORD_RECOVERY');
+    await useCases.account.updatePassword.execute({ password: 'brand-new-pass' });
+    const after = await useCases.account.getCurrentSession.execute();
+    expect(after.success && after.data.status).toBe('GUARDIAN');
+  });
+
+  it('leaves child mode only when the link opens', async () => {
+    const { backend, useCases, url } = await setup();
+    await backend.activeChild.set('child-1');
+    await useCases.account.openRecoverySession.execute({ url: redirectTo });
+    expect(await backend.activeChild.get()).toBe('child-1');
+    await useCases.account.openRecoverySession.execute({ url });
+    expect(await backend.activeChild.get()).toBeUndefined();
+  });
+
+  it('refuses what this device did not ask for and what is not a recovery link', async () => {
+    const { useCases, url } = await setup();
+    await useCases.account.openRecoverySession.execute({ url });
+    for (const [link, code] of [
+      // A used code, or someone else's: there is no verifier for it here.
+      [url, 'RECOVERY_LINK_OTHER_DEVICE'],
+      [`${redirectTo}?code=forged`, 'RECOVERY_LINK_OTHER_DEVICE'],
+      [`${redirectTo}#access_token=a&refresh_token=b&type=recovery`, 'RECOVERY_LINK_INVALID'],
+      [redirectTo, 'RECOVERY_LINK_INVALID'],
+      [`${redirectTo}#error=access_denied&error_code=otp_expired`, 'RECOVERY_LINK_EXPIRED'],
+    ] as const) {
       expect(await useCases.account.openRecoverySession.execute({ url: link })).toMatchObject({
         success: false,
-        error: { code: 'RECOVERY_LINK_INVALID' },
+        error: { code },
       });
     }
-    expect(
-      await useCases.account.openRecoverySession.execute({
-        url: `${redirectTo}#error=access_denied&error_code=otp_expired`,
-      }),
-    ).toMatchObject({ success: false, error: { code: 'RECOVERY_LINK_EXPIRED' } });
   });
 });

@@ -17,10 +17,8 @@ function parameters(url: string): Map<string, string> {
   return new Map(entries);
 }
 
-/** Reads what the implicit flow appends to the redirect URL: the tokens or an error. */
-export function readRecoveryUrl(
-  url: string,
-): AppResult<{ access_token: string; refresh_token: string }> {
+/** Reads what the PKCE flow appends to the redirect URL: a one-time code or an error. */
+export function readRecoveryUrl(url: string): AppResult<string> {
   let found: Map<string, string>;
   try {
     found = parameters(url);
@@ -30,11 +28,7 @@ export function readRecoveryUrl(
   if (found.get('error_code') === 'otp_expired') {
     return fail(appError('RECOVERY_LINK_EXPIRED', 'The recovery link has expired or was used'));
   }
-  const access_token = found.get('access_token');
-  const refresh_token = found.get('refresh_token');
-  // Only a recovery link may open a session this way.
-  if (found.has('error') || found.get('type') !== 'recovery' || !access_token || !refresh_token) {
-    return invalidRecoveryLink();
-  }
-  return ok({ access_token, refresh_token });
+  const code = found.get('code');
+  // Tokens in the URL are never accepted.
+  return found.has('error') || !code ? invalidRecoveryLink() : ok(code);
 }

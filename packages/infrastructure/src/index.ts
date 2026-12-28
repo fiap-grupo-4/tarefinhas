@@ -6,6 +6,7 @@ import {
   createMemoryStorage,
   createRuntimeDependencies,
   LocalActiveChildStore,
+  LocalRecoverySessionStore,
   LocalPreferencesCache,
   type KeyValueStorage,
 } from './account';
@@ -46,6 +47,7 @@ export function createRemotePorts(options: RemotePortsOptions): Ports {
     families: new SupabaseFamilyGateway(supabase),
     account: new ApiAccountGateway(api),
     activeChild: new LocalActiveChildStore(storage),
+    recovery: new LocalRecoverySessionStore(storage),
     childRepository: new SupabaseChildRepository(supabase),
     taskRepository: new SupabaseTaskRepository(supabase),
     commands: new ApiOccurrenceCommandGateway(api),
@@ -104,6 +106,7 @@ export {
   createMemoryStorage,
   createRuntimeDependencies,
   LocalActiveChildStore,
+  LocalRecoverySessionStore,
   LocalPreferencesCache,
   type KeyValueStorage,
 } from './account/device-stores';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SupabaseAuthGateway } from './account';
+import { createMemoryStorage, SupabaseAuthGateway, type KeyValueStorage } from './account';
 import { createSupabaseClient } from './supabase';
 
 declare const process: { env: Record<string, string | undefined> };
@@ -8,12 +8,13 @@ declare const process: { env: Record<string, string | undefined> };
 const MAILBOX = 'http://127.0.0.1:54324/api/v1';
 const REDIRECT_TO = 'http://localhost:3000/reset-password';
 
-function gateway() {
+// Each call is a fresh client. Passing the same storage is the same browser after a reload.
+function gateway(storage: KeyValueStorage = createMemoryStorage()) {
   return new SupabaseAuthGateway(
     createSupabaseClient({
       url: process.env.SUPABASE_URL as string,
       publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY as string,
-      persistSession: false,
+      storage,
     }),
   );
 }
@@ -40,28 +41,62 @@ async function follow(link: string): Promise<string> {
   return response.headers.get('location') ?? '';
 }
 
+async function requestRecovery(storage: KeyValueStorage) {
+  const email = `recovery-${Date.now()}-${Math.floor(Math.random() * 1e6)}@test.dev`;
+  const signedUp = await gateway().signUp({ email, password: 'first-password' });
+  expect(signedUp.success).toBe(true);
+  expect((await gateway(storage).requestPasswordReset(email, REDIRECT_TO)).success).toBe(true);
+  const link = await recoveryLinkFor(email);
+  return { email, link, landed: await follow(link) };
+}
+
 describe('Password recovery against the local stack', () => {
   it('signs in from the emailed link once and changes the password', async () => {
-    const email = `recovery-${Date.now()}@test.dev`;
-    const signedUp = await gateway().signUp({ email, password: 'first-password' });
-    expect(signedUp.success).toBe(true);
-    expect((await gateway().requestPasswordReset(email, REDIRECT_TO)).success).toBe(true);
+    const browser = createMemoryStorage();
+    const { email, link, landed } = await requestRecovery(browser);
+    expect(landed.startsWith(`${REDIRECT_TO}?code=`)).toBe(true);
+    expect(landed).not.toContain('access_token');
 
-    const link = await recoveryLinkFor(email);
-    const landed = await follow(link);
-    expect(landed.startsWith(`${REDIRECT_TO}#`)).toBe(true);
-
-    const browser = gateway();
-    expect(await browser.sessionFromRecoveryUrl(landed)).toMatchObject({
+    const reloaded = gateway(browser);
+    // What the app does on load, signed out, must not discard the pending verifier.
+    expect(await reloaded.currentUser()).toEqual({ success: true, data: undefined });
+    expect(await reloaded.sessionFromRecoveryUrl(landed)).toMatchObject({
       success: true,
       data: { email },
     });
-    expect((await browser.updatePassword('second-password')).success).toBe(true);
+    expect((await reloaded.updatePassword('second-password')).success).toBe(true);
     expect((await gateway().signIn({ email, password: 'second-password' })).success).toBe(true);
 
-    expect(await gateway().sessionFromRecoveryUrl(await follow(link))).toMatchObject({
+    expect(await gateway(browser).sessionFromRecoveryUrl(await follow(link))).toMatchObject({
       success: false,
       error: { code: 'RECOVERY_LINK_EXPIRED' },
+    });
+  });
+
+  it('cannot be opened elsewhere and leaves the session there alone', async () => {
+    const { landed } = await requestRecovery(createMemoryStorage());
+    const victim = gateway();
+    const email = `victim-${Date.now()}@test.dev`;
+    expect((await victim.signUp({ email, password: 'victim-password' })).success).toBe(true);
+
+    expect(await victim.sessionFromRecoveryUrl(landed)).toMatchObject({
+      success: false,
+      error: { code: 'RECOVERY_LINK_OTHER_DEVICE' },
+    });
+    // Also with a recovery of the own pending, whose verifier does not match.
+    await victim.requestPasswordReset(email, REDIRECT_TO);
+    expect(await victim.sessionFromRecoveryUrl(landed)).toMatchObject({
+      success: false,
+      error: { code: 'RECOVERY_LINK_OTHER_DEVICE' },
+    });
+    expect(await victim.currentUser()).toMatchObject({ success: true, data: { email } });
+  });
+
+  it('keeps anonymous sign-in working', async () => {
+    const auth = gateway();
+    expect(await auth.signInAnonymously()).toMatchObject({
+      success: true,
+      data: { isAnonymous: true },
     });
   });
 });

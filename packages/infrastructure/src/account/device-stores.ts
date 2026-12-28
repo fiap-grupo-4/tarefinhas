@@ -1,4 +1,9 @@
-import type { ActiveChildStore, PreferencesCache, ProfileRef } from '@app/application';
+import type {
+  ActiveChildStore,
+  PreferencesCache,
+  ProfileRef,
+  RecoverySessionStore,
+} from '@app/application';
 import { preferencesSchema, type Preferences } from '@app/domain';
 
 export interface KeyValueStorage {
@@ -17,6 +22,7 @@ export function createMemoryStorage(): KeyValueStorage {
 }
 
 const ACTIVE_CHILD_KEY = 'tarefinhas.activeChildId';
+const RECOVERY_USER_KEY = 'tarefinhas.recoveryUserId';
 const PREFERENCES_PREFIX = 'tarefinhas.preferences.';
 
 export class LocalActiveChildStore implements ActiveChildStore {
@@ -31,6 +37,19 @@ export class LocalActiveChildStore implements ActiveChildStore {
   async set(childId: string | undefined) {
     if (childId === undefined) await this.storage.removeItem(ACTIVE_CHILD_KEY);
     else await this.storage.setItem(ACTIVE_CHILD_KEY, childId);
+  }
+}
+
+export class LocalRecoverySessionStore implements RecoverySessionStore {
+  constructor(private readonly storage: KeyValueStorage) {}
+
+  async get() {
+    return (await this.storage.getItem(RECOVERY_USER_KEY)) ?? undefined;
+  }
+
+  async set(userId: string | undefined) {
+    if (userId === undefined) await this.storage.removeItem(RECOVERY_USER_KEY);
+    else await this.storage.setItem(RECOVERY_USER_KEY, userId);
   }
 }
 

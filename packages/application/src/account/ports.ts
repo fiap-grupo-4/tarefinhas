@@ -14,12 +14,19 @@ export interface AuthGateway {
   requestPasswordReset(email: string, redirectTo?: string): Promise<AppResult<void>>;
   updatePassword(password: string): Promise<AppResult<void>>;
   /**
-   * Signs in with the URL the recovery link landed on. Fails with RECOVERY_LINK_EXPIRED for an
-   * expired or used link and RECOVERY_LINK_INVALID for anything else that is not one.
+   * Signs in with the URL the recovery link landed on. Only the device that asked for the link can
+   * open it (RECOVERY_LINK_OTHER_DEVICE otherwise). Fails with RECOVERY_LINK_EXPIRED for an expired
+   * or used link and RECOVERY_LINK_INVALID for anything else that is not one.
    */
   sessionFromRecoveryUrl(url: string): Promise<AppResult<AuthUser>>;
   /** `undefined` when signed out; a failure when that cannot be told. */
   currentUser(): Promise<AppResult<AuthUser | undefined>>;
+}
+
+/** Remembers on the device which account still has to choose a new password. */
+export interface RecoverySessionStore {
+  get(): Promise<string | undefined>;
+  set(userId: string | undefined): Promise<void>;
 }
 
 export interface GuardianSummary {
@@ -36,6 +43,8 @@ export interface CurrentGuardian {
 
 export type CurrentSession =
   | { status: 'SIGNED_OUT' }
+  /** Signed in from a recovery link: ask for the new password. */
+  | { status: 'PASSWORD_RECOVERY'; user: AuthUser }
   | { status: 'NO_FAMILY'; user: AuthUser }
   | ({ status: 'GUARDIAN'; user: AuthUser } & CurrentGuardian);
 

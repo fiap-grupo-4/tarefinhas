@@ -1,4 +1,4 @@
-import { appError, type AuthGateway, type AuthUser } from '@app/application';
+import { appError, type AppResult, type AuthGateway, type AuthUser } from '@app/application';
 import { ok } from '@app/domain';
 import { remoteError } from '../supabase';
 import { invalidRecoveryLink, readRecoveryUrl } from './recovery-url';
@@ -10,7 +10,21 @@ function toAuthUser(user: { id: string; email?: string; is_anonymous?: boolean }
   return { id: user.id, email: user.email, isAnonymous: user.is_anonymous ?? false };
 }
 
+function exchangeFailure(error: { name: string; code?: string | undefined; message: string }) {
+  if (error.name === 'AuthRetryableFetchError') return fail(remoteError(error));
+  // No verifier here, or not the one the code was issued for: another device asked for it.
+  if (error.name === 'AuthPKCECodeVerifierMissingError' || error.code === 'bad_code_verifier') {
+    return fail(appError('RECOVERY_LINK_OTHER_DEVICE', error.message));
+  }
+  if (error.code === 'flow_state_not_found' || error.code === 'flow_state_expired') {
+    return fail(appError('RECOVERY_LINK_EXPIRED', error.message));
+  }
+  return invalidRecoveryLink();
+}
+
 export class SupabaseAuthGateway implements AuthGateway {
+  private exchanging: { code: string; result: Promise<AppResult<AuthUser>> } | undefined;
+
   constructor(private readonly supabase: DbClient) {}
 
   async signUp(input: { email: string; password: string }) {
@@ -55,12 +69,27 @@ export class SupabaseAuthGateway implements AuthGateway {
     );
   }
 
-  async sessionFromRecoveryUrl(url: string) {
-    const tokens = readRecoveryUrl(url);
-    if (!tokens.success) return tokens;
-    const { data, error } = await this.supabase.auth.setSession(tokens.data);
-    if (error?.name === 'AuthRetryableFetchError') return fail(remoteError(error));
-    if (error || !data.user) return invalidRecoveryLink();
+  sessionFromRecoveryUrl(url: string): Promise<AppResult<AuthUser>> {
+    const code = readRecoveryUrl(url);
+    if (!code.success) return Promise.resolve(code);
+    // A code works once: concurrent calls (a screen mounting twice) share one exchange.
+    if (this.exchanging?.code === code.data) return this.exchanging.result;
+    const result = this.exchange(code.data).finally(() => {
+      this.exchanging = undefined;
+    });
+    this.exchanging = { code: code.data, result };
+    return result;
+  }
+
+  private async exchange(code: string): Promise<AppResult<AuthUser>> {
+    const { data, error } = await this.supabase.auth.exchangeCodeForSession(code);
+    if (error) return exchangeFailure(error);
+    // Returned by the client, though missing from its public type.
+    const { redirectType } = data as { redirectType?: string | null };
+    if (redirectType !== 'recovery') {
+      await this.supabase.auth.signOut({ scope: 'local' });
+      return invalidRecoveryLink();
+    }
     return ok(toAuthUser(data.user));
   }
 

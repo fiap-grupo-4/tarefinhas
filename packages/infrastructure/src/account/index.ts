@@ -5,6 +5,7 @@ export {
   createRuntimeDependencies,
   LocalActiveChildStore,
   LocalPreferencesCache,
+  LocalRecoverySessionStore,
   type KeyValueStorage,
 } from './device-stores';
 export { SupabaseFamilyGateway } from './family-gateway';

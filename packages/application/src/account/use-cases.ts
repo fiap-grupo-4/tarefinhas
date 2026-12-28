@@ -11,6 +11,7 @@ import type {
   FamilyGateway,
   GuardianSummary,
   InviteSummary,
+  RecoverySessionStore,
 } from './ports';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -102,30 +103,53 @@ export class RequestPasswordReset implements UseCase<
 }
 
 export class UpdatePassword implements UseCase<{ password: string }, void> {
-  constructor(private readonly auth: AuthGateway) {}
+  constructor(private readonly deps: { auth: AuthGateway; recovery: RecoverySessionStore }) {}
 
   async execute(input: { password: string }) {
     const password = validatePassword(input.password);
-    return password.success ? this.auth.updatePassword(input.password) : password;
+    if (!password.success) return password;
+    const updated = await this.deps.auth.updatePassword(input.password);
+    if (updated.success) await this.deps.recovery.set(undefined);
+    return updated;
   }
 }
 
 export class OpenRecoverySession implements UseCase<{ url: string }, AuthUser> {
-  constructor(private readonly auth: AuthGateway) {}
+  constructor(
+    private readonly deps: {
+      auth: AuthGateway;
+      activeChild: ActiveChildStore;
+      recovery: RecoverySessionStore;
+    },
+  ) {}
 
-  execute(input: { url: string }) {
-    return this.auth.sessionFromRecoveryUrl(input.url);
+  async execute(input: { url: string }) {
+    const session = await this.deps.auth.sessionFromRecoveryUrl(input.url);
+    if (!session.success) return session;
+    await this.deps.recovery.set(session.data.id);
+    // Opening the link proves access to the guardian mailbox, so child mode ends here.
+    await this.deps.activeChild.set(undefined);
+    return session;
   }
 }
 
 export class GetCurrentSession implements UseCase<void, CurrentSession> {
-  constructor(private readonly deps: { auth: AuthGateway; families: FamilyGateway }) {}
+  constructor(
+    private readonly deps: {
+      auth: AuthGateway;
+      families: FamilyGateway;
+      recovery: RecoverySessionStore;
+    },
+  ) {}
 
   async execute() {
     const current = await this.deps.auth.currentUser();
     if (!current.success) return current;
     const user = current.data;
     if (!user) return ok<CurrentSession>({ status: 'SIGNED_OUT' });
+    if ((await this.deps.recovery.get()) === user.id) {
+      return ok<CurrentSession>({ status: 'PASSWORD_RECOVERY', user });
+    }
     const guardian = await this.deps.families.currentGuardian();
     if (!guardian.success) return guardian;
     return ok<CurrentSession>(

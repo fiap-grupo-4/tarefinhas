@@ -20,6 +20,9 @@ export function createSupabaseClient(options: SupabaseOptions): DbClient {
       persistSession: options.persistSession ?? true,
       autoRefreshToken: true,
       detectSessionInUrl: false,
+      // Recovery links carry a one-time code that only the device which asked for it can redeem,
+      // so a forged link cannot plant somebody else's session. Needs a persistent `storage`.
+      flowType: 'pkce',
       ...(options.storage ? { storage: options.storage } : {}),
     },
     realtime: { params: { eventsPerSecond: 10 } },

@@ -73,8 +73,16 @@ describe('Answering a help request', () => {
     const keys = { create: () => `minted-${++minted}` };
     const answer = new AnswerHelpRequest({ help: gateway, keys });
 
-    await answer.execute({ helpRequestId: 'help-1', answer: 'ON_THE_WAY', idempotencyKey: 'key-1' });
-    await answer.execute({ helpRequestId: 'help-1', answer: 'ON_THE_WAY', idempotencyKey: 'key-1' });
+    await answer.execute({
+      helpRequestId: 'help-1',
+      answer: 'ON_THE_WAY',
+      idempotencyKey: 'key-1',
+    });
+    await answer.execute({
+      helpRequestId: 'help-1',
+      answer: 'ON_THE_WAY',
+      idempotencyKey: 'key-1',
+    });
     await answer.execute({ helpRequestId: 'help-1', answer: 'ON_THE_WAY' });
 
     expect(sentKeys).toEqual(['key-1', 'key-1', 'minted-1']);

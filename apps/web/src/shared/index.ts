@@ -13,3 +13,4 @@ export { useRefreshSession, useSession, useSignOut } from './session';
 export { default as sharedStyles } from './shared.module.css';
 export { useToast } from './toast';
 export { useSimpleMode } from './use-simple-mode';
+export { LeaveGuardProvider, useLeaveGuard, useUnsavedChanges } from './unsaved-changes';

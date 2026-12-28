@@ -4,6 +4,7 @@ import type { AppResult, AuthUser } from '@app/application';
 import type { UseCases } from '@app/application/testing';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { createContext, useContext, type ReactNode } from 'react';
+import { LeaveGuardProvider } from './unsaved-changes';
 import { ToastProvider } from './toast';
 
 /** What the screens may reach. Only `composition/` knows what is behind it. */
@@ -32,7 +33,9 @@ export function AppProviders({
   return (
     <QueryClientProvider client={queryClient}>
       <ServicesContext.Provider value={services}>
-        <ToastProvider>{children}</ToastProvider>
+        <LeaveGuardProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </LeaveGuardProvider>
       </ServicesContext.Provider>
     </QueryClientProvider>
   );

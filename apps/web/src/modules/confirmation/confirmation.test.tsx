@@ -478,7 +478,7 @@ describe('confirmation queue', () => {
       await screen.findByRole('button', { name: new RegExp(t('parents.queue.seePhoto')) }),
     );
     let reads = 0;
-    let release = () => undefined;
+    let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });

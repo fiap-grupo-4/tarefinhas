@@ -23,7 +23,9 @@ export function useItemCommand() {
     setRunning((current) => withItem(current, itemId));
     setFailures((current) => withoutKey(current, itemId));
     command()
-      .catch((cause) => setFailures((current) => new Map(current).set(itemId, failureMessage(cause))))
+      .catch((cause) =>
+        setFailures((current) => new Map(current).set(itemId, failureMessage(cause))),
+      )
       .finally(() => {
         sending.current.delete(itemId);
         setRunning((current) => withoutItem(current, itemId));

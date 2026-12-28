@@ -582,10 +582,14 @@ describe('day detail', () => {
     };
     const view = renderApp(<PanelScreen />, { backend, path: '/painel' });
     const onMyWayFor = (name: string) =>
-      screen.getByRole('button', { name: t('parents.panel.onMyWayFor', { task: 'Lição de casa', name }) });
-    await view.user.click(await screen.findByRole('button', {
-      name: t('parents.panel.onMyWayFor', { task: 'Lição de casa', name: 'Theo' }),
-    }));
+      screen.getByRole('button', {
+        name: t('parents.panel.onMyWayFor', { task: 'Lição de casa', name }),
+      });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.panel.onMyWayFor', { task: 'Lição de casa', name: 'Theo' }),
+      }),
+    );
     await view.user.click(onMyWayFor('Lia'));
     await waitFor(() => expect(alertsWithText()).toHaveLength(2));
     await view.user.click(onMyWayFor('Lia'));
@@ -621,7 +625,9 @@ describe('day detail', () => {
       }),
     );
     await waitFor(() => expect(alertsWithText()).toHaveLength(1));
-    const request = [...backend.helpRequests.values()].find((entry) => entry.childId === children.theo)!;
+    const request = [...backend.helpRequests.values()].find(
+      (entry) => entry.childId === children.theo,
+    )!;
     backend.helpRequests.set(request.id, { ...request, status: 'RESOLVED' });
     backend.emit({ topic: 'help_request', type: 'UPDATE', recordId: request.id });
     await waitFor(() => expect(alertsWithText()).toHaveLength(0));
@@ -660,6 +666,26 @@ describe('day detail', () => {
       path: '/painel',
     });
     expect(await screen.findByText(/Prova de matemática/)).toBeTruthy();
+  });
+
+  it('starts the other child at its first period when a child is picked in simple mode', async () => {
+    const { backend, children } = familyWithProgress();
+    const view = renderApp(<DayScreen day={today} childId={children.lia} />, {
+      backend,
+      path: '/painel',
+      complexity: 'simple',
+    });
+    const childGroup = () => screen.getByRole('group', { name: t('parents.day.childGroup') });
+    await screen.findByText(/^Período 1 de \d+$/);
+    // Both days are loaded before the picks, so a pick shows the cached period instead of loading again.
+    await view.user.click(within(childGroup()).getByRole('button', { name: 'Theo' }));
+    await screen.findByText(/^Período 1 de \d+$/);
+    await view.user.click(within(childGroup()).getByRole('button', { name: 'Lia' }));
+    await screen.findByText(/^Período 1 de \d+$/);
+    await view.user.click(screen.getByRole('button', { name: t('parents.day.nextPeriod') }));
+    await screen.findByText(/^Período 2 de \d+$/);
+    await view.user.click(within(childGroup()).getByRole('button', { name: 'Theo' }));
+    await screen.findByText(/^Período 1 de \d+$/);
   });
 
   it('shows one period at a time in simple mode', async () => {

@@ -9,6 +9,7 @@ import {
   errorMessage,
   failureCode,
   Failure,
+  isUnknownOutcome,
   Loading,
   Page,
   QueryState,
@@ -63,6 +64,12 @@ export function QueueScreen() {
     approve.isPending ? (approve.variables ?? []).map((ref) => ref.occurrenceId) : [],
   );
 
+  /** A failed row that left the queue cannot show its error, so the queue is read again to find out. */
+  async function leftTheQueue(occurrenceId: string) {
+    const fresh = await queue.refetch();
+    return !(fresh.data ?? []).some((item) => item.occurrenceId === occurrenceId);
+  }
+
   /** Asks for a fresh photo link; the photo closes when the item has no evidence any more. */
   async function refreshPhoto() {
     const fresh = await queue.refetch();
@@ -100,19 +107,19 @@ export function QueueScreen() {
         setRowErrors({});
         setNotice(singleNoticeFor(refs, items, summary) ?? noticeFor(results, items, failed));
       },
-      onError: (cause) => {
+      onError: async (cause) => {
         if (refs.length === 1) {
-          const refusal = refusalNotice(
-            'approve',
-            failureCode(cause),
-            items,
-            refs[0]!.occurrenceId,
-          );
+          const occurrenceId = refs[0]!.occurrenceId;
+          const refusal = refusalNotice('approve', failureCode(cause), items, occurrenceId);
           if (refusal) {
             setNotice(refusal);
             return;
           }
-          setRowErrors({ [refs[0]!.occurrenceId]: errorMessage(cause) });
+          if (await leftTheQueue(occurrenceId)) {
+            setNotice(leftQueueNotice(cause, items, occurrenceId));
+            return;
+          }
+          setRowErrors({ [occurrenceId]: errorMessage(cause) });
         } else {
           setNotice({ text: errorMessage(cause), warning: true });
         }
@@ -133,12 +140,18 @@ export function QueueScreen() {
             warning: false,
           });
         },
-        onError: (cause) => {
+        onError: async (cause) => {
           const refusal = refusalNotice('return', failureCode(cause), items, item.occurrenceId);
           if (refusal) {
             setReturning(undefined);
             setRowErrors({});
             setNotice(refusal);
+            return;
+          }
+          if (await leftTheQueue(item.occurrenceId)) {
+            setReturning(undefined);
+            setRowErrors({});
+            setNotice(leftQueueNotice(cause, items, item.occurrenceId));
             return;
           }
           setRowErrors({ [item.occurrenceId]: errorMessage(cause) });
@@ -313,7 +326,15 @@ function singleNoticeFor(
   return undefined;
 }
 
-const LEFT_QUEUE_CODES = new Set(['INVALID_TRANSITION', 'OCCURRENCE_ALREADY_APPROVED']);
+const LEFT_QUEUE_CODES = new Set(['INVALID_TRANSITION', 'OCCURRENCE_ALREADY_APPROVED', 'NOT_FOUND']);
+
+/** A failure of a row that left the queue: the notice names it, and says so when the outcome is unknown. */
+function leftQueueNotice(cause: unknown, items: ConfirmationQueueItem[], occurrenceId: string): Notice {
+  const task = items.find((entry) => entry.occurrenceId === occurrenceId)?.title ?? '';
+  return isUnknownOutcome(cause)
+    ? { text: t('parents.queue.leftQueueUnknown', { task }), warning: true }
+    : { text: t('parents.queue.leftQueue', { task, reason: errorMessage(cause) }), warning: true };
+}
 
 /** The result of a batch in words: what went through, what was already done, and which tasks failed. */
 function noticeFor(

@@ -193,6 +193,48 @@ describe('confirmation queue', () => {
     expect(document.activeElement).toBe(screen.getByText(t('parents.queue.returnedToast', { name: 'Lia' })));
   });
 
+  it('says in the notice when a return fails because the task left the queue', async () => {
+    const { backend, tasks, children } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const occurrence = [...backend.occurrences.values()].find(
+      (entry) => entry.taskId === tasks.homework && entry.childId === children.lia,
+    )!;
+    await screen.findByText('Lição de casa');
+    // The task leaves the queue (its child was archived) while the return is refused.
+    backend.occurrences.set(occurrence.id, { ...occurrence, status: 'PENDING' });
+    backend.confirmations.decide = () => Promise.resolve(fail(appError('NOT_FOUND', 'gone')));
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.returnItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    await view.user.type(screen.getByLabelText(t('parents.queue.returnLabel')), 'Guarde o lápis');
+    await view.user.click(screen.getByRole('button', { name: t('parents.queue.returnSend') }));
+    const notice = await screen.findByText(/Lição de casa saiu da fila/);
+    expect(document.activeElement).toBe(notice);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says that an approval may already have been applied when its answer never came', async () => {
+    const { backend, children } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    await screen.findByText('Lição de casa');
+    // The server applies the approval, but its answer is lost.
+    const decide = backend.confirmations.decide;
+    backend.confirmations.decide = async (input, key) => {
+      await decide(input, key);
+      return fail(appError('NETWORK_ERROR', 'lost'));
+    };
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    const notice = await screen.findByText(/pode já ter sido aplicada/);
+    expect(notice.textContent).toContain('Lição de casa');
+    expect(backend.balance(children.lia)).toBe(15);
+  });
+
   it('refuses a return longer than the limit beside the field', async () => {
     const { backend } = familyWithSubmissions();
     const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });

@@ -254,6 +254,111 @@ describe('Store refund (RN-40)', () => {
   });
 });
 
+describe('Task changes reach the stored occurrences (RN-12 to RN-14)', () => {
+  it('removes pending occurrences a changed task no longer produces and keeps the started ones', async () => {
+    const taskId = randomUUID();
+    const secondChild = randomUUID();
+    const category = await db
+      .selectFrom('category')
+      .select('id')
+      .where('familyId', 'is', null)
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto('child')
+      .values({
+        id: secondChild,
+        familyId: ids.family,
+        nickname: 'Theo',
+        avatar: 'bear',
+        schoolStage: 'ELEMENTARY_1',
+      })
+      .execute();
+    await db
+      .insertInto('task')
+      .values({
+        id: taskId,
+        familyId: ids.family,
+        categoryId: category.id,
+        title: 'Ler um conto',
+        icon: 'book-open',
+        recurrence: JSON.stringify({ type: 'DAILY' }),
+        period: 'NIGHT',
+        confirmationLevel: 'TRUST',
+        points: 5,
+      })
+      .execute();
+    await db
+      .insertInto('taskAssignment')
+      .values([
+        { taskId, childId: ids.child, familyId: ids.family },
+        { taskId, childId: secondChild, familyId: ids.family },
+      ])
+      .execute();
+
+    const occurrence = (childId: string, day: string, status: string, currentStep = 0) => ({
+      familyId: ids.family,
+      taskId,
+      childId,
+      day,
+      status,
+      currentStep,
+      pointsSnapshot: 5,
+      titleSnapshot: 'Ler um conto',
+    });
+    const rows = await db
+      .insertInto('occurrence')
+      .values([
+        occurrence(ids.child, '2026-12-20', 'PENDING'),
+        occurrence(secondChild, '2026-12-20', 'PENDING'),
+        occurrence(ids.child, '2026-12-21', 'IN_PROGRESS', 1),
+        occurrence(ids.child, '2026-12-15', 'APPROVED'),
+        occurrence(ids.child, '2026-12-16', 'IN_PROGRESS', 1),
+      ])
+      .returning(['id', 'childId', 'day', 'status'])
+      .execute();
+    const idOf = (childId: string, day: string) =>
+      rows.find((row) => row.childId === childId && row.day === day)?.id;
+    const removedPending = idOf(ids.child, '2026-12-20');
+    const removedChild = idOf(secondChild, '2026-12-20');
+    const startedLater = idOf(ids.child, '2026-12-21');
+    const completed = idOf(ids.child, '2026-12-15');
+    const startedToday = idOf(ids.child, '2026-12-16');
+
+    // The guardian moves the task to a one-off date and takes the second child off it.
+    await db
+      .updateTable('task')
+      .set({ recurrence: JSON.stringify({ type: 'ONCE', date: '2026-12-30' }) })
+      .where('id', '=', taskId)
+      .execute();
+    await db
+      .deleteFrom('taskAssignment')
+      .where('taskId', '=', taskId)
+      .where('childId', '=', secondChild)
+      .execute();
+
+    const synced = await application.useCases.tasks.syncTaskOccurrences(
+      guardianContext('A'),
+      taskId,
+    );
+    expect(synced.success).toBe(true);
+
+    const remaining = await db
+      .selectFrom('occurrence')
+      .select('id')
+      .where('taskId', '=', taskId)
+      .execute();
+    const kept = new Set(remaining.map((row) => row.id));
+    expect(kept.has(removedPending as string)).toBe(false);
+    expect(kept.has(removedChild as string)).toBe(false);
+    expect(kept.has(startedLater as string)).toBe(true);
+    expect(kept.has(completed as string)).toBe(true);
+    expect(kept.has(startedToday as string)).toBe(true);
+
+    await db.deleteFrom('task').where('id', '=', taskId).execute();
+    await db.deleteFrom('child').where('id', '=', secondChild).execute();
+  });
+});
+
 describe('Scheduled jobs (B-07)', () => {
   it('generates occurrences once and closes past days', async () => {
     const first = await application.useCases.jobs.generateOccurrences();

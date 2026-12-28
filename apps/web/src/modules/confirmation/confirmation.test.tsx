@@ -427,6 +427,9 @@ describe('confirmation queue', () => {
       }),
     );
     await waitFor(() => expect(reads).toBe(2));
+    // The retry keeps the focus inside the dialog, so Escape and the focus trap keep working.
+    const image = await within(screen.getByRole('dialog')).findByRole('img');
+    await waitFor(() => expect(document.activeElement).toBe(image));
   });
 
   it('says a failed task that already left the queue, and does not ask to try it again', async () => {

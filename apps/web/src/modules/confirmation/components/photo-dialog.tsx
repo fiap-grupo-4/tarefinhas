@@ -2,7 +2,7 @@
 
 import { t } from '@app/i18n';
 import { Button, Dialog } from '@app/ui-web';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from '../confirmation.module.css';
 
 /**
@@ -22,7 +22,14 @@ export function PhotoDialog({
 }) {
   const [autoRetried, setAutoRetried] = useState(false);
   const [failed, setFailed] = useState(false);
+  const alertRef = useRef<HTMLDivElement>(null);
+  const focusImageWhenShown = useRef(false);
   const label = t('parents.queue.evidenceTitle', { task: title });
+
+  // The alert takes the focus when it appears, so the focus stays in the dialog and not on the body.
+  useEffect(() => {
+    if (failed) alertRef.current?.focus();
+  }, [failed]);
 
   function handleError() {
     if (autoRetried) {
@@ -33,15 +40,25 @@ export function PhotoDialog({
     void onRefresh();
   }
 
-  function tryAgain() {
+  async function tryAgain() {
+    // The fresh link is read before the failure is cleared, so the image never loads the old one.
+    await onRefresh();
+    focusImageWhenShown.current = true;
     setFailed(false);
-    void onRefresh();
+  }
+
+  // The image mounts again after the retry: the focus follows it, so it stays inside the dialog.
+  function focusImage(node: HTMLImageElement | null) {
+    if (node && focusImageWhenShown.current) {
+      focusImageWhenShown.current = false;
+      node.focus();
+    }
   }
 
   return (
     <Dialog open title={label} onClose={onClose} closeLabel={t('common.actions.close')}>
       {failed ? (
-        <div role="alert">
+        <div role="alert" tabIndex={-1} ref={alertRef}>
           <p>{t('parents.queue.photoUnavailable')}</p>
           <Button variant="secondary" label={t('common.actions.tryAgain')} onPress={tryAgain} />
         </div>
@@ -49,6 +66,8 @@ export function PhotoDialog({
         // The link is a signed storage URL: next/image cannot optimise it.
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          ref={focusImage}
+          tabIndex={-1}
           className={styles.image}
           src={url}
           alt={label}

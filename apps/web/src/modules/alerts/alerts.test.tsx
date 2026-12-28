@@ -164,7 +164,17 @@ describe('failures and waiting on the alerts screen', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
   });
 
-  it('announces a failed digest save, and offers no clicks while it saves', async () => {
+  it('announces a failed digest save', async () => {
+    const sample = guardianBackend();
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    vi.spyOn(sample.backend.digestSchedule, 'save').mockResolvedValueOnce(
+      fail(appError('UNAVAILABLE', 'Offline')),
+    );
+    await view.user.click(await screen.findByRole('radio', { name: '18h' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+
+  it('offers no clicks on the digest while it saves', async () => {
     const sample = guardianBackend();
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
     vi.spyOn(sample.backend.digestSchedule, 'save').mockImplementationOnce(

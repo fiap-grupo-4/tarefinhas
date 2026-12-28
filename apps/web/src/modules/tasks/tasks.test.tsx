@@ -134,7 +134,11 @@ describe('task list recovery', () => {
     renderApp(<TasksScreen />, { backend, path: '/tarefas' });
 
     expect(await screen.findByText('Lição de casa')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: theo.nickname })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', {
+        name: t('parents.tasks.archivedChild', { name: theo.nickname }),
+      }),
+    ).toBeTruthy();
   });
 
   it('says when the chosen child has no tasks', async () => {

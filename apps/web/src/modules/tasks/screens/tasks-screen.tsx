@@ -171,8 +171,20 @@ function TaskSections({ list, familyChildren, filter, onFilter, onArchive }: Tas
           ) : null;
         }
         return (
-          <section key={child.id} aria-label={child.nickname} className={styles.sections}>
-            <Heading level={2}>{child.nickname}</Heading>
+          <section
+            key={child.id}
+            aria-label={
+              child.archived
+                ? t('parents.tasks.archivedChild', { name: child.nickname })
+                : child.nickname
+            }
+            className={styles.sections}
+          >
+            <Heading level={2}>
+              {child.archived
+                ? t('parents.tasks.archivedChild', { name: child.nickname })
+                : child.nickname}
+            </Heading>
             <ul className={styles.list}>
               {own.map((entry) => (
                 <TaskRow key={entry.task.id} task={entry.task} onArchive={onArchive} />

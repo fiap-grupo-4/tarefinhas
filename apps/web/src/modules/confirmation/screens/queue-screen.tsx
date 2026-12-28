@@ -267,6 +267,7 @@ export function QueueScreen() {
       </div>
       {photo?.evidenceUrl ? (
         <PhotoDialog
+          key={photo.occurrenceId}
           title={photo.title}
           url={photo.evidenceUrl}
           onClose={() => setPhotoId(undefined)}

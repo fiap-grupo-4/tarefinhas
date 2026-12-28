@@ -61,6 +61,7 @@ export function createSampleFamily(options: InMemoryBackendOptions = {}): Sample
     points: 5 as Points,
     freeOrder: false,
     archived: false,
+    supportLevel: 'FULL',
     ...overrides,
   });
 

@@ -50,6 +50,7 @@ async function setup() {
     {
       id: ids.task,
       familyId: ids.familyA,
+      supportLevel: 'FULL',
       categoryId: ids.skill,
       title: 'Regar as plantas',
       icon: 'sprout',

@@ -51,7 +51,7 @@ export interface ApprovalHistoryItem {
 }
 
 export interface ConfirmationGateway {
-  queue(options?: { childId?: string | undefined }): Promise<ConfirmationQueueItem[]>;
+  queue(options?: { childId?: string | undefined }): Promise<AppResult<ConfirmationQueueItem[]>>;
   decide(
     input: { occurrenceId: string; decision: ApprovalDecision; message?: string | undefined },
     idempotencyKey: string,
@@ -73,7 +73,7 @@ export class GetConfirmationQueue implements UseCase<
   constructor(private readonly confirmations: ConfirmationGateway) {}
 
   async execute(input: { childId?: string | undefined } = {}) {
-    return ok(await this.confirmations.queue(input));
+    return this.confirmations.queue(input);
   }
 }
 

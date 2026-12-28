@@ -1,6 +1,13 @@
-export { buildDailyDigest, isDigestDue, localDateIn, localHourIn } from './daily-digest';
+export {
+  buildDailyDigest,
+  isDigestDue,
+  localDateIn,
+  localHourIn,
+  localTimeIn,
+  validateDigestTime,
+} from './daily-digest';
 export type { DailyDigest, DailyDigestInput } from './daily-digest';
-export { childReminderFor, notificationFor } from './notification-policy';
+export { childReminderFor, guardianPushFor, notificationFor } from './notification-policy';
 export type {
   NotificationAudience,
   NotificationDecision,

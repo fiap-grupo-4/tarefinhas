@@ -1,6 +1,13 @@
 import type { MyDayEntry, MyDayQuery, WeeklyPanelQuery } from '@app/application';
-import type { ConfirmationLevel, OccurrenceStatus, Period, SchoolEventType } from '@app/domain';
-import type { DbClient } from '../supabase';
+import type {
+  ConfirmationLevel,
+  OccurrenceStatus,
+  Period,
+  SchoolEventType,
+  SupportLevel,
+} from '@app/domain';
+import { fail, ok } from '@app/domain';
+import { remoteError, type DbClient } from '../supabase';
 
 type MyDayRow = {
   id: string | null;
@@ -23,6 +30,7 @@ type MyDayRow = {
   points: number | null;
   task_id: string | null;
   school_event_type: string | null;
+  support_level: string | null;
 };
 
 function toEntry(row: MyDayRow): MyDayEntry {
@@ -53,6 +61,7 @@ function toEntry(row: MyDayRow): MyDayEntry {
     choiceGroupId: row.choice_group_id ?? undefined,
     points: row.points ?? undefined,
     taskId: row.task_id ?? undefined,
+    supportLevel: (row.support_level ?? undefined) as SupportLevel | undefined,
   };
 }
 
@@ -60,14 +69,15 @@ export class SupabaseMyDayQuery implements MyDayQuery {
   constructor(private readonly supabase: DbClient) {}
 
   async items(childId: string, day: string) {
-    const { data } = await this.supabase
+    const { data, error } = await this.supabase
       .from('my_day')
       .select('*')
       .eq('child_id', childId)
       .eq('day', day)
       .order('scheduled_time', { nullsFirst: false })
       .order('position');
-    return ((data ?? []) as MyDayRow[]).map(toEntry);
+    if (error) return fail(remoteError(error));
+    return ok(((data ?? []) as MyDayRow[]).map(toEntry));
   }
 }
 
@@ -75,12 +85,15 @@ export class SupabaseWeeklyPanelQuery implements WeeklyPanelQuery {
   constructor(private readonly supabase: DbClient) {}
 
   async occurrences(childId: string, from: string, to: string) {
-    const { data } = await this.supabase
+    const { data, error } = await this.supabase
       .from('occurrence')
       .select('day, status')
       .eq('child_id', childId)
       .gte('day', from)
       .lte('day', to);
-    return (data ?? []).map((row) => ({ day: row.day, status: row.status as OccurrenceStatus }));
+    if (error) return fail(remoteError(error));
+    return ok(
+      (data ?? []).map((row) => ({ day: row.day, status: row.status as OccurrenceStatus })),
+    );
   }
 }

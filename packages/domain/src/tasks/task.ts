@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DomainError, fail, ok, pointsSchema, type Result } from '../shared';
+import { DomainError, fail, ok, pointsSchema, supportLevels, type Result } from '../shared';
 import { periods } from './period';
 import { recurrenceSchema } from './recurrence';
 
@@ -33,6 +33,7 @@ const taskShape = z.object({
   points: pointsSchema,
   freeOrder: z.boolean(),
   archived: z.boolean(),
+  supportLevel: z.enum(supportLevels).default('FULL'),
 });
 
 export const taskSchema = taskShape
@@ -52,6 +53,8 @@ export const taskSchema = taskShape
 
 export const taskChangesSchema = taskShape
   .omit({ id: true, familyId: true, archived: true })
+  // Without its default, so that a change set that omits the level does not reset it.
+  .extend({ supportLevel: z.enum(supportLevels) })
   .partial();
 
 export type TaskStep = z.infer<typeof taskStepSchema>;

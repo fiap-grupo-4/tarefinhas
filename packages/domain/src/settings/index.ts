@@ -6,8 +6,15 @@ export {
   fontLevels,
   preferencesSchema,
   profileTypes,
+  quietHoursSchema,
   resolvePreferences,
   themeModes,
   validatePreferences,
 } from './preferences';
-export type { Preferences, ProfilePreferences, ProfileType, SystemSettings } from './preferences';
+export type {
+  Preferences,
+  ProfilePreferences,
+  ProfileType,
+  QuietHours,
+  SystemSettings,
+} from './preferences';

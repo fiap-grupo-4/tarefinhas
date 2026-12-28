@@ -207,6 +207,7 @@ erDiagram
     int points
     boolean free_order
     boolean archived
+    string support_level
   }
   TASK_STEP {
     uuid id PK
@@ -283,6 +284,11 @@ erDiagram
     string complexity
     boolean reduced_motion
     boolean sounds
+    boolean read_aloud
+    boolean hide_clock
+    string default_support
+    time quiet_hours_start
+    time quiet_hours_end
   }
 ```
 

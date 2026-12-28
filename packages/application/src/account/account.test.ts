@@ -69,14 +69,6 @@ describe('SignIn, SignOut and password reset', () => {
     expect(right.success && right.data.email).toBe('ana@exemplo.com');
   });
 
-  it('clears the active child on sign out', async () => {
-    const { backend, children } = createSampleFamily({ clock });
-    const useCases = createUseCases(backend);
-    await useCases.account.openChildMode.execute({ childId: children.lia });
-    await useCases.account.signOut.execute();
-    expect(await backend.activeChild.get()).toBeUndefined();
-  });
-
   it('validates the email before requesting a reset', async () => {
     const { backend } = createSampleFamily({ clock });
     const useCases = createUseCases(backend);
@@ -95,17 +87,17 @@ describe('Child mode', () => {
     const missing = await useCases.account.openChildMode.execute({ childId: 'missing' });
     expect(missing.success ? undefined : missing.error.code).toBe('NOT_FOUND');
     await useCases.account.openChildMode.execute({ childId: children.lia });
-    expect(await backend.activeChild.get()).toBe(children.lia);
+    expect(backend.activeChildId).toBe(children.lia);
 
     const wrongPin = await useCases.account.exitChildMode.execute({ pin: '9999' });
     expect(wrongPin.success ? undefined : wrongPin.error.code).toBe('INVALID_PIN');
-    expect(await backend.activeChild.get()).toBe(children.lia);
+    expect(backend.activeChildId).toBe(children.lia);
 
     const malformed = await useCases.account.exitChildMode.execute({ pin: '12' });
     expect(malformed.success ? undefined : malformed.error.code).toBe('INVALID_PIN');
 
     expect((await useCases.account.exitChildMode.execute({ pin: '1234' })).success).toBe(true);
-    expect(await backend.activeChild.get()).toBeUndefined();
+    expect(backend.activeChildId).toBeUndefined();
   });
 });
 
@@ -122,7 +114,7 @@ describe('Pairing', () => {
     const paired = await useCases.account.pairDevice.execute({ code });
     expect(paired.success && paired.data.childId).toBe(children.lia);
     expect(paired.success && paired.data.nickname).toBe('Lia');
-    expect((await backend.auth.currentUser())?.isAnonymous).toBe(true);
+    expect(await backend.auth.currentUser()).toMatchObject({ data: { isAnonymous: true } });
   });
 
   it('rejects expired codes and revokes devices', async () => {

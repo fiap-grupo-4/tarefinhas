@@ -59,10 +59,19 @@ API (Swagger em `/docs`, contratos e integração):
 pnpm --filter @app/api run openapi:export
 pnpm generate:api-client
 pnpm --filter @app/api run test:integration
-pnpm --filter @app/infrastructure run test:integration
 ```
 
 O seed (`supabase/seed.sql`) cria a família de demonstração com login `ana@demo.dev` / `demo1234`. As suítes de integração exigem o Supabase local de pé e aplicado com `pnpm db:reset`.
+
+A suíte de integração da infrastructure exige `SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SERVICE_ROLE_KEY`, lidas do Supabase local sem serem impressas:
+
+```sh
+(
+  eval "$(pnpm exec supabase status -o env 2>/dev/null | grep -E '^(PUBLISHABLE_KEY|SERVICE_ROLE_KEY)=')"
+  SUPABASE_PUBLISHABLE_KEY="$PUBLISHABLE_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+    pnpm --filter @app/infrastructure run test:integration
+)
+```
 
 Domínio e application com cobertura:
 
@@ -80,7 +89,7 @@ pnpm --filter @app/application run test:coverage
 - Domínio não depende de outros pacotes; `application` só depende de `domain`; `infrastructure` depende de `application` e `domain`; pacotes nunca dependem de aplicações.
 - Módulos de negócio em inglês, iguais nos três pacotes e na API: `account`, `children`, `tasks`, `confirmation`, `dashboard`, `gamification`, `store`, `school-calendar`, `help`, `alerts`, `settings` (a API tem também `jobs`). Cada módulo expõe sua API pública por `index.ts`; imports profundos entre módulos são bloqueados por lint e teste de arquitetura.
 - `application` implementa as portas dos clientes; `@app/application/testing` (`createUseCases`, `InMemoryBackend`, `createSampleFamily`, suítes de contrato em `testing/contracts`) permite montar os apps sem backend e verifica adaptadores da infra.
-- `infrastructure` implementa as portas: leituras e CRUD simples via `supabase-js` com RLS, comandos sensíveis via cliente tipado gerado do OpenAPI (`src/api-client/`). `createInfrastructure({ supabaseUrl, supabasePublishableKey, apiUrl, storage? })` monta portas e casos de uso.
+- `infrastructure` implementa as portas: leituras e CRUD simples via `supabase-js` com RLS, comandos sensíveis via cliente tipado gerado do OpenAPI (`src/api-client/`). `createInfrastructure({ supabaseUrl, supabasePublishableKey, apiUrl, storage })` monta portas e casos de uso.
 - A API usa Kysely + `pg` com transações reais (`SELECT ... FOR UPDATE`) e exige `Idempotency-Key` nos comandos sensíveis. O cliente envia `X-Active-Child-Id` quando o modo criança está ativo.
 - Jobs agendados chamam `POST /jobs/*` com o cabeçalho `X-Jobs-Secret`; o agendador é o workflow `scheduled-jobs.yml` (GitHub Actions cron). Jobs são idempotentes.
 - Componentes visuais usam somente tokens semânticos. `ui-web` e `ui-native` não dependem do domínio.

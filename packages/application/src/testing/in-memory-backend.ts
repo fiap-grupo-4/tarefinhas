@@ -47,10 +47,12 @@ import {
 import type {
   AccountGateway,
   ActiveChildStore,
+  RecoverySessionStore,
   AuthGateway,
   AuthUser,
   FamilyGateway,
 } from '../account';
+import { resolveActiveChild } from '../account';
 import type {
   FamilyEvent,
   FamilyEventsChannel,
@@ -63,6 +65,7 @@ import type { ConfirmationGateway } from '../confirmation';
 import type { MyDayEntry, MyDayQuery, WeeklyPanelQuery } from '../dashboard';
 import type { ProgressQuery } from '../gamification';
 import type { HelpGateway } from '../help';
+import type { DigestScheduleRepository } from '../alerts';
 import type { SchoolEventRepository } from '../school-calendar';
 import type { PreferencesCache, PreferencesRepository, ProfileRef } from '../settings';
 import {
@@ -74,7 +77,34 @@ import {
   type IdGenerator,
 } from '../shared';
 import type { BalanceQuery, RedemptionGateway, RewardRepository } from '../store';
-import type { EvidenceUploader, OccurrenceCommandGateway, TaskRepository } from '../tasks';
+import type {
+  Category,
+  CategoryRepository,
+  ChoiceGroupRepository,
+  EvidenceUploader,
+  OccurrenceCommandGateway,
+  TaskRepository,
+} from '../tasks';
+
+const defaultCategories: Category[] = (
+  [
+    ['SELF_CARE', 'Higiene', 'tooth'],
+    ['SELF_CARE', 'Vestir-se', 'shirt'],
+    ['ORGANIZATION', 'Arrumação', 'box'],
+    ['ORGANIZATION', 'Mochila e materiais', 'backpack'],
+    ['STUDY', 'Lição de casa', 'book'],
+    ['STUDY', 'Leitura', 'book-open'],
+    ['HOUSEHOLD', 'Tarefas da casa', 'home'],
+    ['HOUSEHOLD', 'Cuidar de pets e plantas', 'sprout'],
+    ['WELLBEING', 'Movimento', 'bike'],
+    ['WELLBEING', 'Descanso', 'moon'],
+  ] as const
+).map(([skill, name, icon], index) => ({
+  id: `00000000-0000-4000-9000-${String(index + 1).padStart(12, '0')}`,
+  skill,
+  name,
+  icon,
+}));
 
 function toApp<T>(result: Result<T, DomainError>): AppResult<T> {
   return result.success ? result : fail<AppError>(result.error);
@@ -97,7 +127,8 @@ export class InMemoryBackend {
   readonly guardianId: string;
   readonly clock: Clock;
   readonly users = new Map<string, AuthUser & { password?: string }>();
-  readonly guardians: { id: string; displayName: string; userId: string }[] = [];
+  /** Without `familyId` the guardian belongs to the sample family. */
+  readonly guardians: { id: string; displayName: string; userId: string; familyId?: string }[] = [];
   readonly children = new Map<string, Child>();
   readonly tasks = new Map<string, { task: Task; childIds: string[] }>();
   readonly occurrences = new Map<string, Occurrence>();
@@ -112,6 +143,10 @@ export class InMemoryBackend {
   readonly schoolEvents = new Map<string, SchoolEvent>();
   readonly helpRequests = new Map<string, HelpRequest>();
   readonly preferences = new Map<string, Preferences>();
+  readonly categories = new Map<string, Category>(
+    defaultCategories.map((category) => [category.id, category]),
+  );
+  readonly digestTimes = new Map<string, string | null>();
   readonly cachedPreferences = new Map<string, Preferences>();
   readonly notifications: NotificationItem[] = [];
   readonly pushTokens: string[] = [];
@@ -121,8 +156,49 @@ export class InMemoryBackend {
   readonly devices = new Map<string, string>();
   readonly listeners = new Set<(event: FamilyEvent) => void>();
   currentUserId: string | undefined;
-  activeChildId: string | undefined;
+  /** Where the last recovery email would have landed, for tests and mocks. */
+  lastRecoveryUrl: string | undefined;
+  private readonly recoveryTokens = new Map<string, string>();
+  private readonly markedChildren = new Map<string, string>();
+
+  private familyOfUser(userId = this.currentUserId) {
+    const guardian = this.guardians.find((entry) => entry.userId === userId);
+    return guardian && (guardian.familyId ?? this.familyId);
+  }
+
+  /** The child the current session acts as: that of a paired device, or of child mode. */
+  get activeChildId(): string | undefined {
+    const paired = this.devices.get(this.currentUserId ?? '');
+    return paired ?? this.markedChildren.get(this.familyOfUser() ?? this.familyId);
+  }
+
+  /** Shortcut for tests: marks child mode for the family of the current session. */
+  set activeChildId(childId: string | undefined) {
+    const familyId = this.familyOfUser() ?? this.familyId;
+    if (childId) this.markedChildren.set(familyId, childId);
+    else this.markedChildren.delete(familyId);
+  }
+
+  private pinOf(familyId: string) {
+    return familyId === this.familyId ? this.guardianPin : this.otherPins.get(familyId);
+  }
+
+  // What the API client sends as X-Active-Child-Id, and how the API judges it.
+  private async childHeaderRefused() {
+    const header = await resolveActiveChild({
+      activeChild: this.activeChild,
+      familyOfSession: async () => ok(this.familyOfUser()),
+    });
+    if (!header.success) return header;
+    const child = header.data ? this.children.get(header.data) : undefined;
+    if (header.data && (!child || child.familyId !== this.familyOfUser())) {
+      return fail(appError('FORBIDDEN', 'The active child does not belong to this family'));
+    }
+    return ok(undefined);
+  }
+  /** PIN of the sample family; families created later keep theirs in `otherPins`. */
   guardianPin: string | undefined;
+  private readonly otherPins = new Map<string, string>();
   private sequence = 0;
 
   constructor(options: InMemoryBackendOptions = {}) {
@@ -179,10 +255,20 @@ export class InMemoryBackend {
   readonly ids: IdGenerator = { next: () => this.uuid() };
   readonly idempotencyKeys: IdempotencyKeyFactory = { create: () => `key-${this.uuid()}` };
 
+  private recoveryUserId: string | undefined;
+
+  readonly recovery: RecoverySessionStore = {
+    get: async () => this.recoveryUserId,
+    set: async (userId) => {
+      this.recoveryUserId = userId;
+    },
+  };
+
   readonly activeChild: ActiveChildStore = {
-    get: async () => this.activeChildId,
-    set: async (childId) => {
-      this.activeChildId = childId;
+    all: async () => Object.fromEntries(this.markedChildren),
+    set: async (familyId, childId) => {
+      if (childId) this.markedChildren.set(familyId, childId);
+      else this.markedChildren.delete(familyId);
     },
   };
 
@@ -212,38 +298,97 @@ export class InMemoryBackend {
     },
     signOut: async () => {
       this.currentUserId = undefined;
+      return ok(undefined);
     },
-    requestPasswordReset: async () => ok(undefined),
+    requestPasswordReset: async (email, redirectTo) => {
+      const user = [...this.users.values()].find((entry) => entry.email === email);
+      // Unknown addresses succeed too, so that accounts cannot be probed.
+      if (user) {
+        const token = this.uuid();
+        this.recoveryTokens.set(token, user.id);
+        this.lastRecoveryUrl = `${redirectTo ?? 'http://localhost:3000'}?code=${token}`;
+      }
+      return ok(undefined);
+    },
+    sessionFromRecoveryUrl: async (url) => {
+      if (url.includes('error_code=otp_expired')) {
+        return fail(appError('RECOVERY_LINK_EXPIRED', 'The recovery link has expired'));
+      }
+      const code = /[?&]code=([^&#]+)/.exec(url)?.[1];
+      if (!code) {
+        return fail(appError('RECOVERY_LINK_INVALID', 'This is not a valid recovery link'));
+      }
+      // As on a real device: only a code asked for here, and not used yet, can be exchanged.
+      const user = this.users.get(this.recoveryTokens.get(code) ?? '');
+      if (!user) {
+        return fail(
+          appError('RECOVERY_LINK_OTHER_DEVICE', 'The link was not requested on this device'),
+        );
+      }
+      this.recoveryTokens.delete(code);
+      this.currentUserId = user.id;
+      return ok({ id: user.id, email: user.email, isAnonymous: false });
+    },
+    updatePassword: async (password) => {
+      const user = this.currentUserId ? this.users.get(this.currentUserId) : undefined;
+      if (!user) return fail(appError('UNAUTHORIZED', 'Authentication is required'));
+      this.users.set(user.id, { ...user, password });
+      return ok(undefined);
+    },
     currentUser: async () => {
       const user = this.currentUserId ? this.users.get(this.currentUserId) : undefined;
-      return user ? { id: user.id, email: user.email, isAnonymous: user.isAnonymous } : undefined;
+      return ok(
+        user ? { id: user.id, email: user.email, isAnonymous: user.isAnonymous } : undefined,
+      );
     },
   };
 
   readonly families: FamilyGateway = {
+    currentPairedChild: async () => {
+      const childId = this.devices.get(this.currentUserId ?? '');
+      return ok(childId ? { childId } : undefined);
+    },
+    currentGuardian: async () => {
+      const guardian = this.guardians.find((entry) => entry.userId === this.currentUserId);
+      if (!guardian) return ok(undefined);
+      const familyId = guardian.familyId ?? this.familyId;
+      return ok({
+        guardianId: guardian.id,
+        displayName: guardian.displayName,
+        familyId,
+        hasPin: this.pinOf(familyId) !== undefined,
+      });
+    },
     createFamily: async ({ displayName }) => {
       if (!this.currentUserId) return fail(appError('UNAUTHORIZED', 'Authentication is required'));
-      if (this.guardians.some((guardian) => guardian.userId === this.currentUserId)) {
+      if (this.familyOfUser()) {
         return fail(appError('FAMILY_ALREADY_EXISTS', 'This account already belongs to a family'));
       }
-      this.guardians.push({ id: this.guardianId, displayName, userId: this.currentUserId });
-      return ok({ familyId: this.familyId });
+      const taken = this.guardians.length > 0;
+      const familyId = taken ? this.uuid() : this.familyId;
+      const id = taken ? this.uuid() : this.guardianId;
+      this.guardians.push({ id, displayName, userId: this.currentUserId, familyId });
+      return ok({ familyId });
     },
     listGuardians: async () =>
-      this.guardians.map((guardian) => ({
-        id: guardian.id,
-        displayName: guardian.displayName,
-        isCurrentUser: guardian.userId === this.currentUserId,
-      })),
+      ok(
+        this.guardians.map((guardian) => ({
+          id: guardian.id,
+          displayName: guardian.displayName,
+          isCurrentUser: guardian.userId === this.currentUserId,
+        })),
+      ),
   };
 
   readonly account: AccountGateway = {
     setGuardianPin: async (pin) => {
-      this.guardianPin = pin;
+      const familyId = this.familyOfUser() ?? this.familyId;
+      if (familyId === this.familyId) this.guardianPin = pin;
+      else this.otherPins.set(familyId, pin);
       return ok(undefined);
     },
     verifyGuardianPin: async (pin) =>
-      pin === this.guardianPin
+      pin === this.pinOf(this.familyOfUser() ?? this.familyId)
         ? ok(undefined)
         : fail(appError('INVALID_PIN', 'The PIN does not match')),
     createPairingCode: async (childId) => {
@@ -254,12 +399,13 @@ export class InMemoryBackend {
       return ok({ code, expiresAt: expiresAt.toISOString() });
     },
     redeemPairingCode: async (code) => {
+      const allowed = await this.childHeaderRefused();
+      if (!allowed.success) return allowed;
       const redeemed = toApp(redeemPairingCode(this.pairingCodes.get(code), this.clock.now()));
       if (!redeemed.success) return redeemed;
       this.pairingCodes.set(code, redeemed.data);
       const child = this.children.get(redeemed.data.childId) as Child;
       if (this.currentUserId) this.devices.set(this.currentUserId, child.id);
-      this.activeChildId = child.id;
       return ok({
         childId: child.id,
         familyId: this.familyId,
@@ -324,19 +470,53 @@ export class InMemoryBackend {
 
   readonly childRepository: ChildRepository = {
     list: async (options) =>
-      [...this.children.values()].filter((child) => options?.includeArchived || !child.archived),
-    get: async (id) => this.children.get(id),
+      ok(
+        [...this.children.values()].filter((child) => options?.includeArchived || !child.archived),
+      ),
+    get: async (id) => ok(this.children.get(id)),
     save: async (child) => {
       this.children.set(child.id, child);
+      return ok(undefined);
     },
   };
 
+  private readonly taskVersions = new Map<string, number>();
+
+  /** Entries put straight into `tasks` are at version 0. */
+  taskVersion(taskId: string) {
+    return String(this.taskVersions.get(taskId) ?? 0);
+  }
+
+  private bumpTaskVersion(taskId: string) {
+    this.taskVersions.set(taskId, (this.taskVersions.get(taskId) ?? 0) + 1);
+    return this.taskVersion(taskId);
+  }
+
+  private withVersion(entry: { task: Task; childIds: string[] }) {
+    return { ...entry, updatedAt: this.taskVersion(entry.task.id) };
+  }
+
   readonly taskRepository: TaskRepository = {
     list: async (options) =>
-      [...this.tasks.values()].filter((entry) => options?.includeArchived || !entry.task.archived),
-    get: async (id) => this.tasks.get(id),
-    save: async (task, childIds) => {
+      ok(
+        [...this.tasks.values()]
+          .filter((entry) => options?.includeArchived || !entry.task.archived)
+          .map((entry) => this.withVersion(entry)),
+      ),
+    get: async (id) => {
+      const entry = this.tasks.get(id);
+      return ok(entry && this.withVersion(entry));
+    },
+    save: async (task, childIds, expectedUpdatedAt) => {
+      if (childIds.some((childId) => this.children.get(childId)?.familyId !== task.familyId)) {
+        return fail(appError('FORBIDDEN', 'Every child must belong to the family'));
+      }
+      const current = this.tasks.has(task.id) ? this.taskVersion(task.id) : undefined;
+      if (current !== expectedUpdatedAt) {
+        return fail(appError('CONFLICT', 'The task changed since it was read'));
+      }
       this.tasks.set(task.id, { task, childIds: [...childIds] });
+      return ok(this.bumpTaskVersion(task.id));
     },
   };
 
@@ -504,30 +684,32 @@ export class InMemoryBackend {
 
   readonly confirmations: ConfirmationGateway = {
     queue: async (options) =>
-      [...this.occurrences.values()]
-        .filter(
-          (occurrence) =>
-            occurrence.status === 'SUBMITTED' &&
-            (!options?.childId || occurrence.childId === options.childId),
-        )
-        .map((occurrence) => {
-          const child = this.children.get(occurrence.childId);
-          const task = this.tasks.get(occurrence.taskId)?.task;
-          return {
-            occurrenceId: occurrence.id,
-            childId: occurrence.childId,
-            childNickname: child?.nickname ?? '',
-            childAvatar: child?.avatar ?? '',
-            title: occurrence.titleSnapshot,
-            icon: task?.icon ?? 'check',
-            confirmationLevel: task?.confirmationLevel ?? 'GUARDIAN',
-            points: occurrence.pointsSnapshot,
-            evidenceUrl: occurrence.evidencePath
-              ? `memory://${occurrence.evidencePath}`
-              : undefined,
-            day: occurrence.day,
-          };
-        }),
+      ok(
+        [...this.occurrences.values()]
+          .filter(
+            (occurrence) =>
+              occurrence.status === 'SUBMITTED' &&
+              (!options?.childId || occurrence.childId === options.childId),
+          )
+          .map((occurrence) => {
+            const child = this.children.get(occurrence.childId);
+            const task = this.tasks.get(occurrence.taskId)?.task;
+            return {
+              occurrenceId: occurrence.id,
+              childId: occurrence.childId,
+              childNickname: child?.nickname ?? '',
+              childAvatar: child?.avatar ?? '',
+              title: occurrence.titleSnapshot,
+              icon: task?.icon ?? 'check',
+              confirmationLevel: task?.confirmationLevel ?? 'GUARDIAN',
+              points: occurrence.pointsSnapshot,
+              evidenceUrl: occurrence.evidencePath
+                ? `memory://${occurrence.evidencePath}`
+                : undefined,
+              day: occurrence.day,
+            };
+          }),
+      ),
     decide: async ({ occurrenceId, decision, message }) => {
       const occurrence = this.occurrences.get(occurrenceId);
       if (!occurrence) return notFound('Occurrence');
@@ -627,6 +809,7 @@ export class InMemoryBackend {
           choiceGroupId: task?.choiceGroupId,
           points: occurrence.pointsSnapshot,
           taskId: occurrence.taskId,
+          supportLevel: task?.supportLevel ?? 'FULL',
         };
       });
       const events: MyDayEntry[] = [...this.schoolEvents.values()]
@@ -645,57 +828,65 @@ export class InMemoryBackend {
           icon: 'school',
           schoolEventType: event.type,
         }));
-      return [...entries, ...events];
+      return ok([...entries, ...events]);
     },
   };
 
   readonly weeklyPanel: WeeklyPanelQuery = {
     occurrences: async (childId, from, to) =>
-      [...this.occurrences.values()]
-        .filter(
-          (occurrence) =>
-            occurrence.childId === childId && occurrence.day >= from && occurrence.day <= to,
-        )
-        .map(({ day, status }) => ({ day, status })),
+      ok(
+        [...this.occurrences.values()]
+          .filter(
+            (occurrence) =>
+              occurrence.childId === childId && occurrence.day >= from && occurrence.day <= to,
+          )
+          .map(({ day, status }) => ({ day, status })),
+      ),
   };
 
   readonly progress: ProgressQuery = {
-    progress: async (childId) => ({
-      balance: this.balance(childId),
-      skills: [...this.experience.entries()]
-        .filter(([key]) => key.startsWith(`${childId}:`))
-        .map(([key, experience]) => ({
-          skillCode: key.split(':')[1] ?? '',
-          skillName: key.split(':')[1] ?? '',
-          experience,
-        })),
-      achievements: this.ledger.some(
-        (entry) => entry.childId === childId && entry.reason === 'CREDIT_APPROVAL',
-      )
-        ? ['FIRST_TASK']
-        : [],
-      recentDays: [],
-    }),
+    progress: async (childId) =>
+      ok({
+        balance: this.balance(childId),
+        skills: [...this.experience.entries()]
+          .filter(([key]) => key.startsWith(`${childId}:`))
+          .map(([key, experience]) => ({
+            skillCode: key.split(':')[1] ?? '',
+            skillName: key.split(':')[1] ?? '',
+            experience,
+          })),
+        achievements: this.ledger.some(
+          (entry) => entry.childId === childId && entry.reason === 'CREDIT_APPROVAL',
+        )
+          ? ['FIRST_TASK']
+          : [],
+        recentDays: [],
+      }),
     statement: async (childId, limit) =>
-      this.ledger
-        .filter((entry) => entry.childId === childId)
-        .slice(-limit)
-        .reverse()
-        .map((entry) => ({
-          amount: entry.amount,
-          reason: entry.reason,
-          createdAt: this.clock.now().toISOString(),
-        })),
+      ok(
+        this.ledger
+          .filter((entry) => entry.childId === childId)
+          .slice(-limit)
+          .reverse()
+          .map((entry) => ({
+            amount: entry.amount,
+            reason: entry.reason,
+            createdAt: this.clock.now().toISOString(),
+          })),
+      ),
   };
 
-  readonly balances: BalanceQuery = { balance: async (childId) => this.balance(childId) };
+  readonly balances: BalanceQuery = { balance: async (childId) => ok(this.balance(childId)) };
 
   readonly rewardRepository: RewardRepository = {
     list: async (options) =>
-      [...this.rewards.values()].filter((reward) => options?.includeArchived || !reward.archived),
-    get: async (id) => this.rewards.get(id),
+      ok(
+        [...this.rewards.values()].filter((reward) => options?.includeArchived || !reward.archived),
+      ),
+    get: async (id) => ok(this.rewards.get(id)),
     save: async (reward) => {
       this.rewards.set(reward.id, reward);
+      return ok(undefined);
     },
   };
 
@@ -737,34 +928,39 @@ export class InMemoryBackend {
       return ok({ redemptionId, status: 'CANCELLED', balance: this.balance(redemption.childId) });
     },
     list: async ({ status }) =>
-      [...this.redemptions.values()]
-        .filter((redemption) => !status || redemption.status === status)
-        .map((redemption) => ({
-          id: redemption.id,
-          rewardId: redemption.rewardId,
-          childId: redemption.childId,
-          childNickname: this.children.get(redemption.childId)?.nickname ?? '',
-          title: redemption.titleSnapshot,
-          cost: redemption.costSnapshot,
-          status: redemption.status,
-          requestedAt: redemption.requestedAt,
-        })),
+      ok(
+        [...this.redemptions.values()]
+          .filter((redemption) => !status || redemption.status === status)
+          .map((redemption) => ({
+            id: redemption.id,
+            rewardId: redemption.rewardId,
+            childId: redemption.childId,
+            childNickname: this.children.get(redemption.childId)?.nickname ?? '',
+            title: redemption.titleSnapshot,
+            cost: redemption.costSnapshot,
+            status: redemption.status,
+            requestedAt: redemption.requestedAt,
+          })),
+      ),
   };
 
   readonly schoolEventRepository: SchoolEventRepository = {
     list: async ({ childId, from, to }) =>
-      [...this.schoolEvents.values()]
-        .filter(
-          (event) =>
-            (!childId || event.childId === childId) && event.day >= from && event.day <= to,
-        )
-        .sort((a, b) => a.day.localeCompare(b.day)),
-    get: async (id) => this.schoolEvents.get(id),
+      ok(
+        [...this.schoolEvents.values()]
+          .filter(
+            (event) =>
+              (!childId || event.childId === childId) && event.day >= from && event.day <= to,
+          )
+          .sort((a, b) => a.day.localeCompare(b.day)),
+      ),
+    get: async (id) => ok(this.schoolEvents.get(id)),
     save: async (event) => {
       this.schoolEvents.set(event.id, event);
+      return ok(undefined);
     },
     delete: async (id) => {
-      this.schoolEvents.delete(id);
+      return this.schoolEvents.delete(id) ? ok(undefined) : notFound('School event');
     },
   };
 
@@ -808,17 +1004,41 @@ export class InMemoryBackend {
       return ok({ helpRequestId, status: answered.data.status });
     },
     listActive: async () =>
-      [...this.helpRequests.values()]
-        .filter((request) => request.status !== 'RESOLVED')
-        .map((request) => ({
-          id: request.id,
-          occurrenceId: request.occurrenceId,
-          childId: request.childId,
-          childNickname: this.children.get(request.childId)?.nickname ?? '',
-          taskTitle: this.occurrences.get(request.occurrenceId)?.titleSnapshot ?? '',
-          status: request.status,
-          createdAt: request.createdAt.toISOString(),
-        })),
+      ok(
+        [...this.helpRequests.values()]
+          .filter((request) => request.status !== 'RESOLVED')
+          .map((request) => ({
+            id: request.id,
+            occurrenceId: request.occurrenceId,
+            childId: request.childId,
+            childNickname: this.children.get(request.childId)?.nickname ?? '',
+            taskTitle: this.occurrences.get(request.occurrenceId)?.titleSnapshot ?? '',
+            status: request.status,
+            createdAt: request.createdAt.toISOString(),
+          })),
+      ),
+    listByDay: async ({ childId, from, to }) =>
+      ok(
+        [...this.helpRequests.values()]
+          .flatMap((request) => {
+            const occurrence = this.occurrences.get(request.occurrenceId);
+            if (request.childId !== childId || !occurrence) return [];
+            if (occurrence.day < from || occurrence.day > to) return [];
+            return [
+              {
+                id: request.id,
+                occurrenceId: request.occurrenceId,
+                childId,
+                childNickname: this.children.get(childId)?.nickname ?? '',
+                taskTitle: occurrence.titleSnapshot,
+                status: request.status,
+                createdAt: request.createdAt.toISOString(),
+                day: occurrence.day,
+              },
+            ];
+          })
+          .sort((a, b) => a.day.localeCompare(b.day) || a.createdAt.localeCompare(b.createdAt)),
+      ),
   };
 
   readonly familyEvents: FamilyEventsChannel = {
@@ -829,10 +1049,12 @@ export class InMemoryBackend {
   };
 
   readonly notificationsRepository: NotificationsRepository = {
-    list: async (limit) => this.notifications.slice(-limit).reverse(),
+    list: async (limit) => ok(this.notifications.slice(-limit).reverse()),
     markRead: async (id) => {
       const notification = this.notifications.find((item) => item.id === id);
-      if (notification) notification.readAt = this.clock.now().toISOString();
+      if (!notification) return notFound('Notification');
+      notification.readAt = this.clock.now().toISOString();
+      return ok(undefined);
     },
   };
 
@@ -843,11 +1065,50 @@ export class InMemoryBackend {
     },
   };
 
+  readonly categoryRepository: CategoryRepository = {
+    list: async () =>
+      ok([...this.categories.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))),
+  };
+
+  readonly choiceGroupRepository: ChoiceGroupRepository = {
+    create: async (group) => {
+      const entries = group.taskIds.map((taskId) => this.tasks.get(taskId));
+      const available = entries.every(
+        (entry) =>
+          entry &&
+          entry.task.familyId === group.familyId &&
+          !entry.task.archived &&
+          !entry.task.choiceGroupId,
+      );
+      if (!available) {
+        return fail(appError('INVALID_CHOICE_GROUP', 'Every task must be active and ungrouped'));
+      }
+      this.choiceGroups.set(group.id, group);
+      for (const entry of entries as { task: Task; childIds: string[] }[]) {
+        this.bumpTaskVersion(entry.task.id);
+        this.tasks.set(entry.task.id, {
+          ...entry,
+          task: { ...entry.task, choiceGroupId: group.id },
+        });
+      }
+      return ok(undefined);
+    },
+  };
+
+  readonly digestSchedule: DigestScheduleRepository = {
+    get: async () => ok({ digestTime: this.digestTimes.get(this.guardianId) ?? null }),
+    save: async (digestTime) => {
+      this.digestTimes.set(this.guardianId, digestTime);
+      return ok(undefined);
+    },
+  };
+
   readonly preferencesRepository: PreferencesRepository = {
     get: async (profile: ProfileRef) =>
-      this.preferences.get(`${profile.profileType}:${profile.profileId}`),
+      ok(this.preferences.get(`${profile.profileType}:${profile.profileId}`)),
     save: async (profile, preferences) => {
       this.preferences.set(`${profile.profileType}:${profile.profileId}`, preferences);
+      return ok(undefined);
     },
   };
 

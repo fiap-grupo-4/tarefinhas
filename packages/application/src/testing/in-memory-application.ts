@@ -5,18 +5,23 @@ import {
   CreatePairingCode,
   DeleteFamily,
   ExitChildMode,
+  GetCurrentSession,
   InviteGuardian,
   ListGuardians,
   ListInvites,
   OpenChildMode,
+  OpenRecoverySession,
   PairDevice,
   RequestPasswordReset,
   RevokeDevice,
   SetGuardianPin,
   SignIn,
   SignOut,
+  UpdatePassword,
 } from '../account';
 import {
+  GetDigestTime,
+  SetDigestTime,
   ListNotifications,
   MarkNotificationRead,
   RegisterDevice,
@@ -31,7 +36,12 @@ import {
 } from '../confirmation';
 import { GetMyDay, GetWeeklyPanel } from '../dashboard';
 import { GetPointsStatement, GetProgress } from '../gamification';
-import { AnswerHelpRequest, ListOpenHelpRequests, RequestHelp } from '../help';
+import {
+  AnswerHelpRequest,
+  ListHelpRequestsByDay,
+  ListOpenHelpRequests,
+  RequestHelp,
+} from '../help';
 import {
   CreateSchoolEvent,
   DeleteSchoolEvent,
@@ -51,19 +61,29 @@ import {
 } from '../store';
 import {
   ArchiveTask,
+  SyncTaskOccurrences,
   ChooseOption,
   CompleteStep,
+  CreateChoiceGroup,
   CreateTask,
   GetTask,
+  ListCategories,
   ListTasks,
   ReorderTasks,
   StartOccurrence,
   SubmitOccurrence,
   UpdateTask,
 } from '../tasks';
-import type { AccountGateway, ActiveChildStore, AuthGateway, FamilyGateway } from '../account';
+import type {
+  AccountGateway,
+  ActiveChildStore,
+  AuthGateway,
+  FamilyGateway,
+  RecoverySessionStore,
+} from '../account';
 import type {
   FamilyEventsChannel,
+  DigestScheduleRepository,
   NotificationsRepository,
   PushRegistrationGateway,
 } from '../alerts';
@@ -76,13 +96,20 @@ import type { SchoolEventRepository } from '../school-calendar';
 import type { PreferencesCache, PreferencesRepository } from '../settings';
 import type { Clock, IdempotencyKeyFactory, IdGenerator } from '../shared';
 import type { BalanceQuery, RedemptionGateway, RewardRepository } from '../store';
-import type { EvidenceUploader, OccurrenceCommandGateway, TaskRepository } from '../tasks';
+import type {
+  CategoryRepository,
+  ChoiceGroupRepository,
+  EvidenceUploader,
+  OccurrenceCommandGateway,
+  TaskRepository,
+} from '../tasks';
 
 export interface Ports {
   auth: AuthGateway;
   families: FamilyGateway;
   account: AccountGateway;
   activeChild: ActiveChildStore;
+  recovery: RecoverySessionStore;
   childRepository: ChildRepository;
   taskRepository: TaskRepository;
   commands: OccurrenceCommandGateway;
@@ -100,6 +127,9 @@ export interface Ports {
   notificationsRepository: NotificationsRepository;
   pushRegistration: PushRegistrationGateway;
   preferencesRepository: PreferencesRepository;
+  categoryRepository: CategoryRepository;
+  choiceGroupRepository: ChoiceGroupRepository;
+  digestSchedule: DigestScheduleRepository;
   preferencesCache: PreferencesCache;
   ids: IdGenerator;
   idempotencyKeys: IdempotencyKeyFactory;
@@ -117,17 +147,19 @@ export function createUseCases(backend: Ports) {
   return {
     account: {
       createFamily: new CreateFamily({ auth: backend.auth, families: backend.families }),
-      signIn: new SignIn(backend.auth),
-      signOut: new SignOut({ auth: backend.auth, activeChild: backend.activeChild }),
+      signIn: new SignIn({ auth: backend.auth, recovery: backend.recovery }),
+      signOut: new SignOut({ auth: backend.auth, recovery: backend.recovery }),
       requestPasswordReset: new RequestPasswordReset(backend.auth),
       setGuardianPin: new SetGuardianPin(backend.account),
       openChildMode: new OpenChildMode({
         children: backend.childRepository,
         activeChild: backend.activeChild,
+        families: backend.families,
       }),
       exitChildMode: new ExitChildMode({
         account: backend.account,
         activeChild: backend.activeChild,
+        families: backend.families,
       }),
       createPairingCode: new CreatePairingCode(backend.account),
       pairDevice: new PairDevice({ auth: backend.auth, account: backend.account }),
@@ -137,7 +169,24 @@ export function createUseCases(backend: Ports) {
       cancelInvite: new CancelInvite(backend.account),
       acceptInvite: new AcceptInvite(backend.account),
       listGuardians: new ListGuardians(backend.families),
-      deleteFamily: new DeleteFamily({ account: backend.account, auth: backend.auth }),
+      getCurrentSession: new GetCurrentSession({
+        auth: backend.auth,
+        families: backend.families,
+        recovery: backend.recovery,
+        activeChild: backend.activeChild,
+      }),
+      updatePassword: new UpdatePassword({ auth: backend.auth, recovery: backend.recovery }),
+      openRecoverySession: new OpenRecoverySession({
+        auth: backend.auth,
+        recovery: backend.recovery,
+      }),
+      deleteFamily: new DeleteFamily({
+        account: backend.account,
+        auth: backend.auth,
+        families: backend.families,
+        activeChild: backend.activeChild,
+        recovery: backend.recovery,
+      }),
     },
     children: {
       registerChild: new RegisterChild({ children: backend.childRepository, ids }),
@@ -153,6 +202,7 @@ export function createUseCases(backend: Ports) {
       }),
       updateTask: new UpdateTask({ tasks: backend.taskRepository, commands: backend.commands }),
       archiveTask: new ArchiveTask({ tasks: backend.taskRepository, commands: backend.commands }),
+      syncTaskOccurrences: new SyncTaskOccurrences(backend.commands),
       listTasks: new ListTasks(backend.taskRepository),
       getTask: new GetTask(backend.taskRepository),
       startOccurrence: new StartOccurrence({ commands: backend.commands, keys }),
@@ -164,6 +214,12 @@ export function createUseCases(backend: Ports) {
       }),
       chooseOption: new ChooseOption({ commands: backend.commands, keys }),
       reorderTasks: new ReorderTasks({ commands: backend.commands, keys }),
+      listCategories: new ListCategories(backend.categoryRepository),
+      createChoiceGroup: new CreateChoiceGroup({
+        choiceGroups: backend.choiceGroupRepository,
+        families: backend.families,
+        ids,
+      }),
     },
     confirmation: {
       getConfirmationQueue: new GetConfirmationQueue(backend.confirmations),
@@ -207,12 +263,15 @@ export function createUseCases(backend: Ports) {
       requestHelp: new RequestHelp({ help: backend.help, keys }),
       answerHelpRequest: new AnswerHelpRequest({ help: backend.help, keys }),
       listOpenHelpRequests: new ListOpenHelpRequests(backend.help),
+      listHelpRequestsByDay: new ListHelpRequestsByDay(backend.help),
     },
     alerts: {
       registerDevice: new RegisterDevice(backend.pushRegistration),
       subscribeToFamilyEvents: new SubscribeToFamilyEvents(backend.familyEvents),
       listNotifications: new ListNotifications(backend.notificationsRepository),
       markNotificationRead: new MarkNotificationRead(backend.notificationsRepository),
+      getDigestTime: new GetDigestTime(backend.digestSchedule),
+      setDigestTime: new SetDigestTime(backend.digestSchedule),
     },
     settings: {
       getPreferences: new GetPreferences(preferences),

@@ -1,13 +1,17 @@
+export { resolveActiveChild } from './active-child';
 export type {
   AccountGateway,
   ActiveChildStore,
   AuthGateway,
   AuthUser,
   ChildProfile,
+  CurrentGuardian,
+  CurrentSession,
   FamilyGateway,
   GuardianSummary,
   InviteStatus,
   InviteSummary,
+  RecoverySessionStore,
 } from './ports';
 export {
   AcceptInvite,
@@ -16,15 +20,18 @@ export {
   CreatePairingCode,
   DeleteFamily,
   ExitChildMode,
+  GetCurrentSession,
   InviteGuardian,
   ListGuardians,
   ListInvites,
   OpenChildMode,
+  OpenRecoverySession,
   PairDevice,
   RequestPasswordReset,
   RevokeDevice,
   SetGuardianPin,
   SignIn,
   SignOut,
+  UpdatePassword,
 } from './use-cases';
 export type { CreateFamilyInput } from './use-cases';

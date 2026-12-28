@@ -29,8 +29,9 @@ async function readQueue(evidencePaths: (string | null)[]) {
       },
     },
   });
-  const items = await new HybridConfirmationGateway(supabase, {} as ApiClient).queue();
-  return { items, signedPaths };
+  const queue = await new HybridConfirmationGateway(supabase, {} as ApiClient).queue();
+  if (!queue.success) throw new Error(queue.error.message);
+  return { items: queue.data, signedPaths };
 }
 
 describe('HybridConfirmationGateway evidence', () => {

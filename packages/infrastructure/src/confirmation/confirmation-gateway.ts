@@ -1,11 +1,12 @@
 import type {
+  AppResult,
   ConfirmationGateway,
   ConfirmationQueueItem,
   ApprovalHistoryItem,
 } from '@app/application';
-import type { ConfirmationLevel } from '@app/domain';
+import { fail, ok, type ConfirmationLevel } from '@app/domain';
 import { apiCall, type ApiClient } from '../api-client';
-import type { DbClient } from '../supabase';
+import { remoteError, type DbClient } from '../supabase';
 
 const EVIDENCE_BUCKET = 'evidence';
 const EVIDENCE_URL_TTL_SECONDS = 300;
@@ -22,12 +23,15 @@ export class HybridConfirmationGateway implements ConfirmationGateway {
     private readonly api: ApiClient,
   ) {}
 
-  async queue(options?: { childId?: string | undefined }): Promise<ConfirmationQueueItem[]> {
+  async queue(options?: {
+    childId?: string | undefined;
+  }): Promise<AppResult<ConfirmationQueueItem[]>> {
     let query = this.supabase.from('confirmation_queue').select('*').order('submitted_at');
     if (options?.childId) query = query.eq('child_id', options.childId);
-    const { data } = await query;
+    const { data, error } = await query;
+    if (error) return fail(remoteError(error));
     const rows = data ?? [];
-    return Promise.all(
+    const items = await Promise.all(
       rows.map(async (row) => {
         let evidenceUrl: string | undefined;
         let evidenceUnavailable: true | undefined;
@@ -49,12 +53,13 @@ export class HybridConfirmationGateway implements ConfirmationGateway {
           confirmationLevel: row.confirmation_level as ConfirmationLevel,
           points: row.points,
           evidenceUrl,
-          evidenceUnavailable,
+          ...(evidenceUnavailable ? { evidenceUnavailable } : {}),
           day: row.day,
           submittedAt: row.submitted_at ?? undefined,
         };
       }),
     );
+    return ok(items);
   }
 
   decide(

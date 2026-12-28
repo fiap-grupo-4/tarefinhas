@@ -1,7 +1,12 @@
-import type { BalanceQuery, RedemptionGateway, RedemptionSummary } from '@app/application';
-import type { RedemptionStatus } from '@app/domain';
+import type {
+  AppResult,
+  BalanceQuery,
+  RedemptionGateway,
+  RedemptionSummary,
+} from '@app/application';
+import { fail, ok, type RedemptionStatus } from '@app/domain';
 import { apiCall, type ApiClient } from '../api-client';
-import type { DbClient } from '../supabase';
+import { remoteError, type DbClient } from '../supabase';
 
 export class ApiRedemptionGateway implements RedemptionGateway {
   constructor(
@@ -36,14 +41,17 @@ export class ApiRedemptionGateway implements RedemptionGateway {
     );
   }
 
-  async list(options: { status?: RedemptionStatus | undefined }): Promise<RedemptionSummary[]> {
+  async list(options: {
+    status?: RedemptionStatus | undefined;
+  }): Promise<AppResult<RedemptionSummary[]>> {
     let query = this.supabase
       .from('redemption')
       .select('*, child(nickname)')
       .order('requested_at', { ascending: false });
     if (options.status) query = query.eq('status', options.status);
-    const { data } = await query;
-    return (data ?? []).map((row) => {
+    const { data, error } = await query;
+    if (error) return fail(remoteError(error));
+    const summaries = (data ?? []).map((row) => {
       const child = row.child as { nickname: string } | { nickname: string }[] | null;
       const nickname = Array.isArray(child) ? child[0]?.nickname : child?.nickname;
       return {
@@ -57,6 +65,7 @@ export class ApiRedemptionGateway implements RedemptionGateway {
         requestedAt: row.requested_at,
       };
     });
+    return ok(summaries);
   }
 }
 
@@ -64,11 +73,11 @@ export class SupabaseBalanceQuery implements BalanceQuery {
   constructor(private readonly supabase: DbClient) {}
 
   async balance(childId: string) {
-    const { data } = await this.supabase
+    const { data, error } = await this.supabase
       .from('child_balance')
       .select('balance')
       .eq('child_id', childId)
       .maybeSingle();
-    return data?.balance ?? 0;
+    return error ? fail(remoteError(error)) : ok(data?.balance ?? 0);
   }
 }

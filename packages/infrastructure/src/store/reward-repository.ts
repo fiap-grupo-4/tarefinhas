@@ -1,6 +1,6 @@
 import type { RewardRepository } from '@app/application';
-import type { Reward } from '@app/domain';
-import type { DbClient } from '../supabase';
+import { fail, ok, type Reward } from '@app/domain';
+import { remoteError, writtenResult, type DbClient } from '../supabase';
 
 type Row = {
   id: string;
@@ -28,17 +28,21 @@ export class SupabaseRewardRepository implements RewardRepository {
   async list(options?: { includeArchived?: boolean }) {
     let query = this.supabase.from('reward').select('*').order('cost');
     if (!options?.includeArchived) query = query.eq('archived', false);
-    const { data } = await query;
-    return (data ?? []).map(toReward);
+    const { data, error } = await query;
+    return error ? fail(remoteError(error)) : ok((data ?? []).map(toReward));
   }
 
   async get(id: string) {
-    const { data } = await this.supabase.from('reward').select('*').eq('id', id).maybeSingle();
-    return data ? toReward(data) : undefined;
+    const { data, error } = await this.supabase
+      .from('reward')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    return error ? fail(remoteError(error)) : ok(data ? toReward(data) : undefined);
   }
 
   async save(reward: Reward) {
-    const { data: updated } = await this.supabase
+    const updated = await this.supabase
       .from('reward')
       .update({
         title: reward.title,
@@ -49,15 +53,20 @@ export class SupabaseRewardRepository implements RewardRepository {
       })
       .eq('id', reward.id)
       .select('id');
-    if (!updated?.length) {
-      await this.supabase.from('reward').insert({
-        id: reward.id,
-        family_id: reward.familyId,
-        title: reward.title,
-        icon: reward.icon,
-        cost: reward.cost,
-        archived: reward.archived,
-      });
-    }
+    if (updated.error) return fail(remoteError(updated.error));
+    if (updated.data?.length) return ok(undefined);
+    return writtenResult(
+      await this.supabase
+        .from('reward')
+        .insert({
+          id: reward.id,
+          family_id: reward.familyId,
+          title: reward.title,
+          icon: reward.icon,
+          cost: reward.cost,
+          archived: reward.archived,
+        })
+        .select('id'),
+    );
   }
 }

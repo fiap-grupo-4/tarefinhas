@@ -3,6 +3,17 @@ import { fail, ok } from '@app/domain';
 import createClient from 'openapi-fetch';
 import type { paths } from './schema';
 
+/** Thrown by `getActiveChildId` to hold a request back; `apiCall` returns its error. */
+export class ActiveChildUnresolved extends Error {
+  constructor(readonly reason: AppError) {
+    super(reason.message);
+  }
+}
+
+// The API refuses any request naming a child that is archived or gone, and the PIN check is how
+// child mode ends. The header changes nothing else on this route.
+const WITHOUT_ACTIVE_CHILD = '/guardian-pin/verify';
+
 export interface ApiClientOptions {
   baseUrl: string;
   getAccessToken: () => string | undefined | Promise<string | undefined>;
@@ -21,7 +32,9 @@ export function createApiClient(options: ApiClientOptions) {
     async onRequest({ request }) {
       const token = await options.getAccessToken();
       if (token) request.headers.set('Authorization', `Bearer ${token}`);
-      const childId = await options.getActiveChildId?.();
+      const childId = request.url.endsWith(WITHOUT_ACTIVE_CHILD)
+        ? undefined
+        : await options.getActiveChildId?.();
       if (childId) request.headers.set('X-Active-Child-Id', childId);
       return request;
     },
@@ -46,21 +59,30 @@ export function apiError(error: unknown, status?: number): AppError {
   return appError('REMOTE_ERROR', 'Request failed');
 }
 
-export async function apiCall<T>(
-  call: Promise<{ data?: T; error?: unknown; response: Response }>,
+type ApiCall<T> = Promise<{ data?: T; error?: unknown; response: Response }>;
+
+async function settle<T>(
+  call: ApiCall<T>,
+  { allowNoBody }: { allowNoBody: boolean },
 ): Promise<AppResult<T>> {
   try {
     const { data, error, response } = await call;
-    if (error !== undefined || data === undefined) return fail(apiError(error, response.status));
-    return ok(data);
+    if (!response.ok || error !== undefined || (data === undefined && !allowNoBody)) {
+      return fail(apiError(error, response.status));
+    }
+    return ok(data as T);
   } catch (cause) {
+    if (cause instanceof ActiveChildUnresolved) return fail(cause.reason);
     return fail(appError('NETWORK_ERROR', 'Could not reach the server', { cause: String(cause) }));
   }
 }
 
-export async function apiCallVoid(
-  call: Promise<{ data?: unknown; error?: unknown; response: Response }>,
-): Promise<AppResult<void>> {
-  const result = await apiCall(call);
+export function apiCall<T>(call: ApiCall<T>): Promise<AppResult<T>> {
+  return settle(call, { allowNoBody: false });
+}
+
+/** For endpoints that answer without a body (204). */
+export async function apiCallVoid(call: ApiCall<unknown>): Promise<AppResult<void>> {
+  const result = await settle(call, { allowNoBody: true });
   return result.success ? ok(undefined) : result;
 }

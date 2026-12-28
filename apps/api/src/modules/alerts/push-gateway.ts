@@ -3,6 +3,8 @@ export interface PushMessage {
   title: string;
   body: string;
   data?: Record<string, string>;
+  /** Delivered without sound, for quiet hours. */
+  silent?: boolean;
 }
 
 export interface PushGateway {
@@ -24,7 +26,7 @@ export function createExpoPushGateway(options: {
       for (let index = 0; index < expoMessages.length; index += BATCH_SIZE) {
         const batch = expoMessages
           .slice(index, index + BATCH_SIZE)
-          .map((message) => ({ ...message, sound: 'default' }));
+          .map(({ silent, ...message }) => (silent ? message : { ...message, sound: 'default' }));
         try {
           const response = await fetchImpl(EXPO_PUSH_URL, {
             method: 'POST',

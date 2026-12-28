@@ -27,6 +27,20 @@ function heldAnswer(backend: ReturnType<typeof guardianBackend>['backend']) {
   return { answer, release };
 }
 
+/** A second open request for the same child, on a copy of the occurrence. */
+async function twoOpenRequests(sample: ReturnType<typeof guardianBackend>) {
+  await askForHelp(sample);
+  const occurrence = [...sample.backend.occurrences.values()].find(
+    (entry) => entry.childId === sample.children.lia,
+  );
+  if (!occurrence) throw new Error('the child has no occurrence');
+  const copy = { ...occurrence, id: sample.backend.uuid() };
+  sample.backend.occurrences.set(copy.id, copy);
+  sample.backend.activeChildId = sample.children.lia;
+  await sample.backend.help.request(copy.id, 'child-help-key-2');
+  sample.backend.activeChildId = undefined;
+}
+
 /** A busy control is still enabled and focusable: only aria-disabled says it is running. */
 function expectRunning(control: HTMLElement) {
   expect((control as HTMLButtonElement).disabled).toBe(false);
@@ -243,20 +257,6 @@ describe('focus while a notice is marked as read', () => {
 });
 
 describe('two requests at once', () => {
-  /** A second open request for the same child, on a copy of the occurrence. */
-  async function twoOpenRequests(sample: ReturnType<typeof guardianBackend>) {
-    await askForHelp(sample);
-    const occurrence = [...sample.backend.occurrences.values()].find(
-      (entry) => entry.childId === sample.children.lia,
-    );
-    if (!occurrence) throw new Error('the child has no occurrence');
-    const copy = { ...occurrence, id: sample.backend.uuid() };
-    sample.backend.occurrences.set(copy.id, copy);
-    sample.backend.activeChildId = sample.children.lia;
-    await sample.backend.help.request(copy.id, 'child-help-key-2');
-    sample.backend.activeChildId = undefined;
-  }
-
   it('releases each request on its own when both are answered in the same tick', async () => {
     const sample = guardianBackend();
     await twoOpenRequests(sample);
@@ -352,6 +352,111 @@ describe('two presses in the same tick on a notice', () => {
     });
     await settle();
     expect(markRead).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('each request keeps its own failure', () => {
+  const failed = () => fail(appError('NETWORK_ERROR', 'Offline'));
+
+  it('keeps the failure of A when B succeeds after it', async () => {
+    const sample = guardianBackend();
+    await twoOpenRequests(sample);
+    let failA!: () => void;
+    const gateA = new Promise<void>((resolve) => {
+      failA = resolve;
+    });
+    vi.spyOn(sample.backend.help, 'answer').mockImplementationOnce(async () => {
+      await gateA;
+      return failed();
+    });
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const [first, second] = (await screen.findAllByRole('button', {
+      name: t('parents.help.resolved'),
+    })) as [HTMLButtonElement, HTMLButtonElement];
+    await view.user.click(first);
+    await view.user.click(second);
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: t('parents.help.resolved') })).toHaveLength(1),
+    );
+    failA();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+
+  it('keeps the failure of B when A succeeds after it', async () => {
+    const sample = guardianBackend();
+    await twoOpenRequests(sample);
+    const realAnswer = sample.backend.help.answer;
+    let succeedA!: () => void;
+    const gateA = new Promise<void>((resolve) => {
+      succeedA = resolve;
+    });
+    vi.spyOn(sample.backend.help, 'answer')
+      .mockImplementationOnce(async (...args) => {
+        await gateA;
+        return realAnswer.apply(sample.backend.help, args);
+      })
+      .mockImplementationOnce(async () => failed());
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const [first, second] = (await screen.findAllByRole('button', {
+      name: t('parents.help.resolved'),
+    })) as [HTMLButtonElement, HTMLButtonElement];
+    await view.user.click(first);
+    await view.user.click(second);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    succeedA();
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: t('parents.help.resolved') })).toHaveLength(1),
+    );
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it('clears the failure when the same request is sent again', async () => {
+    const sample = guardianBackend();
+    await askForHelp(sample);
+    vi.spyOn(sample.backend.help, 'answer').mockResolvedValueOnce(failed());
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const resolved = await screen.findByRole('button', { name: t('parents.help.resolved') });
+    await view.user.click(resolved);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    await view.user.click(resolved);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+});
+
+describe('each notice keeps its own failure', () => {
+  const notice = (id: string) => ({
+    id,
+    kind: 'DAILY_DIGEST' as const,
+    payload: {},
+    createdAt: new Date().toISOString(),
+  });
+
+  it('marks only the pressed notice as running, and keeps its failure when the other one succeeds', async () => {
+    const sample = guardianBackend();
+    sample.backend.notifications.push(notice('n1'), notice('n2'));
+    let failFirst!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      failFirst = resolve;
+    });
+    vi.spyOn(sample.backend.notificationsRepository, 'markRead').mockImplementationOnce(
+      async () => {
+        await gate;
+        return fail(appError('NETWORK_ERROR', 'Offline'));
+      },
+    );
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const [first, second] = (await screen.findAllByRole('button', {
+      name: t('parents.alerts.markRead'),
+    })) as [HTMLButtonElement, HTMLButtonElement];
+    await view.user.click(first);
+    expectRunning(first);
+    expect(second.getAttribute('aria-disabled')).toBeNull();
+    await view.user.click(second);
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: t('parents.alerts.markRead') })).toHaveLength(1),
+    );
+    failFirst();
+    expect(await screen.findByRole('alert')).toBeTruthy();
   });
 });
 

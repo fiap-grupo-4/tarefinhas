@@ -596,6 +596,30 @@ describe('focus while the preferences save', () => {
     release();
   });
 
+  it('sends one save for a second press while the first one is still running', async () => {
+    const { user, sample } = setup();
+    const originalSave = sample.backend.preferencesRepository.save;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const save = vi
+      .spyOn(sample.backend.preferencesRepository, 'save')
+      .mockImplementationOnce(async (profile, prefs) => {
+        await gate;
+        return originalSave(profile, prefs);
+      });
+    await user.click(await screen.findByRole('radio', { name: '150%' }));
+    const form = button(t('parents.settings.save')).closest('form');
+    if (!form) throw new Error('the save button is outside its form');
+    fireEvent.submit(form);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fireEvent.submit(form);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(save).toHaveBeenCalledTimes(1);
+    release();
+  });
+
   it('keeps the focus on the end of the quiet hours after a slow save', async () => {
     const { user, sample } = setup();
     const originalSave = sample.backend.preferencesRepository.save;

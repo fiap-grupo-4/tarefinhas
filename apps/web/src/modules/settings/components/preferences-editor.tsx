@@ -43,7 +43,6 @@ export function PreferencesEditor({
   // The control that started the save: the focus moves only while it still has it, or nobody does.
   const saveOrigin = useRef<Element | null>(null);
   // Read before the redraw, so two presses in the same tick send one save.
-  const saving = useRef(false);
   /** Saving or discarding can take the button away, so the focus moves to the first field. */
   function focusFirstField(origin: Element | null) {
     focusIfNotTaken(origin, () => {
@@ -71,20 +70,14 @@ export function PreferencesEditor({
     });
   }
 
+  // Returned, so the Form holds a second submit until this save ends.
   function submit() {
-    if (saving.current) return;
     if (quietError) {
       fields.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus();
       return;
     }
-    saving.current = true;
     saveOrigin.current = document.activeElement;
-    save
-      .mutateAsync(draft)
-      .catch(() => undefined)
-      .finally(() => {
-        saving.current = false;
-      });
+    return save.mutateAsync(draft).catch(() => undefined);
   }
 
   return (

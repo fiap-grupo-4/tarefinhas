@@ -279,6 +279,7 @@
     "helpSection": "Pedidos de ajuda",
     "unread": "Novo",
     "markRead": "Marcar como lido",
+    "markReadFailed": "Não foi possível marcar como lido: {{notice}}. Tente de novo.",
     "kindDigest": "Resumo diário",
     "kindHelpAnswered": "Resposta enviada à criança",
     "kindOther": "Aviso da família",
@@ -581,6 +582,7 @@
     "when": "há {{minutes}} min",
     "onMyWay": "Estou indo",
     "resolved": "Resolvido",
+    "answerFailed": "Não foi possível responder ao pedido de {{name}} ({{task}}). Tente de novo.",
     "sent": "Resposta enviada à criança",
     "now": "agora"
   },

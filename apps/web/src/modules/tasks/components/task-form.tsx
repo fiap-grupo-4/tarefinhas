@@ -1,0 +1,220 @@
+'use client';
+
+import type { Category } from '@app/application';
+import type { Child } from '@app/domain';
+import { t, type MessageKey } from '@app/i18n';
+import { Banner, Button, Heading, Surface, TaskCard } from '@app/ui-web';
+import { useState } from 'react';
+import { iconFor } from '../catalog';
+import styles from './tasks.module.css';
+import { errorMessage, failureCode, Form, sharedStyles, useSimpleMode } from '@/shared';
+import {
+  validateTaskForm,
+  type TaskFormErrors,
+  type TaskFormField,
+  type TaskFormValues,
+} from '../task-form';
+import {
+  BasicsFields,
+  ConfirmationFields,
+  StepsSupportFields,
+  WhoWhenFields,
+} from './task-form-fields';
+
+export interface TaskFormOptions {
+  categories: Category[];
+  familyChildren: Child[];
+  /** Ungrouped tasks that can join a new choice group with this one. */
+  groupCandidates: { id: string; title: string }[];
+}
+
+type SectionKey = 'what' | 'whoWhen' | 'steps' | 'confirm';
+
+// Each simple-mode step asks only for the fields in it, so an error never hides behind a later step.
+const SECTIONS: { key: SectionKey; title: MessageKey; fields: TaskFormField[] }[] = [
+  {
+    key: 'what',
+    title: 'parents.tasks.sectionWhat',
+    fields: ['title', 'icon', 'categoryId'],
+  },
+  {
+    key: 'whoWhen',
+    title: 'parents.tasks.sectionWhoWhen',
+    fields: ['childIds', 'date', 'weekdays', 'time'],
+  },
+  {
+    key: 'steps',
+    title: 'parents.tasks.sectionSteps',
+    fields: ['steps', 'timerMinutes'],
+  },
+  {
+    key: 'confirm',
+    title: 'parents.tasks.sectionConfirm',
+    fields: ['groupTitle', 'groupMemberIds'],
+  },
+];
+
+interface TaskFormProps {
+  initial: TaskFormValues;
+  options: TaskFormOptions;
+  /** The task already belongs to a choice group, which the form cannot change. */
+  groupLocked: boolean;
+  submitLabel: string;
+  pending: boolean;
+  failure: unknown;
+  onSubmit: (values: TaskFormValues) => Promise<unknown>;
+}
+
+function previewHeading(values: TaskFormValues, familyChildren: Child[]) {
+  const first = familyChildren.find((child) => values.childIds.includes(child.id));
+  return first
+    ? t('parents.tasks.childPreview', { name: first.nickname })
+    : t('parents.tasks.previewFallback');
+}
+
+function firstSectionWithError(errors: TaskFormErrors) {
+  const index = SECTIONS.findIndex((section) =>
+    section.fields.some((field) => errors[field] !== undefined),
+  );
+  return index < 0 ? 0 : index;
+}
+
+/** An error goes away as soon as the field it names changes. */
+function clearErrorsFor(errors: TaskFormErrors, patch: Partial<TaskFormValues>) {
+  const kept = { ...errors };
+  for (const field of Object.keys(patch) as TaskFormField[]) delete kept[field];
+  return kept;
+}
+
+export function TaskForm({
+  initial,
+  options,
+  groupLocked,
+  submitLabel,
+  pending,
+  failure,
+  onSubmit,
+}: TaskFormProps) {
+  const simple = useSimpleMode();
+  const [values, setValues] = useState(initial);
+  const [errors, setErrors] = useState<TaskFormErrors>({});
+  const [step, setStep] = useState(0);
+
+  function change(patch: Partial<TaskFormValues>) {
+    setValues((current) => ({ ...current, ...patch }));
+    setErrors((current) => clearErrorsFor(current, patch));
+  }
+
+  function save() {
+    const found = validateTaskForm(values, { groupLocked });
+    setErrors(found);
+    if (Object.keys(found).length > 0) {
+      if (simple) setStep(firstSectionWithError(found));
+      return undefined;
+    }
+    return onSubmit(values);
+  }
+
+  function submit() {
+    const last = step === SECTIONS.length - 1;
+    if (!simple || last) return save();
+    const found = validateTaskForm(values, { groupLocked });
+    const sectionFields = SECTIONS[step]?.fields ?? [];
+    const sectionInvalid = sectionFields.some((field) => found[field] !== undefined);
+    setErrors(found);
+    if (!sectionInvalid) setStep(step + 1);
+    return undefined;
+  }
+
+  const shown = simple ? SECTIONS.slice(step, step + 1) : SECTIONS;
+  const last = step === SECTIONS.length - 1;
+
+  return (
+    <Form onSubmit={submit}>
+      {failure ? (
+        <Banner
+          tone="danger"
+          message={
+            failureCode(failure) === 'CONFLICT'
+              ? t('parents.tasks.conflictHint')
+              : errorMessage(failure)
+          }
+        />
+      ) : null}
+      {simple ? (
+        <p className={sharedStyles.muted}>
+          {t('parents.tasks.wizardStep', { current: step + 1, total: SECTIONS.length })}
+        </p>
+      ) : null}
+      <div className={styles.layout}>
+        <div className={sharedStyles.stack}>
+          {shown.map((section) => (
+            <section key={section.key} aria-label={t(section.title)}>
+              <Heading level={2}>{t(section.title)}</Heading>
+              {section.key === 'what' ? (
+                <BasicsFields
+                  values={values}
+                  errors={errors}
+                  onChange={change}
+                  categories={options.categories}
+                />
+              ) : null}
+              {section.key === 'whoWhen' ? (
+                <WhoWhenFields
+                  values={values}
+                  errors={errors}
+                  onChange={change}
+                  familyChildren={options.familyChildren}
+                />
+              ) : null}
+              {section.key === 'steps' ? (
+                <StepsSupportFields values={values} errors={errors} onChange={change} />
+              ) : null}
+              {section.key === 'confirm' ? (
+                <ConfirmationFields
+                  values={values}
+                  errors={errors}
+                  onChange={change}
+                  groupLocked={groupLocked}
+                  groupCandidates={options.groupCandidates}
+                />
+              ) : null}
+            </section>
+          ))}
+        </div>
+        {simple ? null : (
+          <aside className={styles.aside} aria-label={t('parents.tasks.previewFallback')}>
+            <Surface tone="vanilla" padding={4}>
+              <div className={sharedStyles.stack}>
+                <Heading level={2}>{previewHeading(values, options.familyChildren)}</Heading>
+                <TaskCard
+                  title={values.title.trim() || t('parents.tasks.namePlaceholder')}
+                  iconName={iconFor(values.icon)}
+                  status="PENDING"
+                  statusLabel={t('parents.tasks.previewStatus')}
+                  points={values.points}
+                  pointsLabel={t('parents.tasks.pointsCount', { count: values.points })}
+                />
+                <p className={sharedStyles.muted}>{t('parents.tasks.previewNote')}</p>
+              </div>
+            </Surface>
+          </aside>
+        )}
+      </div>
+      <div className={sharedStyles.actions}>
+        {simple && step > 0 ? (
+          <Button
+            variant="secondary"
+            label={t('common.actions.back')}
+            onPress={() => setStep(step - 1)}
+          />
+        ) : null}
+        <Button
+          submit
+          label={simple && !last ? t('common.actions.continue') : submitLabel}
+          loading={pending}
+        />
+      </div>
+    </Form>
+  );
+}

@@ -1,8 +1,8 @@
 'use client';
 
 import { t } from '@app/i18n';
-import { ComingSoon } from '@/shared';
+import { TaskFormScreen } from '../components/task-form-screen';
 
 export function NewTaskScreen() {
-  return <ComingSoon title={t('parents.titles.newTask')} />;
+  return <TaskFormScreen title={t('parents.titles.newTask')} backTo="/tarefas" pending={[]} />;
 }

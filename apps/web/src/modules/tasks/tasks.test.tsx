@@ -1,0 +1,252 @@
+// @vitest-environment jsdom
+import { appError } from '@app/application';
+import { fail } from '@app/domain';
+import { t } from '@app/i18n';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
+import { EditTaskScreen, NewTaskScreen, TasksScreen } from '.';
+
+// The label may carry the required mark, so only its start is matched.
+const nameField = () =>
+  screen.findByLabelText(new RegExp(`^${escape(t('parents.tasks.nameRequired'))}`));
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const field = (label: string) => screen.getByLabelText(label);
+const radio = (name: string) => screen.getByRole('radio', { name });
+const button = (name: string) => screen.getByRole('button', { name });
+const saveButton = () => screen.findByRole('button', { name: t('parents.tasks.save') });
+const archiveButton = async (title: string) =>
+  (
+    await screen.findAllByRole('button', { name: t('parents.tasks.archiveName', { title }) })
+  )[0] as HTMLElement;
+const increasePoints = () => button(`Increase ${t('parents.tasks.pointsRange')}`);
+
+describe('task list', () => {
+  it('lists the tasks by child and filters them by one child', async () => {
+    const { backend, children } = guardianBackend();
+    const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+    expect((await screen.findAllByText('Escovar os dentes')).length).toBeGreaterThan(0);
+    await expectNoAxeViolations(view.container);
+
+    await view.user.click(button('Lia'));
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Lia']);
+    expect(children.lia).toBeDefined();
+  });
+
+  it('shows the empty state when the family has no tasks', async () => {
+    const { backend } = guardianBackend();
+    backend.tasks.clear();
+    renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+    expect(await screen.findByText(t('parents.tasks.empty'))).toBeTruthy();
+  });
+
+  it('offers a retry when the tasks cannot be loaded', async () => {
+    const { backend } = guardianBackend();
+    const list = backend.taskRepository.list;
+    backend.taskRepository.list = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    backend.taskRepository.list = list;
+    await view.user.click(button(t('common.actions.tryAgain')));
+    expect((await screen.findAllByText('Escovar os dentes')).length).toBeGreaterThan(0);
+  });
+
+  it('archives a task after a confirmation and removes its upcoming occurrences', async () => {
+    const { backend, tasks } = guardianBackend();
+    const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+    await view.user.click(await archiveButton('Lição de casa'));
+    const dialog = screen.getByRole('dialog');
+    await view.user.click(within(dialog).getByRole('button', { name: t('parents.tasks.archive') }));
+
+    await waitFor(() => expect(screen.queryByText('Lição de casa')).toBeNull());
+    expect(backend.tasks.get(tasks.homework)?.task.archived).toBe(true);
+    const upcoming = [...backend.occurrences.values()].filter(
+      (occurrence) => occurrence.taskId === tasks.homework && occurrence.status === 'PENDING',
+    );
+    expect(upcoming).toEqual([]);
+  });
+
+  it('says the archive is not finished when the upcoming occurrences could not be removed', async () => {
+    const { backend, tasks } = guardianBackend();
+    const sync = vi
+      .spyOn(backend.commands, 'syncTaskOccurrences')
+      .mockResolvedValueOnce(fail(appError('REMOTE_ERROR', 'down')));
+    const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+    await view.user.click(await archiveButton('Lição de casa'));
+    await view.user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('parents.tasks.archive') }),
+    );
+
+    expect(await screen.findByText(t('parents.tasks.pendingSyncArchive'))).toBeTruthy();
+    expect(backend.tasks.get(tasks.homework)?.task.archived).toBe(true);
+    await view.user.click(button(t('parents.tasks.retrySync')));
+    await waitFor(() =>
+      expect(screen.queryByText(t('parents.tasks.pendingSyncArchive'))).toBeNull(),
+    );
+    expect(sync).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('new task', () => {
+  it('saves a task with every field, and it generates its occurrences', async () => {
+    const { backend, children } = guardianBackend();
+    const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
+    await view.user.type(await nameField(), 'Guardar o caderno');
+    await view.user.click(radio('Mochila'));
+    await view.user.click(screen.getByRole('checkbox', { name: 'Lia' }));
+    await view.user.click(radio(t('parents.tasks.exactTime')));
+    fireEvent.change(field(t('parents.tasks.time')), { target: { value: '17:45' } });
+    await view.user.type(field(t('parents.tasks.suggestedTimeMin')), '20');
+    await view.user.click(radio(t('parents.tasks.supportMilestones')));
+    await view.user.click(radio(t('parents.tasks.guardian')));
+    await view.user.click(increasePoints());
+    await view.user.click(radio(t('parents.tasks.freeOrder')));
+    await view.user.click(button(t('parents.tasks.addStep')));
+    await view.user.type(field(t('parents.tasks.stepLabel', { number: 1 })), 'Fechar o zíper');
+    await expectNoAxeViolations(view.container);
+
+    await view.user.click(await saveButton());
+
+    await waitFor(() => expect(view.router.url.pathname).toBe('/tarefas'));
+    const created = [...backend.tasks.values()].find(
+      (entry) => entry.task.title === 'Guardar o caderno',
+    );
+    expect(created?.childIds).toEqual([children.lia]);
+    expect(created?.task).toMatchObject({
+      scheduledTime: '17:45',
+      period: 'AFTERNOON',
+      timerMinutes: 20,
+      supportLevel: 'MILESTONES',
+      confirmationLevel: 'GUARDIAN',
+      freeOrder: true,
+      points: 10,
+    });
+    expect(created?.task.steps?.map((step) => step.text)).toEqual(['Fechar o zíper']);
+    const generated = [...backend.occurrences.values()].filter(
+      (occurrence) => occurrence.taskId === created?.task.id,
+    );
+    expect(generated.length).toBeGreaterThan(0);
+  });
+
+  it('refuses an empty form beside each field and moves the focus to the first one', async () => {
+    const view = renderApp(<NewTaskScreen />, { path: '/tarefas/nova' });
+    await view.user.click(await saveButton());
+    expect(await screen.findByText(t('parents.tasks.titleRequired'))).toBeTruthy();
+    expect(screen.getByText(t('parents.tasks.childrenRequired'))).toBeTruthy();
+    expect(document.activeElement).toBe(await nameField());
+  });
+
+  it('asks one section at a time in simple mode', async () => {
+    const view = renderApp(<NewTaskScreen />, { path: '/tarefas/nova', complexity: 'simple' });
+    expect(
+      await screen.findByText(t('parents.tasks.wizardStep', { current: 1, total: 4 })),
+    ).toBeTruthy();
+    await view.user.click(button(t('common.actions.continue')));
+    expect(await screen.findByText(t('parents.tasks.titleRequired'))).toBeTruthy();
+    expect(screen.queryByText(t('parents.tasks.wizardStep', { current: 2, total: 4 }))).toBeNull();
+  });
+
+  it('keeps the task and sends the user to finish the pending sync', async () => {
+    const { backend } = guardianBackend();
+    vi.spyOn(backend.commands, 'syncTaskOccurrences').mockResolvedValueOnce(
+      fail(appError('REMOTE_ERROR', 'down')),
+    );
+    const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
+    await view.user.type(await nameField(), 'Ler um conto');
+    await view.user.click(radio('Livro'));
+    await view.user.click(screen.getByRole('checkbox', { name: 'Theo' }));
+    await view.user.click(await saveButton());
+
+    await waitFor(() => expect(view.router.url.pathname).toMatch(/^\/tarefas\/[^/]+$/));
+    expect(view.router.url.searchParams.get('pendencias')).toBe('occurrences');
+    const created = [...backend.tasks.values()].find(
+      (entry) => entry.task.title === 'Ler um conto',
+    );
+    expect(created).toBeDefined();
+  });
+
+  it('retries only the sync from the task page while occurrences are pending', async () => {
+    const { backend, tasks } = guardianBackend();
+    const save = vi.spyOn(backend.taskRepository, 'save');
+    const sync = vi.spyOn(backend.commands, 'syncTaskOccurrences');
+    const view = renderApp(<EditTaskScreen taskId={tasks.homework} pendencies="occurrences" />, {
+      backend,
+      path: `/tarefas/${tasks.homework}?pendencias=occurrences`,
+    });
+    expect(await screen.findByText(t('parents.tasks.pendingSync'))).toBeTruthy();
+    expect(screen.queryByText(/falhou/i)).toBeNull();
+
+    await view.user.click(button(t('parents.tasks.retrySync')));
+    await waitFor(() => expect(view.router.url.pathname).toBe('/tarefas'));
+    expect(sync).toHaveBeenCalledWith(tasks.homework);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('forms a choice group of three with the new task and two others', async () => {
+    const { backend, tasks } = guardianBackend();
+    const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
+    await view.user.type(await nameField(), 'Ler antes de dormir');
+    await view.user.click(radio('Livro'));
+    await view.user.click(screen.getByRole('checkbox', { name: 'Lia' }));
+    await view.user.click(radio(t('parents.tasks.choiceGroupShort')));
+    await view.user.type(field(t('parents.tasks.groupTitleLabel')), 'Noite');
+    await view.user.click(screen.getByRole('checkbox', { name: 'Arrumar o quarto' }));
+    await view.user.click(screen.getByRole('checkbox', { name: 'Lição de casa' }));
+    await view.user.click(await saveButton());
+
+    await waitFor(() => expect(view.router.url.pathname).toBe('/tarefas'));
+    const group = [...backend.choiceGroups.values()].find((entry) => entry.title === 'Noite');
+    expect(group?.taskIds).toHaveLength(3);
+    expect(group?.taskIds).toEqual(expect.arrayContaining([tasks.tidyRoom, tasks.homework]));
+  });
+});
+
+describe('edit task', () => {
+  it('reports a conflict and keeps what was typed', async () => {
+    const { backend, tasks } = guardianBackend();
+    const entry = backend.tasks.get(tasks.homework);
+    if (!entry) throw new Error('The sample task is missing');
+    const view = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    const title = await nameField();
+    await view.user.clear(title);
+    await view.user.type(title, 'Lição de casa de hoje');
+
+    await backend.taskRepository.save(
+      entry.task,
+      entry.childIds,
+      backend.taskVersion(tasks.homework),
+    );
+    await view.user.click(await saveButton());
+
+    expect(await screen.findByText(t('parents.tasks.conflictHint'))).toBeTruthy();
+    expect(((await nameField()) as HTMLInputElement).value).toBe('Lição de casa de hoje');
+  });
+
+  it('does not change the occurrences that were already started', async () => {
+    const { backend, tasks, children } = guardianBackend();
+    const started = [...backend.occurrences.values()].find(
+      (occurrence) => occurrence.taskId === tasks.homework && occurrence.childId === children.lia,
+    );
+    if (!started) throw new Error('The sample occurrence is missing');
+    backend.occurrences.set(started.id, {
+      ...started,
+      status: 'IN_PROGRESS',
+      currentStep: 1,
+      titleSnapshot: 'Lição de casa',
+    });
+    const view = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    const title = await nameField();
+    await view.user.clear(title);
+    await view.user.type(title, 'Lição com novo nome');
+    await view.user.click(await saveButton());
+
+    await waitFor(() => expect(view.router.url.pathname).toBe('/tarefas'));
+    expect(backend.occurrences.get(started.id)?.titleSnapshot).toBe('Lição de casa');
+  });
+});

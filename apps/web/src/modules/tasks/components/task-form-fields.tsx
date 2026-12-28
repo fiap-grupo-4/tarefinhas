@@ -95,7 +95,12 @@ export function WhoWhenFields({
       ) : (
         <PillSet
           legend={t('parents.tasks.who')}
-          options={familyChildren.map((child) => ({ id: child.id, label: child.nickname }))}
+          options={familyChildren.map((child) => ({
+            id: child.id,
+            label: child.archived
+              ? t('parents.tasks.archivedChild', { name: child.nickname })
+              : child.nickname,
+          }))}
           selected={values.childIds}
           error={messageOf(errors, 'childIds')}
           onChange={(childIds) => onChange({ childIds })}

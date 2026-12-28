@@ -435,7 +435,9 @@
     "datePast": "Escolha hoje ou uma data que ainda não passou.",
     "datePlaceholder": "dd/mm/aaaa",
     "pointsIncrease": "Aumentar pontos",
-    "pointsDecrease": "Diminuir pontos"
+    "pointsDecrease": "Diminuir pontos",
+    "createConflictHint": "Esta tarefa já foi criada, e outra pessoa mudou ou arquivou a versão salva. O que você digitou continua aqui; abra a lista para ver a versão atual.",
+    "archivedChild": "{{name}} (arquivada)"
   },
   "rewards": {
     "title": "Loja da família",

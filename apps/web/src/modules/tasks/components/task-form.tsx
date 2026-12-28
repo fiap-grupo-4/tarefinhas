@@ -68,7 +68,8 @@ interface TaskFormProps {
   failure: unknown;
   onSubmit: (values: TaskFormValues) => Promise<unknown>;
   /** Replaces the draft with the current saved values, after a conflict. */
-  onReload?: () => void;
+  onReload?: (() => unknown) | undefined;
+  conflictHint: string;
 }
 
 function previewHeading(values: TaskFormValues, familyChildren: Child[]) {
@@ -115,6 +116,7 @@ export function TaskForm({
   failure,
   onSubmit,
   onReload,
+  conflictHint,
 }: TaskFormProps) {
   const simple = useSimpleMode();
   const validation = { groupLocked, today: options.today, savedDate: options.savedDate };
@@ -157,11 +159,7 @@ export function TaskForm({
         {failure ? (
           <Banner
             tone="danger"
-            message={
-              failureCode(failure) === 'CONFLICT'
-                ? t('parents.tasks.conflictHint')
-                : errorMessage(failure)
-            }
+            message={failureCode(failure) === 'CONFLICT' ? conflictHint : errorMessage(failure)}
             {...(failureCode(failure) === 'CONFLICT' && onReload
               ? { actionLabel: t('parents.tasks.reloadCurrent'), onAction: onReload }
               : {})}

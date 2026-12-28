@@ -3,7 +3,7 @@
 import { t } from '@app/i18n';
 import { Banner } from '@app/ui-web';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { errorMessage, Failure, Loading, Page, useToast } from '@/shared';
 import { emptyTaskForm, taskFormFromTask, todayIso, type TaskFormValues } from '../task-form';
 import {
@@ -12,14 +12,12 @@ import {
   useTaskActions,
 } from '../view-models/use-task-actions';
 import {
-  useFamilyChildren,
+  useAllFamilyChildren,
   useTaskCategories,
   useTaskDetail,
   useTaskList,
 } from '../view-models/use-task-queries';
 import { TaskForm } from './task-form';
-
-type SavedTask = NonNullable<ReturnType<typeof useTaskDetail>['data']>;
 
 const PENDING_KINDS: TaskPending[] = ['group', 'occurrences'];
 
@@ -29,6 +27,8 @@ export function parsePendencies(raw: string | undefined): TaskPending[] {
     .split(',')
     .filter((kind): kind is TaskPending => PENDING_KINDS.includes(kind as TaskPending));
 }
+
+type SavedTask = NonNullable<ReturnType<typeof useTaskDetail>['data']>;
 
 interface TaskFormScreenProps {
   title: string;
@@ -42,22 +42,31 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   const router = useRouter();
   const toast = useToast();
   const categories = useTaskCategories();
-  const familyChildren = useFamilyChildren();
+  const children = useAllFamilyChildren();
   const tasks = useTaskList();
   const detail = useTaskDetail(taskId);
   const actions = useTaskActions();
+  // The form starts from a version fetched after this mount, never from an older cache.
+  const [mountedAt] = useState(() => Date.now());
   // The version the draft was written against. A refetch must not move it, or a stale draft
   // would be saved over an edit the guardian has not seen.
   const [baseline, setBaseline] = useState<SavedTask>();
   // Remounts the form with fresh values after the guardian asks to reload.
   const [revision, setRevision] = useState(0);
+  const [reloadFailure, setReloadFailure] = useState<unknown>(undefined);
   // Created once per draft: a retried create reuses it, so a lost response cannot save twice.
   const [draftId] = useState(() => crypto.randomUUID());
-  if (taskId !== undefined && baseline === undefined && detail.data !== undefined) {
+  const firstAttempt = useRef<TaskFormValues | undefined>(undefined);
+  if (
+    taskId !== undefined &&
+    baseline === undefined &&
+    detail.data !== undefined &&
+    detail.dataUpdatedAt >= mountedAt
+  ) {
     setBaseline(detail.data);
   }
 
-  const queries = [categories, familyChildren, tasks, ...(taskId ? [detail] : [])];
+  const queries = [categories, children, tasks, ...(taskId ? [detail] : [])];
   // A failed refetch keeps the data it had, so only a failure with nothing to show blocks the form.
   const failed = queries.find((query) => query.isError && query.data === undefined);
   if (failed) {
@@ -78,17 +87,14 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
 
   const savedTask = taskId === undefined ? undefined : baseline;
   const groupLocked = Boolean(savedTask?.task.choiceGroupId);
+  const savedChildIds = savedTask?.childIds ?? [];
+  // An archived child stays choosable only on the tasks that already have it, so it can be removed.
+  const formChildren = (children.data ?? []).filter(
+    (child) => !child.archived || savedChildIds.includes(child.id),
+  );
   const initial = savedTask
     ? taskFormFromTask(savedTask.task, savedTask.childIds)
     : emptyTaskForm({ categoryId: categories.data?.[0]?.id ?? '' });
-
-  async function reloadCurrent() {
-    const fresh = await detail.refetch();
-    if (fresh.data === undefined) return;
-    actions.save.reset();
-    setBaseline(fresh.data);
-    setRevision((current) => current + 1);
-  }
 
   function finish(outcome: SaveTaskOutcome) {
     if (outcome.pending.length === 0) {
@@ -96,10 +102,15 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
       router.push(backTo);
       return;
     }
+    // The next save of this draft must send the version this save produced.
+    setBaseline(
+      (current) => current && { ...current, task: outcome.task, updatedAt: outcome.updatedAt },
+    );
     router.replace(`/tarefas/${outcome.taskId}?pendencias=${outcome.pending.join(',')}`);
   }
 
   async function submit(form: TaskFormValues) {
+    firstAttempt.current ??= form;
     const outcome = await actions.save.mutateAsync(
       savedTask
         ? {
@@ -109,16 +120,34 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
             groupLocked,
             form,
           }
-        : { mode: 'create', draftId, form },
+        : { mode: 'create', draftId, form, firstAttempt: firstAttempt.current },
     );
     finish(outcome);
   }
 
+  async function reloadCurrent() {
+    const fresh = await detail.refetch();
+    if (fresh.error) {
+      setReloadFailure(fresh.error);
+      return;
+    }
+    if (fresh.data === undefined) return;
+    actions.save.reset();
+    setReloadFailure(undefined);
+    setBaseline(fresh.data);
+    setRevision((current) => current + 1);
+  }
+
   function retrySync() {
-    if (!taskId) return;
-    actions.syncOccurrences.mutate(taskId, {
+    if (!savedTask) return;
+    actions.syncOccurrences.mutate(savedTask.task.id, {
       onSuccess: () =>
-        finish({ taskId, pending: pending.filter((kind) => kind !== 'occurrences') }),
+        finish({
+          taskId: savedTask.task.id,
+          task: savedTask.task,
+          updatedAt: savedTask.updatedAt,
+          pending: pending.filter((kind) => kind !== 'occurrences'),
+        }),
     });
   }
 
@@ -138,12 +167,13 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
       {pending.includes('group') ? (
         <Banner tone="warning" message={t('parents.tasks.pendingGroup')} />
       ) : null}
+      {reloadFailure ? <Banner tone="danger" message={errorMessage(reloadFailure)} /> : null}
       <TaskForm
         key={revision}
         initial={initial}
         options={{
           categories: categories.data ?? [],
-          familyChildren: familyChildren.data ?? [],
+          familyChildren: formChildren,
           today: todayIso(),
           savedDate:
             savedTask?.task.recurrence.type === 'ONCE' ? savedTask.task.recurrence.date : undefined,
@@ -155,8 +185,13 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
         submitLabel={t('parents.tasks.save')}
         pending={actions.save.isPending}
         failure={actions.save.error}
+        conflictHint={
+          taskId === undefined
+            ? t('parents.tasks.createConflictHint')
+            : t('parents.tasks.conflictHint')
+        }
         onSubmit={submit}
-        onReload={reloadCurrent}
+        onReload={taskId === undefined ? undefined : reloadCurrent}
       />
     </Page>
   );

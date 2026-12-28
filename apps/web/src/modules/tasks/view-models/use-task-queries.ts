@@ -1,6 +1,7 @@
 'use client';
 
-import { queryKeys, useAppQuery, useUseCases } from '@/shared';
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys, unwrap, useAppQuery, useUseCases } from '@/shared';
 
 export const taskKeys = {
   list: [...queryKeys.tasks, 'list'],
@@ -13,14 +14,18 @@ export function useTaskList() {
   return useAppQuery(taskKeys.list, () => useCases.tasks.listTasks.execute({}));
 }
 
-/** A new task has no detail to read, so the query waits for an id. */
+/**
+ * A new task has no detail to read, so the query waits for an id. It always refetches on mount: a
+ * form must start from the stored version, not from a cache left by an earlier visit.
+ */
 export function useTaskDetail(taskId: string | undefined) {
   const useCases = useUseCases();
-  return useAppQuery(
-    taskKeys.detail(taskId ?? ''),
-    () => useCases.tasks.getTask.execute({ taskId: taskId ?? '' }),
-    { enabled: taskId !== undefined },
-  );
+  return useQuery({
+    queryKey: taskKeys.detail(taskId ?? ''),
+    queryFn: () => unwrap(useCases.tasks.getTask.execute({ taskId: taskId ?? '' })),
+    enabled: taskId !== undefined,
+    refetchOnMount: 'always',
+  });
 }
 
 export function useTaskCategories() {

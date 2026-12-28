@@ -23,6 +23,7 @@ import type { UnitOfWork } from '../../../shared/db';
 import type { EventPublisher } from '../../../shared/events';
 import type { StorageGateway } from '../../../shared/storage';
 import { creditApproval, type GamificationRepository } from '../../gamification';
+import { createEvidencePath, isEvidencePathOf, type EvidenceExtension } from '../evidence-path';
 import type { OccurrenceRecord, TasksRepository } from '../repositories/tasks-repository';
 
 export interface TasksRepositories {
@@ -116,7 +117,7 @@ export function createTasksUseCases(deps: TasksUseCaseDeps) {
         const evidencePath = input.evidencePath ?? occurrence.evidencePath;
         if (
           evidencePath &&
-          !evidencePath.startsWith(`${child.familyId}/${child.childId}/${occurrence.id}/`)
+          !isEvidencePathOf({ ...child, occurrenceId: occurrence.id }, evidencePath)
         ) {
           return fail(
             new DomainError('EVIDENCE_REQUIRED', 'Evidence must be uploaded for this occurrence'),
@@ -248,7 +249,7 @@ export function createTasksUseCases(deps: TasksUseCaseDeps) {
     async createEvidenceUploadUrl(
       child: ChildContext,
       occurrenceId: string,
-      extension: 'jpg' | 'png' | 'webp',
+      extension: EvidenceExtension,
     ): Promise<Result<{ path: string; signedUrl: string; token: string }, DomainError>> {
       const occurrence = await deps.uow.read.tasks.findOccurrence(occurrenceId);
       if (!ownedBy(occurrence, child)) return notFound();
@@ -260,7 +261,11 @@ export function createTasksUseCases(deps: TasksUseCaseDeps) {
           ),
         );
       }
-      const path = `${child.familyId}/${child.childId}/${occurrence.id}/${deps.clock.now().getTime()}.${extension}`;
+      const path = createEvidencePath(
+        { ...child, occurrenceId: occurrence.id },
+        deps.clock.now(),
+        extension,
+      );
       const upload = await deps.storage.createSignedUploadUrl(path);
       return ok({ path, ...upload });
     },

@@ -25,6 +25,8 @@ export interface ConfirmationQueueItem {
   confirmationLevel: ConfirmationLevel;
   points: number;
   evidenceUrl?: string | undefined;
+  /** There is a photo, but its link could not be created. Offer to reload. */
+  evidenceUnavailable?: boolean | undefined;
   day: string;
   submittedAt?: string | undefined;
 }

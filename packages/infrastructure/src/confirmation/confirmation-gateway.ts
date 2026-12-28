@@ -10,6 +10,12 @@ import type { DbClient } from '../supabase';
 const EVIDENCE_BUCKET = 'evidence';
 const EVIDENCE_URL_TTL_SECONDS = 300;
 
+/**
+ * Plain folders and a file name with an extension. The path was sent by a child device and is
+ * signed with the guardian's session, so anything a URL parser could rewrite is refused.
+ */
+const SAFE_EVIDENCE_PATH = /^(?:[\w-]+\/)+[\w-]+\.\w+$/;
+
 export class HybridConfirmationGateway implements ConfirmationGateway {
   constructor(
     private readonly supabase: DbClient,
@@ -24,12 +30,15 @@ export class HybridConfirmationGateway implements ConfirmationGateway {
     return Promise.all(
       rows.map(async (row) => {
         let evidenceUrl: string | undefined;
-        if (row.evidence_path) {
+        let evidenceUnavailable: true | undefined;
+        if (row.evidence_path && SAFE_EVIDENCE_PATH.test(row.evidence_path)) {
           const signed = await this.supabase.storage
             .from(EVIDENCE_BUCKET)
             .createSignedUrl(row.evidence_path, EVIDENCE_URL_TTL_SECONDS);
           evidenceUrl = signed.data?.signedUrl;
         }
+        // One unreadable photo must not hide the rest of the queue.
+        if (row.evidence_path && !evidenceUrl) evidenceUnavailable = true;
         return {
           occurrenceId: row.occurrence_id,
           childId: row.child_id,
@@ -40,6 +49,7 @@ export class HybridConfirmationGateway implements ConfirmationGateway {
           confirmationLevel: row.confirmation_level as ConfirmationLevel,
           points: row.points,
           evidenceUrl,
+          evidenceUnavailable,
           day: row.day,
           submittedAt: row.submitted_at ?? undefined,
         };

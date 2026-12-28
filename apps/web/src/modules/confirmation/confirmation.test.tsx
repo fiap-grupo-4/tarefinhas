@@ -635,8 +635,10 @@ describe('confirmation queue', () => {
     let reads = 0;
     backend.confirmations.queue = async (options) => {
       reads += 1;
+      // The answer is taken before the wait, so the late one still lists what was approved meanwhile.
+      const answer = await read(options);
       if (reads === 2) await lateReread;
-      return read(options);
+      return answer;
     };
     const real = backend.confirmations.decide;
     let calls = 0;
@@ -670,6 +672,11 @@ describe('confirmation queue', () => {
     await pause(100);
     expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull();
     expect(statusText()).toContain('Theo');
+    expect(
+      screen.queryByRole('button', {
+        name: t('parents.queue.approveItem', { task: 'Desenhar', kid: 'Theo' }),
+      }),
+    ).toBeNull();
     backend.confirmations.queue = read;
   });
 

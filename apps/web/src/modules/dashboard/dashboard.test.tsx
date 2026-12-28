@@ -287,6 +287,30 @@ describe('panel of the week', () => {
     expect(screen.getAllByRole('button', { name: t('common.actions.tryAgain') })).toHaveLength(1);
   });
 
+  it('reads the help requests again when an answer fails', async () => {
+    const { backend, tasks, children } = familyWithProgress();
+    backend.activeChildId = children.theo;
+    setStatus(backend, tasks.homework, children.theo, 'PENDING');
+    await createUseCases(backend).help.requestHelp.execute({
+      occurrenceId: occurrenceOf(backend, tasks.homework, children.theo).id,
+    });
+    const listActive = backend.help.listActive;
+    let reads = 0;
+    backend.help.listActive = async () => {
+      reads += 1;
+      return listActive();
+    };
+    backend.help.answer = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const view = renderApp(<PanelScreen />, { backend, path: '/painel' });
+    const onMyWay = await screen.findByRole('button', {
+      name: t('parents.panel.onMyWayFor', { task: 'Lição de casa', name: 'Theo' }),
+    });
+    const readsBefore = reads;
+    await view.user.click(onMyWay);
+    await screen.findByRole('alert');
+    await waitFor(() => expect(reads).toBeGreaterThan(readsBefore));
+  });
+
   it('moves the focus to the error when answering a help request fails', async () => {
     const { backend, tasks, children } = familyWithProgress();
     backend.activeChildId = children.theo;

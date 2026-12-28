@@ -332,6 +332,29 @@ describe('focus that somebody else took', () => {
   });
 });
 
+describe('two presses in the same tick on a notice', () => {
+  it('sends one mark as read', async () => {
+    const sample = guardianBackend();
+    sample.backend.notifications.push({
+      id: 'n2',
+      kind: 'DAILY_DIGEST',
+      payload: {},
+      createdAt: new Date().toISOString(),
+    });
+    const markRead = vi.spyOn(sample.backend.notificationsRepository, 'markRead');
+    renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const control = (await screen.findByRole('button', {
+      name: t('parents.alerts.markRead'),
+    })) as HTMLButtonElement;
+    act(() => {
+      control.click();
+      control.click();
+    });
+    await settle();
+    expect(markRead).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('the digest says when it is saving', () => {
   it('shows a status line and marks the group busy, and keeps the focus on the chosen time', async () => {
     const sample = guardianBackend();

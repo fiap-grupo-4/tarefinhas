@@ -54,7 +54,11 @@ export function PreferencesPreview({
               <Surface tone="mint" padding={4}>
                 <div className={sharedStyles.stack}>
                   <p>{t('parents.settings.previewTask')}</p>
-                  <p className={sharedStyles.muted}>{t('parents.settings.previewTaskMeta')}</p>
+                  <p className={sharedStyles.muted}>
+                    {preferences.hideClock
+                      ? t('parents.settings.previewTaskMetaNoClock')
+                      : t('parents.settings.previewTaskMeta')}
+                  </p>
                   <div>
                     <Button label={t('parents.settings.previewAction')} onPress={() => {}} />
                   </div>

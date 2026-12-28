@@ -29,12 +29,21 @@ export function PreferencesEditor({
 }) {
   // Only what the guardian changed is kept: a save from another device reaches the form and stays.
   const [changes, setChanges] = useState<Partial<Preferences>>({});
+  // Edits are dropped only when the saved values change, not when the save answers: until the cache has
+  // the new values, the form keeps what was typed, so the fields do not unmount and take the focus away.
+  const [shownSaved, setShownSaved] = useState(saved);
+  if (shownSaved !== saved) {
+    setShownSaved(saved);
+    setChanges((current) => changedFields(current, saved));
+  }
   const fields = useRef<HTMLDivElement>(null);
   const draft: Preferences = { ...saved, ...changes };
   const dirty = Object.keys(changedFields(changes, saved)).length > 0;
   const quietError = quietHoursError(draft.quietHours);
   // The control that started the save: the focus moves only while it still has it, or nobody does.
   const saveOrigin = useRef<Element | null>(null);
+  // Read before the redraw, so two presses in the same tick send one save.
+  const saving = useRef(false);
   /** Saving or discarding can take the button away, so the focus moves to the first field. */
   function focusFirstField(origin: Element | null) {
     focusIfNotTaken(origin, () => {
@@ -47,10 +56,7 @@ export function PreferencesEditor({
   }
   const save = useSavePreferences(
     profile,
-    (sent) => {
-      setChanges((current) => changedFields(current, sent));
-      focusFirstField(saveOrigin.current);
-    },
+    () => focusFirstField(saveOrigin.current),
     // A failed save keeps the edits, and drops the ones that already match what is saved.
     () => setChanges((current) => changedFields(current, saved)),
   );
@@ -66,13 +72,19 @@ export function PreferencesEditor({
   }
 
   function submit() {
-    if (save.isPending) return;
+    if (saving.current) return;
     if (quietError) {
       fields.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus();
       return;
     }
+    saving.current = true;
     saveOrigin.current = document.activeElement;
-    save.mutate(draft);
+    save
+      .mutateAsync(draft)
+      .catch(() => undefined)
+      .finally(() => {
+        saving.current = false;
+      });
   }
 
   return (

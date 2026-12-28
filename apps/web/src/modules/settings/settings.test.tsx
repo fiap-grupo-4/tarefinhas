@@ -2,7 +2,7 @@
 import { appError } from '@app/application';
 import { fail } from '@app/domain';
 import { t } from '@app/i18n';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import type { UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -571,6 +571,57 @@ describe('focus while the preferences save', () => {
     expect(document.activeElement?.closest('form')).toBeTruthy();
   });
 
+  it('sends one save for two presses in the same tick', async () => {
+    const { user, sample } = setup();
+    const originalSave = sample.backend.preferencesRepository.save;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const save = vi
+      .spyOn(sample.backend.preferencesRepository, 'save')
+      .mockImplementationOnce(async (profile, prefs) => {
+        await gate;
+        return originalSave(profile, prefs);
+      });
+    await user.click(await screen.findByRole('radio', { name: '150%' }));
+    const form = button(t('parents.settings.save')).closest('form');
+    if (!form) throw new Error('the save button is outside its form');
+    act(() => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(save).toHaveBeenCalledTimes(1);
+    release();
+  });
+
+  it('keeps the focus on the end of the quiet hours after a slow save', async () => {
+    const { user, sample } = setup();
+    const originalSave = sample.backend.preferencesRepository.save;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(sample.backend.preferencesRepository, 'save').mockImplementationOnce(
+      async (profile, prefs) => {
+        await gate;
+        return originalSave(profile, prefs);
+      },
+    );
+    await user.click(await screen.findByRole('switch', { name: t('parents.settings.quietHours') }));
+    await user.click(button(t('parents.settings.save')));
+    const end = screen.getByLabelText(t('parents.settings.quietEnd'));
+    end.focus();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    release();
+    await waitFor(() =>
+      expect(button(t('parents.settings.save')).hasAttribute('aria-disabled')).toBe(false),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.activeElement).toBe(end);
+  });
+
   it('keeps the focus where the person went during a held save', async () => {
     const { user, sample } = setup();
     const originalSave = sample.backend.preferencesRepository.save;
@@ -611,11 +662,15 @@ describe('focus while the preferences save', () => {
 describe('the preview shows the clock and read-aloud choices', () => {
   it('follows the switches before saving', async () => {
     const { user } = setup();
+    await chooseProfile(user, 'Lia');
     const preview = await screen.findByTestId('settings-preview');
     expect(within(preview).getByText(t('parents.settings.previewClockShown'))).toBeTruthy();
     expect(within(preview).getByText(t('parents.settings.previewReadAloudOff'))).toBeTruthy();
+    expect(within(preview).getByText(t('parents.settings.previewTaskMeta'))).toBeTruthy();
     await user.click(screen.getByRole('switch', { name: t('parents.settings.hideClock') }));
     expect(within(preview).getByText(t('parents.settings.previewClockHidden'))).toBeTruthy();
+    expect(within(preview).getByText(t('parents.settings.previewTaskMetaNoClock'))).toBeTruthy();
+    expect(within(preview).queryByText(t('parents.settings.previewTaskMeta'))).toBeNull();
     await user.click(screen.getByRole('switch', { name: t('parents.settings.readAloud') }));
     expect(within(preview).getByText(t('parents.settings.previewReadAloudOn'))).toBeTruthy();
   });

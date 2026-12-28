@@ -32,6 +32,7 @@ export function AlertsScreen() {
   const others = notifications.data?.filter(isOtherNotice);
   // Guards the press before the redraw; the state only tells each card whether its own answer runs.
   const sending = useRef(new Set<string>());
+  const marking = useRef(new Set<string>());
   const [running, setRunning] = useState<ReadonlySet<string>>(() => new Set());
 
   function answerOnce(requestId: string, value: HelpAnswer) {
@@ -50,10 +51,14 @@ export function AlertsScreen() {
   }
 
   function markAsRead(notificationId: string) {
+    if (marking.current.has(notificationId)) return;
+    marking.current.add(notificationId);
     const origin = document.activeElement;
-    markRead.mutate(notificationId, {
-      onSuccess: () => focusIfNotTaken(origin, focusHeading),
-    });
+    markRead
+      .mutateAsync(notificationId)
+      .then(() => focusIfNotTaken(origin, focusHeading))
+      .catch(() => undefined)
+      .finally(() => marking.current.delete(notificationId));
   }
   const nothingNew = requests.data?.length === 0 && others?.length === 0;
 

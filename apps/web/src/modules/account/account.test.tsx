@@ -6,6 +6,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PairingScreen } from '@/modules/children';
 import { queryKeys } from '@/shared';
 import {
   cached,
@@ -56,6 +57,7 @@ describe('sign in', () => {
   it.each([
     ['/entrar', '/painel'],
     ['/entrar?next=%2Ftarefas', '/tarefas'],
+    ['/entrar?next=%2Fcriancas%2Fparear%3Fcrianca%3Dabc', '/criancas/parear?crianca=abc'],
     ['/entrar?next=https%3A%2F%2Fevil.example.com', '/painel'],
   ])('from %s goes to %s', async (path, destination) => {
     const view = open(path);
@@ -595,5 +597,86 @@ describe('the family step of another account', () => {
     backend.currentUserId = 'bia-user';
     await recheck(view, queryKeys.session);
     await waitFor(() => expect((field(t('parents.auth.name')) as HTMLInputElement).value).toBe(''));
+  });
+});
+
+describe('the new password rule', () => {
+  it('is read once when the password is too short', async () => {
+    const backend = signedOutBackend().backend;
+    await backend.auth.requestPasswordReset('ana@exemplo.com', 'http://localhost:3000/nova-senha');
+    const link = new URL(backend.lastRecoveryUrl as string);
+    const view = renderApp(<NewPasswordScreen />, { backend, path: link.pathname + link.search });
+    await view.user.type(await findField(t('parents.recovery.newPassword')), 'curta{Enter}');
+    expect(screen.getAllByText(t('parents.auth.weakPassword'))).toHaveLength(1);
+  });
+});
+
+describe('another account at the same step', () => {
+  /** Another tab signed in: a second user, in the family given. */
+  async function switchTo(view: ReturnType<typeof renderApp>, familyId?: string) {
+    const backend = view.backend;
+    backend.users.set('bia-user', { id: 'bia-user', isAnonymous: false });
+    backend.guardians.push({
+      id: 'bia',
+      displayName: 'Bia',
+      userId: 'bia-user',
+      ...(familyId ? { familyId } : {}),
+    });
+    backend.currentUserId = 'bia-user';
+    await recheck(view, queryKeys.session);
+  }
+  const value = (label: string) => (field(label) as HTMLInputElement).value;
+
+  it('starts the screens after the PIN over', async () => {
+    const view = renderApp(
+      <SignUpStepGate>
+        <input aria-label="kept" />
+      </SignUpStepGate>,
+      { path: '/cadastro/crianca' },
+    );
+    await view.user.type(await screen.findByLabelText('kept'), 'typed');
+    await switchTo(view);
+    await waitFor(() => expect((screen.getByLabelText('kept') as HTMLInputElement).value).toBe(''));
+  });
+
+  it('starts the PIN over', async () => {
+    const view = renderApp(<PinScreen />, { backend: withoutPin(), path: '/cadastro/pin' });
+    await view.user.type(await findField(t('parents.pin.label')), '7391{Enter}');
+    await findField(t('parents.pin.confirmLabel'));
+    await switchTo(view, 'another-family');
+    await waitFor(() => expect(value(t('parents.pin.label'))).toBe(''));
+    expect(screen.queryByLabelText(new RegExp(t('parents.pin.confirmLabel')))).toBeNull();
+  });
+
+  it('starts the new password over', async () => {
+    const backend = signedOutBackend().backend;
+    await backend.auth.requestPasswordReset('ana@exemplo.com', 'http://localhost:3000/nova-senha');
+    const link = new URL(backend.lastRecoveryUrl as string);
+    const view = renderApp(<NewPasswordScreen />, { backend, path: link.pathname + link.search });
+    await view.user.type(await findField(t('parents.recovery.newPassword')), 'meia-senha');
+    await backend.recovery.set('bia-user');
+    await switchTo(view);
+    await waitFor(() => expect(value(t('parents.recovery.newPassword'))).toBe(''));
+  });
+
+  it('keeps the pairing code through a failed check of the same account', async () => {
+    const view = renderApp(
+      <SignUpStepGate>
+        <PairingScreen />
+      </SignUpStepGate>,
+      { path: '/cadastro/parear' },
+    );
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.pairing.generate') }),
+    );
+    const code = (await screen.findByText(/^\d{3} \d{3}$/)).textContent;
+    const { currentUser } = view.backend.auth;
+    view.backend.auth.currentUser = offline;
+    await recheck(view, queryKeys.session);
+    await screen.findByText(t('errors.NETWORK_ERROR'));
+    view.backend.auth.currentUser = currentUser;
+    await recheck(view, queryKeys.session);
+    await waitFor(() => expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull());
+    expect(screen.getByText(/^\d{3} \d{3}$/).textContent).toBe(code);
   });
 });

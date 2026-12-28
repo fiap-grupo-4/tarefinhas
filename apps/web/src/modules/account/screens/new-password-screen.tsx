@@ -10,6 +10,7 @@ import {
   Failure,
   Form,
   KeepOnFailure,
+  sessionIdentity,
   Loading,
   sharedStyles,
   StandalonePage,
@@ -25,6 +26,60 @@ import { PasswordField } from '../components/password-field';
 import { hasErrors, newPasswordError } from '../validation';
 import { useRecoveryLink } from '../view-models/use-recovery-link';
 
+/** Holds what was typed, so that another account starts with empty fields. */
+function NewPasswordForm({
+  pending,
+  failure,
+  onSubmit,
+  onUseOtherAccount,
+}: {
+  pending: boolean;
+  failure: unknown;
+  onSubmit: (password: string) => Promise<unknown>;
+  onUseOtherAccount: () => void;
+}) {
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const { errors, setErrors, correcting } = useFieldErrors<'password' | 'confirmation'>();
+
+  function submit() {
+    const found = {
+      password: newPasswordError(password),
+      confirmation: password === confirmation ? undefined : t('parents.recovery.passwordsDiffer'),
+    };
+    setErrors(found);
+    if (!hasErrors(found)) return onSubmit(password);
+  }
+
+  return (
+    <Form onSubmit={submit}>
+      <PasswordField
+        label={t('parents.recovery.newPassword')}
+        value={password}
+        onChangeText={correcting(setPassword, 'password', 'confirmation')}
+        autoComplete="new-password"
+        // The error says the same sentence: shown together it would be read twice.
+        helperText={errors.password ? undefined : t('parents.auth.weakPassword')}
+        error={errors.password}
+      />
+      <PasswordField
+        label={t('parents.recovery.confirmPassword')}
+        value={confirmation}
+        onChangeText={correcting(setConfirmation, 'confirmation')}
+        autoComplete="new-password"
+        error={errors.confirmation}
+      />
+      {failure ? <Banner tone="danger" message={errorMessage(failure)} /> : null}
+      <Button submit label={t('parents.recovery.save')} loading={pending} />
+      <Button
+        variant="quiet"
+        label={t('parents.auth.useOtherAccount')}
+        onPress={onUseOtherAccount}
+      />
+    </Form>
+  );
+}
+
 export function NewPasswordScreen() {
   const useCases = useUseCases();
   const link = useRecoveryLink();
@@ -33,9 +88,6 @@ export function NewPasswordScreen() {
   const router = useRouter();
   const signOut = useSignOut();
   const { show } = useToast();
-  const [password, setPassword] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  const { errors, setErrors, correcting } = useFieldErrors<'password' | 'confirmation'>();
   const save = useSecretMutation(
     (value: string) => useCases.account.updatePassword.execute({ password: value }),
     {
@@ -47,15 +99,6 @@ export function NewPasswordScreen() {
       },
     },
   );
-
-  function submit() {
-    const found = {
-      password: newPasswordError(password),
-      confirmation: password === confirmation ? undefined : t('parents.recovery.passwordsDiffer'),
-    };
-    setErrors(found);
-    if (!hasErrors(found)) return save.mutateAsync(password);
-  }
 
   const askAgain = (
     <Link className={sharedStyles.link} href="/recuperar-senha">
@@ -102,26 +145,13 @@ export function NewPasswordScreen() {
       );
     }
     return (
-      <Form onSubmit={submit}>
-        <PasswordField
-          label={t('parents.recovery.newPassword')}
-          value={password}
-          onChangeText={correcting(setPassword, 'password', 'confirmation')}
-          autoComplete="new-password"
-          helperText={t('parents.auth.weakPassword')}
-          error={errors.password}
-        />
-        <PasswordField
-          label={t('parents.recovery.confirmPassword')}
-          value={confirmation}
-          onChangeText={correcting(setConfirmation, 'confirmation')}
-          autoComplete="new-password"
-          error={errors.confirmation}
-        />
-        {save.error ? <Banner tone="danger" message={errorMessage(save.error)} /> : null}
-        <Button submit label={t('parents.recovery.save')} loading={save.isPending} />
-        <Button variant="quiet" label={t('parents.auth.useOtherAccount')} onPress={signOut} />
-      </Form>
+      <NewPasswordForm
+        key={sessionIdentity(session.data)}
+        pending={save.isPending}
+        failure={save.error}
+        onSubmit={save.mutateAsync}
+        onUseOtherAccount={signOut}
+      />
     );
   }
 

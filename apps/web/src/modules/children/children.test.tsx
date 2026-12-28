@@ -212,3 +212,56 @@ describe('child form and pairing details', () => {
     expect(await screen.findByText(t('parents.pairing.validFor', { time: '10:00' }))).toBeTruthy();
   });
 });
+
+describe('accessible names of a child row', () => {
+  it('contain the text on screen', async () => {
+    const view = renderApp(<ChildrenScreen />, { path: '/criancas' });
+    await screen.findByText('Lia');
+    for (const control of view.container.querySelectorAll('[aria-label]')) {
+      if (!control.textContent) continue;
+      expect(control.getAttribute('aria-label')).toContain(control.textContent);
+    }
+  });
+});
+
+describe('focus around the child form', () => {
+  const rowButton = (name: string) => button(t('parents.children.editName', { name }));
+
+  async function open(label: () => Promise<HTMLElement>) {
+    const view = renderApp(<ChildrenScreen />, { path: '/criancas' });
+    const opener = await label();
+    opener.focus();
+    await view.user.keyboard('{Enter}');
+    return view;
+  }
+  const add = () => screen.findByRole('button', { name: t('parents.children.add') });
+  const editLia = () =>
+    screen.findByRole('button', { name: t('parents.children.editName', { name: 'Lia' }) });
+  const focused = (element: () => Element) =>
+    waitFor(() => expect(document.activeElement).toBe(element()));
+
+  it.each([
+    ['add', add, () => button(t('parents.children.add'))],
+    ['edit', editLia, () => rowButton('Lia')],
+  ])('goes into the form and back on cancel (%s)', async (_, opener, back) => {
+    const view = await open(opener);
+    await focused(nickname);
+    await view.user.click(button(t('common.actions.cancel')));
+    await focused(back);
+  });
+
+  it('goes to the row of the new child after saving', async () => {
+    const view = await open(add);
+    await view.user.type(nickname(), 'Nina{Enter}');
+    await screen.findByText('Nina');
+    await focused(() => rowButton('Nina'));
+  });
+
+  it('goes back to the row that was edited after saving', async () => {
+    const view = await open(editLia);
+    await view.user.clear(nickname());
+    await view.user.type(nickname(), 'Liz{Enter}');
+    await screen.findByText('Liz');
+    await focused(() => rowButton('Liz'));
+  });
+});

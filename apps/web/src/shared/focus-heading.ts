@@ -5,6 +5,7 @@ export function focusHeading() {
   );
   if (!heading) return false;
   heading.tabIndex = -1;
-  heading.focus();
+  // The browser and the router own the scroll: moving to the heading would undo a restored position.
+  heading.focus({ preventScroll: true });
   return true;
 }

@@ -361,3 +361,15 @@ describe('the focus around a failed check', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading')));
   });
 });
+
+describe('the page asked for before signing in', () => {
+  it('keeps its query string', async () => {
+    const view = renderApp(gated, {
+      backend: signedOutBackend().backend,
+      path: '/criancas/parear?crianca=abc',
+    });
+    await waitFor(() =>
+      expect(view.router.path).toBe('/entrar?next=%2Fcriancas%2Fparear%3Fcrianca%3Dabc'),
+    );
+  });
+});

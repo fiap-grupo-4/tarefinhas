@@ -2,7 +2,7 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderApp } from '@/testing/render';
 
 let finishLoading = () => {};
@@ -80,6 +80,15 @@ describe('focus after a route change', () => {
     expect(heading('New').getAttribute('tabindex')).toBe('-1');
     await go(view, '/list');
     expect(document.activeElement).toBe(heading('List'));
+  });
+
+  // Scrolling to the heading would undo the position the browser restores on Back.
+  it('does not scroll the page to the heading', async () => {
+    const focus = vi.spyOn(HTMLHeadingElement.prototype, 'focus');
+    const view = open();
+    await go(view, '/new');
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
   });
 
   it('waits for a heading that arrives after loading', async () => {

@@ -348,3 +348,27 @@ describe('the join form of another account', () => {
     await waitFor(() => expect((field(t('parents.auth.name')) as HTMLInputElement).value).toBe(''));
   });
 });
+
+describe('accessible names of the invite list', () => {
+  it('contain the visible text and tell apart invites without an e-mail', async () => {
+    const { backend } = guardianBackend();
+    const pending = (id: string, expiresAt: string) => ({
+      id,
+      status: 'PENDING' as const,
+      expiresAt,
+      createdAt: expiresAt,
+    });
+    backend.account.listInvites = async () => ({
+      success: true,
+      data: [pending('1', '2030-01-05T12:00:00.000Z'), pending('2', '2030-01-05T15:30:00.000Z')],
+    });
+    const view = renderApp(<FamilyScreen />, { backend, path: '/familia' });
+    await screen.findAllByText(t('parents.family.noEmail'));
+    const names = screen
+      .getAllByRole('button', { name: new RegExp(t('parents.family.cancelInvite'), 'i') })
+      .map((button) => button.getAttribute('aria-label'));
+    expect(names).toHaveLength(2);
+    expect(new Set(names).size).toBe(2);
+    await expectNoAxeViolations(view.container);
+  });
+});

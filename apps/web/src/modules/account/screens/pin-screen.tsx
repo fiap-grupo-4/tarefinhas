@@ -14,6 +14,8 @@ import {
   StandalonePage,
   useSecretMutation,
   useRefreshSession,
+  useSession,
+  sessionIdentity,
   useSimpleMode,
   useUseCases,
 } from '@/shared';
@@ -21,11 +23,16 @@ import { PinInput } from '../components/pin-input';
 import { PinDots, PinKeypad } from '../components/pin-keypad';
 import { stepPaths, useRedirect, useSignUpStep } from '../view-models/use-sign-up-step';
 
+/** The key starts the screen over for another account: what was typed is not theirs. */
+export function PinScreen() {
+  return <PinSteps key={sessionIdentity(useSession().data)} />;
+}
+
 /**
  * First PIN only: once there is one, this step is behind the guardian. One value at a time: the PIN,
  * then the same PIN again.
  */
-export function PinScreen() {
+function PinSteps() {
   const useCases = useUseCases();
   const refreshSession = useRefreshSession();
   const simple = useSimpleMode();

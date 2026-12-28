@@ -71,9 +71,21 @@ export function renderApp(
 export async function expectNoAxeViolations(container: Element) {
   const { violations } = await axe.run(container, {
     // jsdom computes no colours; contrast is verified on the tokens and in the browser.
-    rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    rules: {
+      'color-contrast': { enabled: false },
+      region: { enabled: false },
+    },
   });
   expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+  expectNamesToContainTheirText(container);
+}
+
+/** WCAG 2.5.3: voice users say the text they see. The axe rule for it finds nothing in jsdom. */
+function expectNamesToContainTheirText(container: Element) {
+  for (const control of container.querySelectorAll('button[aria-label], a[aria-label]')) {
+    const text = control.textContent?.trim().toLowerCase();
+    if (text) expect(control.getAttribute('aria-label')?.toLowerCase()).toContain(text);
+  }
 }
 
 export { vi };

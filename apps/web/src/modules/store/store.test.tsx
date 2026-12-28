@@ -116,7 +116,8 @@ describe('RewardsScreen, experiences', () => {
     await view.user.clear(cost);
     await view.user.type(cost, '45');
     await view.user.click(button(t('parents.rewards.save')));
-    expect(await screen.findByText(t('parents.rewards.points', { points: 45 }))).toBeTruthy();
+    const price = t('parents.rewards.points', { points: 45 });
+    expect(await screen.findByRole('img', { name: price })).toBeTruthy();
     expect(backend.rewards.get(rewardId)?.icon).toBe('film');
 
     await view.user.click(button(t('parents.rewards.archiveName', { name })));

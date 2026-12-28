@@ -2,15 +2,17 @@
 
 import type { Child, SchoolEvent } from '@app/domain';
 import { t } from '@app/i18n';
-import { Banner, Button, Checkbox, Heading, SegmentedControl } from '@app/ui-web';
+import { Banner, Button, Heading, SegmentedControl } from '@app/ui-web';
 import { useState } from 'react';
 import { QueryState, sharedStyles } from '@/shared';
 import { eventTypeOf } from '../agenda-rules';
 import { formatShortDay } from '../dates';
-import { eventTypeLabels } from '../event-types';
+import { eventTypes } from '../event-types';
 import type { IcsEvent, IcsResult } from '../ics';
 import { useEvents } from '../view-models/use-agenda';
 import { isInAgenda, useImportEvents } from '../view-models/use-import';
+import styles from './agenda.module.css';
+import { ChoiceRow } from './choice-row';
 
 type Calendar = Extract<IcsResult, { ok: true }>;
 
@@ -34,7 +36,7 @@ function eventDetails(event: IcsEvent, repeated: boolean) {
   return [
     formatShortDay(event.day),
     event.startTime ?? t('parents.agenda.allDay'),
-    eventTypeLabels[eventTypeOf(event.title)],
+    eventTypes[eventTypeOf(event.title)].label,
     event.multiDay ? t('parents.agenda.multiDay') : undefined,
     repeated ? t('parents.agenda.inAgenda') : undefined,
   ]
@@ -90,23 +92,25 @@ export function ImportPreview({
             })}
           </p>
         ) : null}
-        <SegmentedControl
-          label={t('parents.agenda.importTo')}
-          value={childId}
-          options={childList.map((child) => ({ value: child.id, label: child.nickname }))}
-          onValueChange={(next) => {
-            setChildId(next);
-            setFlipped(new Set());
-          }}
-        />
+        <div className={styles.pills}>
+          <SegmentedControl
+            label={t('parents.agenda.importTo')}
+            value={childId}
+            options={childList.map((child) => ({ value: child.id, label: child.nickname }))}
+            onValueChange={(next) => {
+              setChildId(next);
+              setFlipped(new Set());
+            }}
+          />
+        </div>
         <ul className={sharedStyles.list}>
           {rows.map((row, index) => (
             <li key={index}>
-              <Checkbox
-                label={row.event.title}
-                helperText={eventDetails(row.event, row.repeated)}
+              <ChoiceRow
+                title={row.event.title}
+                details={eventDetails(row.event, row.repeated)}
                 checked={row.checked}
-                onCheckedChange={() => toggle(index)}
+                onToggle={() => toggle(index)}
               />
             </li>
           ))}

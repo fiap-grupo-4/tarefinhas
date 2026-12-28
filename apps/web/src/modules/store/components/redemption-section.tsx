@@ -2,15 +2,19 @@
 
 import type { RedemptionSummary } from '@app/application';
 import { t } from '@app/i18n';
-import { Banner, Dialog, EmptyState } from '@app/ui-web';
+import { Banner, Dialog, EmptyState, Surface } from '@app/ui-web';
 import { useRef, useState } from 'react';
 import { errorMessage, QueryState, sharedStyles, useSimpleMode, useToast } from '@/shared';
 import { usePendingRedemptions, useResolveRedemption } from '../view-models/use-redemptions';
+import { useRewards } from '../view-models/use-rewards';
 import { DeliveryList } from './delivery-list';
 import { FocusableSection } from './focusable-section';
 
 export function RedemptionSection() {
   const redemptions = usePendingRedemptions();
+  const rewards = useRewards();
+  const iconOf = (rewardId: string) =>
+    rewards.data?.items.find((reward) => reward.id === rewardId)?.icon ?? 'gift';
   const simple = useSimpleMode();
   const { show } = useToast();
   const heading = useRef<HTMLDivElement>(null);
@@ -30,8 +34,15 @@ export function RedemptionSection() {
     );
   });
 
+  const waiting = redemptions.data?.length ?? 0;
+
   return (
     <FocusableSection title={t('parents.rewards.toDeliver')} headingRef={heading}>
+      {simple || waiting === 0 ? null : (
+        <p className={sharedStyles.muted}>
+          {t('parents.rewards.waitingCount', { count: waiting })}
+        </p>
+      )}
       {resolution.failure && !cancelling ? (
         <Banner tone="danger" message={errorMessage(resolution.failure)} />
       ) : null}
@@ -39,33 +50,29 @@ export function RedemptionSection() {
         query={redemptions}
         isEmpty={(list) => list.length === 0}
         empty={
-          <EmptyState
-            title={t('parents.rewards.emptyDeliveries')}
-            description={t('parents.rewards.emptyDeliveriesHint')}
-          />
+          <Surface padding={4} tone="mint">
+            <EmptyState
+              title={t('parents.rewards.emptyDeliveries')}
+              description={t('parents.rewards.emptyDeliveriesHint')}
+            />
+          </Surface>
         }
       >
         {(list) => (
-          <>
-            {simple ? null : (
-              <p className={sharedStyles.muted}>
-                {t('parents.rewards.waitingCount', { count: list.length })}
-              </p>
-            )}
-            <DeliveryList
-              redemptions={simple ? list.slice(0, 1) : list}
-              pending={resolution.pending}
-              onDeliver={(redemption) => resolution.resolve({ action: 'deliver', redemption })}
-              onCancel={
-                simple
-                  ? undefined
-                  : (redemption) => {
-                      resolution.reset();
-                      setCancelling(redemption);
-                    }
-              }
-            />
-          </>
+          <DeliveryList
+            redemptions={simple ? list.slice(0, 1) : list}
+            iconOf={iconOf}
+            pending={resolution.pending}
+            onDeliver={(redemption) => resolution.resolve({ action: 'deliver', redemption })}
+            onCancel={
+              simple
+                ? undefined
+                : (redemption) => {
+                    resolution.reset();
+                    setCancelling(redemption);
+                  }
+            }
+          />
         )}
       </QueryState>
       <Dialog

@@ -11,5 +11,6 @@ const format = (options: Intl.DateTimeFormatOptions) => {
   return (day: IsoDate) => formatter.format(new Date(`${day}T00:00:00Z`));
 };
 
-export const formatDay = format({ weekday: 'long', day: 'numeric', month: 'long' });
+const abbreviatedDay = format({ weekday: 'short', day: 'numeric', month: 'short' });
+export const formatDayHeading = (day: IsoDate) => abbreviatedDay(day).replaceAll('.', '');
 export const formatShortDay = format({ day: 'numeric', month: 'long' });

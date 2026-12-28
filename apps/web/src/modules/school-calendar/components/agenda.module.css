@@ -37,15 +37,134 @@
   color: var(--color-feedback-danger);
 }
 
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.week {
+  display: grid;
+  flex: 0 1 24rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+/* Child selectors as pills with the chosen one filled. */
+.pills [role='radio'] {
+  border-radius: var(--radius-pill);
+}
+
+.pills [role='radio'][aria-checked='true'] {
+  border-color: var(--color-text-default);
+  background: var(--color-text-default);
+  box-shadow: none;
+  color: var(--color-surface-page);
+}
+
+.day h2 {
+  font-size: var(--font-size-body);
+}
+
 .day h2::first-letter {
   text-transform: uppercase;
 }
 
-.week {
+.event {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
   gap: var(--space-3);
-  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-card);
+}
+
+.text {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid currentcolor;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-card);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
+}
+
+/* The colour of each event type, on its icon and pill. */
+.tile.vanilla,
+.pill.vanilla {
+  color: var(--color-feedback-attention);
+}
+
+.tile.sky,
+.pill.sky {
+  color: var(--color-feedback-info);
+}
+
+.tile.mint,
+.pill.mint {
+  color: var(--color-feedback-success);
+}
+
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+/* The box is small, so the padding around the label carries the touch target. */
+.choice input {
+  flex: none;
+  width: var(--space-5);
+  height: var(--space-5);
+  margin: calc((var(--touch-min) - var(--space-5)) / 2) 0 0;
+  accent-color: var(--color-action-primary);
+}
+
+.choice input:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.choice label {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  font-weight: var(--font-weight-semibold);
+}
+
+.details {
+  display: block;
+  color: var(--color-text-muted);
 }

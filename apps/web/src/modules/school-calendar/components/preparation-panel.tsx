@@ -2,17 +2,18 @@
 
 import type { SchoolEvent } from '@app/domain';
 import { t, type MessageKey } from '@app/i18n';
-import { Banner, Button, Checkbox, Heading, Surface } from '@app/ui-web';
+import { Banner, Button, Heading, Surface } from '@app/ui-web';
 import { useState } from 'react';
 import { errorMessage, QueryState, sharedStyles } from '@/shared';
 import { preparationSteps } from '../agenda-rules';
 import { familyToday, formatShortDay } from '../dates';
-import { eventTypeLabels } from '../event-types';
+import { eventTypes } from '../event-types';
 import {
   useCreatePreparation,
   useExistingPreparation,
   type PreparationTask,
 } from '../view-models/use-preparation';
+import { ChoiceRow } from './choice-row';
 
 export function PreparationPanel({
   event,
@@ -35,7 +36,7 @@ export function PreparationPanel({
     title: t(`parents.agenda.steps.${id}` as MessageKey),
   }));
   const { result } = preparation;
-  const typeName = eventTypeLabels[event.type];
+  const typeName = eventTypes[event.type].label;
 
   function toggle(title: string) {
     setLeft((current) =>
@@ -67,16 +68,16 @@ export function PreparationPanel({
                 <ul className={sharedStyles.list}>
                   {steps.map(({ title, day }) => (
                     <li key={title}>
-                      <Checkbox
-                        label={title}
-                        helperText={
+                      <ChoiceRow
+                        title={title}
+                        details={
                           titles.includes(title)
                             ? t('parents.agenda.alreadyCreated')
                             : formatShortDay(day)
                         }
                         checked={titles.includes(title) || !left.includes(title)}
                         disabled={titles.includes(title)}
-                        onCheckedChange={() => toggle(title)}
+                        onToggle={() => toggle(title)}
                       />
                     </li>
                   ))}

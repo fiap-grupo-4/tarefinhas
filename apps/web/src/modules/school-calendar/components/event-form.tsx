@@ -10,9 +10,10 @@ import { t } from '@app/i18n';
 import { Banner, Button, SegmentedControl, TextField, TimeField } from '@app/ui-web';
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage, Form, sharedStyles, useSimpleMode } from '@/shared';
-import { eventTypeLabels } from '../event-types';
+import { eventTypes } from '../event-types';
 import type { EventFields } from '../view-models/use-agenda';
 import { DateField } from './date-field';
+import styles from './agenda.module.css';
 
 const STEPS = ['type', 'title', 'date', 'child'] as const;
 type Step = (typeof STEPS)[number];
@@ -91,7 +92,7 @@ export function EventForm({
           <SegmentedControl
             label={t('parents.agenda.typeRequired')}
             value={type}
-            options={schoolEventTypes.map((value) => ({ value, label: eventTypeLabels[value] }))}
+            options={schoolEventTypes.map((value) => ({ value, label: eventTypes[value].label }))}
             onValueChange={setType}
           />
         ) : null}
@@ -121,12 +122,14 @@ export function EventForm({
           </>
         ) : null}
         {shows('child') ? (
-          <SegmentedControl
-            label={t('parents.agenda.childRequired')}
-            value={childId}
-            options={childList.map((child) => ({ value: child.id, label: child.nickname }))}
-            onValueChange={setChildId}
-          />
+          <div className={styles.pills}>
+            <SegmentedControl
+              label={t('parents.agenda.childRequired')}
+              value={childId}
+              options={childList.map((child) => ({ value: child.id, label: child.nickname }))}
+              onValueChange={setChildId}
+            />
+          </div>
         ) : null}
       </div>
       {failure ? <Banner tone="danger" message={errorMessage(failure)} /> : null}

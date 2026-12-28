@@ -22,16 +22,18 @@ export function WeekControls({
   onWeekChange: (weekStart: IsoDate) => void;
 }) {
   return (
-    <>
-      <SegmentedControl
-        label={t('parents.agenda.filterLabel')}
-        value={childFilter}
-        options={[
-          { value: ALL_CHILDREN, label: t('parents.agenda.filterAll') },
-          ...childList.map((child) => ({ value: child.id, label: child.nickname })),
-        ]}
-        onValueChange={onFilterChange}
-      />
+    <div className={styles.toolbar}>
+      <div className={styles.pills}>
+        <SegmentedControl
+          label={t('parents.agenda.filterLabel')}
+          value={childFilter}
+          options={[
+            { value: ALL_CHILDREN, label: t('parents.agenda.filterAll') },
+            ...childList.map((child) => ({ value: child.id, label: child.nickname })),
+          ]}
+          onValueChange={onFilterChange}
+        />
+      </div>
       <div className={styles.week}>
         <IconButton
           iconName="arrow-left"
@@ -50,6 +52,6 @@ export function WeekControls({
           onPress={() => onWeekChange(addDays(weekStart, 7))}
         />
       </div>
-    </>
+    </div>
   );
 }

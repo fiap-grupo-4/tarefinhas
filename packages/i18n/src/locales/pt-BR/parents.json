@@ -408,7 +408,8 @@
       "star": "estrela",
       "sun": "sol",
       "trophy": "troféu"
-    }
+    },
+    "swapTitle": "{{kid}} trocou {{points}} pontos por {{what}}"
   },
   "agenda": {
     "title": "Agenda escolar",

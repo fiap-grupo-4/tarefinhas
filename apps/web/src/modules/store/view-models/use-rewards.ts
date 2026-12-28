@@ -8,7 +8,9 @@ export type RewardFields = Pick<Reward, 'title' | 'icon' | 'cost'>;
 
 export function useRewards() {
   const useCases = useUseCases();
-  return useAppQuery([...queryKeys.rewards, 'catalog'], () => useCases.store.listRewards.execute({}));
+  return useAppQuery([...queryKeys.rewards, 'catalog'], () =>
+    useCases.store.listRewards.execute({}),
+  );
 }
 
 /** Registers an experience, or changes the one with `rewardId`. */
@@ -34,13 +36,10 @@ export function useSaveReward(onSaved: () => void) {
 export function useArchiveReward(onArchived: (reward: Reward) => void) {
   const useCases = useUseCases();
   const queryClient = useQueryClient();
-  return useAppMutation(
-    (rewardId: string) => useCases.store.archiveReward.execute({ rewardId }),
-    {
-      onSuccess: async (reward) => {
-        await queryClient.invalidateQueries({ queryKey: queryKeys.rewards });
-        onArchived(reward);
-      },
+  return useAppMutation((rewardId: string) => useCases.store.archiveReward.execute({ rewardId }), {
+    onSuccess: async (reward) => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.rewards });
+      onArchived(reward);
     },
-  );
+  });
 }

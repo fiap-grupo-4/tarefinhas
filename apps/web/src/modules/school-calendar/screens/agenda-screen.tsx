@@ -11,6 +11,7 @@ import { Button, Dialog, EmptyState, Heading, Surface } from '@app/ui-web';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage, Page, QueryState, sharedStyles, useSimpleMode, useToast } from '@/shared';
+import styles from '../components/agenda.module.css';
 import { EventForm } from '../components/event-form';
 import { ImportPanel } from '../components/import-panel';
 import { PreparationPanel } from '../components/preparation-panel';
@@ -69,16 +70,18 @@ function Agenda({ childList }: { childList: Child[] }) {
     <>
       {view.kind === 'week' ? (
         <>
-          {simple ? null : <p className={sharedStyles.muted}>{t('parents.agenda.subtitle')}</p>}
-          <div className={sharedStyles.actions}>
-            <Button iconName="plus" label={t('parents.agenda.new')} onPress={() => openForm()} />
-            {simple ? null : (
-              <Button
-                variant="secondary"
-                label={t('parents.agenda.import')}
-                onPress={() => setView({ kind: 'import' })}
-              />
-            )}
+          <div className={styles.header}>
+            {simple ? null : <p className={sharedStyles.muted}>{t('parents.agenda.subtitle')}</p>}
+            <div className={sharedStyles.actions}>
+              {simple ? null : (
+                <Button
+                  variant="secondary"
+                  label={t('parents.agenda.import')}
+                  onPress={() => setView({ kind: 'import' })}
+                />
+              )}
+              <Button iconName="plus" label={t('parents.agenda.new')} onPress={() => openForm()} />
+            </div>
           </div>
           <div ref={week} tabIndex={-1}>
             <WeekAgenda

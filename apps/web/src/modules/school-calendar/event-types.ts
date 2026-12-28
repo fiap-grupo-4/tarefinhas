@@ -1,8 +1,15 @@
 import type { SchoolEventType } from '@app/domain';
 import { t } from '@app/i18n';
+import type { IconName } from '@app/icons';
 
-export const eventTypeLabels: Record<SchoolEventType, string> = {
-  EXAM: t('parents.agenda.exam'),
-  ASSIGNMENT: t('parents.agenda.delivery'),
-  EVENT: t('parents.agenda.event'),
+interface EventTypeStyle {
+  label: string;
+  icon: IconName;
+  tone: 'vanilla' | 'sky' | 'mint';
+}
+
+export const eventTypes: Record<SchoolEventType, EventTypeStyle> = {
+  EXAM: { label: t('parents.agenda.exam'), icon: 'notebook-pen', tone: 'vanilla' },
+  ASSIGNMENT: { label: t('parents.agenda.delivery'), icon: 'send', tone: 'sky' },
+  EVENT: { label: t('parents.agenda.event'), icon: 'star', tone: 'mint' },
 };

@@ -23,3 +23,9 @@ export const rewardIconLabels = Object.fromEntries(
 /** Rewards made outside this screen may name an icon the set does not have. */
 export const rewardIcon = (icon: string): IconName =>
   (iconNames as readonly string[]).includes(icon) ? (icon as IconName) : 'gift';
+
+const TONES = ['lavender', 'vanilla', 'mint', 'sky', 'peach'] as const;
+
+/** Keeps the same colour for the same icon; an icon from outside the set takes the first one. */
+export const rewardTone = (icon: string) =>
+  TONES[Math.max(0, (rewardIcons as readonly string[]).indexOf(icon)) % TONES.length]!;

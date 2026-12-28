@@ -4,6 +4,8 @@ import type { RedemptionSummary } from '@app/application';
 import { t } from '@app/i18n';
 import { Button, Icon, Surface } from '@app/ui-web';
 import { sharedStyles } from '@/shared';
+import { IconTile } from './icon-tile';
+import styles from './store.module.css';
 
 const requestedAt = new Intl.DateTimeFormat('pt-BR', {
   day: 'numeric',
@@ -14,11 +16,13 @@ const requestedAt = new Intl.DateTimeFormat('pt-BR', {
 
 export function DeliveryList({
   redemptions,
+  iconOf,
   pending,
   onDeliver,
   onCancel,
 }: {
   redemptions: RedemptionSummary[];
+  iconOf: (rewardId: string) => string;
   pending: boolean;
   onDeliver: (redemption: RedemptionSummary) => void;
   /** Left out in simple mode, which keeps one action per screen. */
@@ -31,23 +35,27 @@ export function DeliveryList({
         return (
           <li key={redemption.id}>
             <Surface padding={4}>
-              <div className={sharedStyles.row}>
-                <div className={sharedStyles.identity}>
-                  <Icon name="gift" size={32} />
-                  <div>
-                    <strong>{redemption.title}</strong>
-                    <p className={sharedStyles.muted}>
-                      {t('parents.rewards.requestedBy', {
-                        name: redemption.childNickname,
-                        when: requestedAt.format(new Date(redemption.requestedAt)),
-                      })}
-                    </p>
-                    <p className={sharedStyles.muted}>
-                      {t('parents.rewards.points', { points: redemption.cost })} ·{' '}
-                      {t('parents.rewards.waitingDelivery')}
-                    </p>
-                  </div>
+              <div className={styles.row}>
+                <IconTile icon={iconOf(redemption.rewardId)} />
+                <div className={styles.text}>
+                  <strong>
+                    {t('parents.rewards.swapTitle', {
+                      kid: redemption.childNickname,
+                      points: redemption.cost,
+                      what: redemption.title,
+                    })}
+                  </strong>
+                  <span className={sharedStyles.muted}>
+                    {t('parents.rewards.requestedBy', {
+                      name: redemption.childNickname,
+                      when: requestedAt.format(new Date(redemption.requestedAt)),
+                    })}
+                  </span>
                 </div>
+                <span className={styles.waiting}>
+                  <Icon name="clock" size={18} />
+                  {t('parents.rewards.waitingDelivery')}
+                </span>
                 <div className={sharedStyles.actions}>
                   {onCancel ? (
                     <Button

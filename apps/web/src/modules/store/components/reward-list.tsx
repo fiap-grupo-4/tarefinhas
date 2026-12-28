@@ -2,9 +2,10 @@
 
 import type { Reward } from '@app/domain';
 import { t } from '@app/i18n';
-import { Button, Icon, Surface } from '@app/ui-web';
+import { Button, PointsBadge, Surface } from '@app/ui-web';
 import { sharedStyles } from '@/shared';
-import { rewardIcon } from '../catalog';
+import { IconTile } from './icon-tile';
+import styles from './store.module.css';
 
 export function RewardList({
   rewards,
@@ -20,17 +21,16 @@ export function RewardList({
       {rewards.map((reward) => (
         <li key={reward.id}>
           <Surface padding={4}>
-            <div className={sharedStyles.row}>
-              <div className={sharedStyles.identity}>
-                <Icon name={rewardIcon(reward.icon)} size={32} />
-                <div>
-                  <strong>{reward.title}</strong>
-                  <p className={sharedStyles.muted}>
-                    {t('parents.rewards.points', { points: reward.cost })}
-                  </p>
-                  <p className={sharedStyles.muted}>{t('parents.rewards.inAllStores')}</p>
-                </div>
+            <div className={styles.row}>
+              <IconTile icon={reward.icon} />
+              <div className={styles.text}>
+                <strong>{reward.title}</strong>
+                <span className={sharedStyles.muted}>{t('parents.rewards.inAllStores')}</span>
               </div>
+              <PointsBadge
+                points={reward.cost}
+                accessibilityLabel={t('parents.rewards.points', { points: reward.cost })}
+              />
               <div className={sharedStyles.actions}>
                 <Button
                   variant="secondary"

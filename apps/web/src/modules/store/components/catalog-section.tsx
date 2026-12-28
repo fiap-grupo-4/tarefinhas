@@ -41,15 +41,11 @@ export function CatalogSection() {
   }
 
   return (
-    <FocusableSection title={t('parents.rewards.experiences')} headingRef={heading}>
-      <div>
-        <Button
-          variant="secondary"
-          iconName="plus"
-          label={t('parents.rewards.new')}
-          onPress={() => open({})}
-        />
-      </div>
+    <FocusableSection
+      title={t('parents.rewards.experiences')}
+      headingRef={heading}
+      action={<Button iconName="plus" label={t('parents.rewards.new')} onPress={() => open({})} />}
+    >
       {editing ? (
         <Surface padding={5}>
           <RewardForm
@@ -89,9 +85,7 @@ export function CatalogSection() {
       <Dialog
         open={archiving !== undefined}
         title={t('parents.rewards.archiveTitle', { name: archiving?.title ?? '' })}
-        description={
-          archive.error ? errorMessage(archive.error) : t('parents.rewards.archiveNote')
-        }
+        description={archive.error ? errorMessage(archive.error) : t('parents.rewards.archiveNote')}
         onClose={() => setArchiving(undefined)}
         closeLabel={t('common.actions.close')}
         primaryAction={{

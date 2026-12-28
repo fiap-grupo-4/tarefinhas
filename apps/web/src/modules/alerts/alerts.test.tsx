@@ -423,6 +423,76 @@ describe('each request keeps its own failure', () => {
   });
 });
 
+describe('a failure of an item that left the list', () => {
+  it('says the request is closed and offers no retry', async () => {
+    const sample = guardianBackend();
+    await askForHelp(sample);
+    let failAnswer!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      failAnswer = resolve;
+    });
+    vi.spyOn(sample.backend.help, 'answer').mockImplementationOnce(async () => {
+      await gate;
+      return failed();
+    });
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const resolved = await screen.findByRole('button', { name: t('parents.help.resolved') });
+    await view.user.click(resolved);
+    // Another guardian resolves the request while this answer is still running.
+    const [id, request] = [...sample.backend.helpRequests.entries()][0] ?? [];
+    if (!id || !request) throw new Error('no help request to resolve');
+    sample.backend.helpRequests.set(id, { ...request, status: 'RESOLVED' });
+    await view.queryClient.invalidateQueries();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: t('parents.help.resolved') })).toBeNull(),
+    );
+    failAnswer();
+    expect(await screen.findByText(t('errors.HELP_REQUEST_CLOSED'))).toBeTruthy();
+    expect(
+      screen.queryByText(
+        t('parents.help.answerFailed', { name: 'Lia', task: 'Escovar os dentes' }),
+      ),
+    ).toBeNull();
+  });
+
+  it('drops the failure of a notice that left the list', async () => {
+    const sample = guardianBackend();
+    sample.backend.notifications.push({
+      id: 'n3',
+      kind: 'DAILY_DIGEST',
+      payload: {},
+      createdAt: new Date().toISOString(),
+    });
+    let failMark!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      failMark = resolve;
+    });
+    vi.spyOn(sample.backend.notificationsRepository, 'markRead').mockImplementationOnce(
+      async () => {
+        await gate;
+        return fail(appError('NETWORK_ERROR', 'Offline'));
+      },
+    );
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.alerts.markRead') }),
+    );
+    sample.backend.notifications.length = 0;
+    await view.queryClient.invalidateQueries();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: t('parents.alerts.markRead') })).toBeNull(),
+    );
+    failMark();
+    await settle();
+    expect(
+      screen.queryByText(
+        t('parents.alerts.markReadFailed', { notice: t('parents.alerts.kindDigest') }),
+      ),
+    ).toBeNull();
+    expect(screen.queryByText(/Tente de novo/)).toBeNull();
+  });
+});
+
 describe('each notice keeps its own failure', () => {
   const notice = (id: string) => ({
     id,

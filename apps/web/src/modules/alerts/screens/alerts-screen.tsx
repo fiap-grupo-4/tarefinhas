@@ -27,6 +27,8 @@ export function AlertsScreen() {
   const notices = useItemCommand();
   const others = notifications.data?.filter(isOtherNotice);
   const nothingNew = requests.data?.length === 0 && others?.length === 0;
+  const openRequestIds = new Set(requests.data?.map((request) => request.id));
+  const openNoticeIds = new Set(others?.map((notification) => notification.id));
 
   function answerRequest(request: HelpRequestSummary, value: HelpAnswer) {
     answers.run(
@@ -72,7 +74,12 @@ export function AlertsScreen() {
         )}
       </QueryState>
       {[...answers.failures].map(([id, message]) => (
-        <Banner key={id} tone="danger" message={message} />
+        // A request that left the list was resolved by someone else: there is nothing to retry.
+        <Banner
+          key={id}
+          tone="danger"
+          message={openRequestIds.has(id) ? message : t('errors.HELP_REQUEST_CLOSED')}
+        />
       ))}
       <QueryState
         query={{ ...notifications, data: others }}
@@ -96,9 +103,11 @@ export function AlertsScreen() {
           </section>
         )}
       </QueryState>
-      {[...notices.failures].map(([id, message]) => (
-        <Banner key={id} tone="danger" message={message} />
-      ))}
+      {[...notices.failures]
+        .filter(([id]) => openNoticeIds.has(id))
+        .map(([id, message]) => (
+          <Banner key={id} tone="danger" message={message} />
+        ))}
       <DigestCard />
     </Page>
   );

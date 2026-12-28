@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Button } from '../actions/button/button';
 import { IconPicker } from './icon-picker/icon-picker';
 import { TextField } from './text-field/text-field';
+import { Stepper } from './stepper/stepper';
 
 describe('web form support', () => {
   it('lets a button submit its form', () => {
@@ -42,5 +43,34 @@ describe('web form support', () => {
       />,
     );
     expect(screen.getByRole('radio', { name: 'Estrela' })).toBeTruthy();
+  });
+
+  it('marks every icon option invalid when the picker has an error, so a form can focus it', () => {
+    render(
+      <IconPicker
+        label="Ícone"
+        options={['backpack', 'book-open']}
+        value={undefined}
+        onValueChange={() => {}}
+        error="Escolha um ícone."
+      />,
+    );
+    for (const option of screen.getAllByRole('radio')) {
+      expect(option.getAttribute('aria-invalid')).toBe('true');
+    }
+  });
+
+  it('takes the increase and decrease names from the caller', () => {
+    render(
+      <Stepper
+        label="Pontos"
+        value={5}
+        onValueChange={() => {}}
+        increaseLabel="Aumentar pontos"
+        decreaseLabel="Diminuir pontos"
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Aumentar pontos' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Diminuir pontos' })).toBeTruthy();
   });
 });

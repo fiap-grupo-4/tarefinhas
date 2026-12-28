@@ -566,8 +566,10 @@ describe('focus while the preferences save', () => {
     await waitFor(() =>
       expect((button(t('parents.settings.save')) as HTMLButtonElement).disabled).toBe(true),
     );
+    await waitFor(() =>
+      expect(document.activeElement).not.toBe(button(t('parents.settings.save'))),
+    );
     expect(document.activeElement).not.toBe(document.body);
-    expect(document.activeElement).not.toBe(button(t('parents.settings.save')));
     expect(document.activeElement?.closest('form')).toBeTruthy();
   });
 
@@ -668,6 +670,7 @@ describe('focus while the preferences save', () => {
     await waitFor(() =>
       expect((button(t('parents.settings.save')) as HTMLButtonElement).disabled).toBe(true),
     );
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(document.activeElement).toBe(thirty);
   });
 

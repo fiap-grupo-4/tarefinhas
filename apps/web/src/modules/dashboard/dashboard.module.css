@@ -1,0 +1,87 @@
+.layout {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.weekNav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.weekLabel {
+  min-width: 8rem;
+  font-weight: var(--font-weight-bold);
+  text-align: center;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-3);
+}
+
+.tableRegion {
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.table {
+  width: 100%;
+  min-width: 20rem;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.table tbody th {
+  text-align: left;
+}
+
+.dayHeader {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-default);
+  text-decoration: none;
+  font-weight: var(--font-weight-semibold);
+}
+
+.dayHeader[aria-current='date'] {
+  background: var(--color-text-default);
+  color: var(--color-surface-page);
+}
+
+.dayHeader:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.future {
+  color: var(--color-text-muted);
+}
+
+.eventList,
+.helpList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.helpActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

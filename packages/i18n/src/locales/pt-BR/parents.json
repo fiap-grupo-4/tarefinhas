@@ -191,7 +191,23 @@
     "schoolAgenda": "Agenda escolar",
     "dayDetail": "Dia de {{name}} · {{day}}",
     "simpleSummary": "{{done}} feitas · {{waiting}} aguardando · {{pending}} pendentes",
-    "schoolEvent": "Escola: {{title}}"
+    "schoolEvent": "Escola: {{title}}",
+    "pendingLabel": "Pendentes",
+    "noHelp": "Nenhum pedido de ajuda agora.",
+    "helpAnswered": "Resposta enviada para {{name}}.",
+    "helpResolved": "Pedido de ajuda marcado como resolvido.",
+    "helpSent": "Ajuda marcada: {{name}} foi avisado de que você está indo.",
+    "helpFailed": "Não deu para responder ao pedido. Tente de novo.",
+    "helpRange": "{{from}} a {{to}}",
+    "noEvents": "Nenhum evento da escola nos próximos dias.",
+    "noChildren": "Cadastre uma criança para acompanhar a semana.",
+    "futureDay": "Ainda não chegou",
+    "childWeek": "Semana de {{name}}",
+    "weekNav": "Trocar de semana",
+    "previousWeek": "Semana anterior",
+    "nextWeek": "Próxima semana",
+    "dayLink": "Ver o dia {{day}}, {{name}}",
+    "childSummary": "{{done}} feitas · {{waiting}} aguardando · {{notDone}} não feitas"
   },
   "queue": {
     "title": "Fila de confirmação",
@@ -226,7 +242,23 @@
     "emptySubtitle": "Avisamos quando chegar algo novo.",
     "decidedToday": "Decididas hoje",
     "decidedItem": "{{task}} ({{kid}}) · {{outcome}} por {{who}} às {{time}}",
-    "backToPanel": "Voltar ao painel"
+    "backToPanel": "Voltar ao painel",
+    "batchSummary": "{{approved}} aprovadas agora. {{already}} já estavam aprovadas por outro responsável.",
+    "alreadyHandled": "Já estava aprovada por outro responsável. Nada foi duplicado.",
+    "itemFailed": "Não foi possível aprovar. Tente de novo.",
+    "approvedToast": "{{task}} aprovada. {{name}} ganhou {{points}} pontos.",
+    "returnedToast": "Devolução enviada para {{name}} com a sua orientação.",
+    "evidenceSentBy": "Enviada por {{name}} às {{time}}.",
+    "evidenceUnavailable": "A foto existe, mas não deu para abrir agora.",
+    "approveItem": "Aprovar {{task}} de {{kid}}",
+    "returnItem": "Devolver {{task}} de {{kid}}",
+    "showingOne": "Mostrando {{current}} de {{total}}",
+    "countOne": "1 tarefa enviada pelas crianças",
+    "countMany": "{{count}} tarefas enviadas pelas crianças",
+    "countEmpty": "Nenhuma tarefa enviada pelas crianças",
+    "approveSuccessAll": "Todas aprovadas. Os pontos já entraram.",
+    "selectedCount": "{{count}} selecionadas",
+    "returnCancel": "Cancelar"
   },
   "day": {
     "title": "Dia de {{name}}",
@@ -245,7 +277,31 @@
     "schoolEvents": "Eventos da escola",
     "noSchoolEvents": "Nenhum evento da escola neste dia.",
     "helpRequests": "Pedidos de ajuda",
-    "noHelpRequests": "Nenhum pedido de ajuda neste dia."
+    "noHelpRequests": "Nenhum pedido de ajuda neste dia.",
+    "childGroup": "Criança",
+    "summary": "{{approved}} aprovadas · {{waiting}} aguardando você · {{pending}} pendentes · {{notDone}} não aconteceu",
+    "periodName": {
+      "MORNING": "Manhã",
+      "AFTERNOON": "Tarde",
+      "NIGHT": "Noite"
+    },
+    "combinedFor": "Combinado para {{time}}",
+    "noTime": "Sem horário marcado",
+    "status": {
+      "APPROVED": "Aprovada",
+      "SUBMITTED": "Enviada, aguardando você",
+      "RETURNED": "Devolvida para nova tentativa",
+      "IN_PROGRESS": "Em andamento",
+      "PENDING": "Pendente",
+      "NOT_DONE": "Não aconteceu hoje"
+    },
+    "helpStatus": {
+      "OPEN": "Aguardando um responsável",
+      "ON_THE_WAY": "Alguém está indo ajudar",
+      "RESOLVED": "Resolvido"
+    },
+    "helpAt": "{{name}} pediu ajuda às {{time}}",
+    "invalidDay": "Esta data não existe no calendário."
   },
   "alerts": {
     "title": "Avisos",

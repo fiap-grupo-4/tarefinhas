@@ -565,7 +565,8 @@
     "when": "há {{minutes}} min",
     "onMyWay": "Estou indo",
     "resolved": "Resolvido",
-    "sent": "Resposta enviada à criança"
+    "sent": "Resposta enviada à criança",
+    "now": "agora"
   },
   "titles": {
     "signIn": "Entrar",

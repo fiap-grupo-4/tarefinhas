@@ -5,7 +5,8 @@ import type { HelpAnswer } from '@app/domain';
 import { t } from '@app/i18n';
 import { Button, Surface } from '@app/ui-web';
 import { sharedStyles } from '@/shared';
-import { minutesSince } from '../view-models/time';
+import { timeAgo } from '../view-models/time';
+import { IconTile } from './icon-tile';
 
 export function HelpRequestItem({
   request,
@@ -21,12 +22,13 @@ export function HelpRequestItem({
     <Surface tone="peach" padding={4}>
       <article className={sharedStyles.row} aria-label={request.taskTitle}>
         <div className={sharedStyles.identity}>
-          <p className={sharedStyles.text}>
-            {t('parents.help.asked', { name: request.childNickname, task: request.taskTitle })}
-          </p>
-          <p className={sharedStyles.muted}>
-            {t('parents.help.when', { minutes: minutesSince(request.createdAt) })}
-          </p>
+          <IconTile name="circle-help" />
+          <div>
+            <p className={sharedStyles.text}>
+              {t('parents.help.asked', { name: request.childNickname, task: request.taskTitle })}
+            </p>
+            <p className={sharedStyles.muted}>{timeAgo(request.createdAt)}</p>
+          </div>
         </div>
         <div className={sharedStyles.actions}>
           {waitingForOwner ? (

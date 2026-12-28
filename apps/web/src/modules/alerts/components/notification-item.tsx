@@ -4,8 +4,9 @@ import type { NotificationItem } from '@app/application';
 import { t } from '@app/i18n';
 import { Button, Surface } from '@app/ui-web';
 import { sharedStyles } from '@/shared';
-import { noticeTone, notificationLabel } from '../view-models/notification-label';
-import { minutesSince } from '../view-models/time';
+import { notificationLabel, noticeTone } from '../view-models/notification-label';
+import { timeAgo } from '../view-models/time';
+import { IconTile } from './icon-tile';
 
 export function NotificationRow({
   notification,
@@ -21,13 +22,14 @@ export function NotificationRow({
     <Surface tone={noticeTone(notification.kind)} padding={4}>
       <article className={sharedStyles.row}>
         <div className={sharedStyles.identity}>
-          <p className={sharedStyles.text}>
-            {notificationLabel(notification.kind)}
-            {unread ? <strong> · {t('parents.alerts.unread')}</strong> : null}
-          </p>
-          <p className={sharedStyles.muted}>
-            {t('parents.help.when', { minutes: minutesSince(notification.createdAt) })}
-          </p>
+          <IconTile name="bell" />
+          <div>
+            <p className={sharedStyles.text}>
+              {notificationLabel(notification.kind)}
+              {unread ? <strong> · {t('parents.alerts.unread')}</strong> : null}
+            </p>
+            <p className={sharedStyles.muted}>{timeAgo(notification.createdAt)}</p>
+          </div>
         </div>
         {unread ? (
           <div className={sharedStyles.actions}>

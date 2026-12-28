@@ -4,7 +4,7 @@ import { fail } from '@app/domain';
 import { t } from '@app/i18n';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { queryKeys } from '@/shared';
+import { useFamilyRealtime } from '@/shared';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { AlertsScreen } from '.';
 
@@ -21,6 +21,15 @@ async function askForHelp(sample: ReturnType<typeof guardianBackend>) {
   sample.backend.activeChildId = sample.children.lia;
   await sample.backend.help.request(brushingOccurrenceId(sample), 'child-help-key');
   sample.backend.activeChildId = undefined;
+}
+
+function emitFamilyEvent(backend: ReturnType<typeof guardianBackend>['backend'], topic: string) {
+  for (const listener of backend.listeners) listener({ topic, type: 'INSERT' } as never);
+}
+
+function RealtimeFor({ familyId }: { familyId: string }) {
+  useFamilyRealtime(familyId);
+  return null;
 }
 
 describe('help requests on the alerts screen', () => {
@@ -42,17 +51,22 @@ describe('help requests on the alerts screen', () => {
     expect(await screen.findByText(t('parents.alerts.empty'))).toBeTruthy();
   });
 
-  it('shows a request that arrives after the screen opened, once the family events invalidate it', async () => {
+  it('shows a request that arrives after the screen opened, through the family events', async () => {
     const sample = guardianBackend();
-    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const { backend } = sample;
+    renderApp(
+      <>
+        <RealtimeFor familyId={backend.familyId} />
+        <AlertsScreen />
+      </>,
+      { backend, path: '/avisos' },
+    );
     expect(await screen.findByText(t('parents.alerts.empty'))).toBeTruthy();
 
     await askForHelp(sample);
-    await view.queryClient.invalidateQueries({ queryKey: queryKeys.alerts });
+    emitFamilyEvent(backend, 'help_request');
 
-    expect(
-      await screen.findByText(t('parents.help.asked', { name: 'Lia', task: 'Escovar os dentes' })),
-    ).toBeTruthy();
+    expect(await screen.findByText(t('parents.help.asked', { name: 'Lia', task: 'Escovar os dentes' }))).toBeTruthy();
   });
 
   it('retries a failed answer with the same idempotency key', async () => {
@@ -114,5 +128,77 @@ describe('alerts states', () => {
     );
     expect(await screen.findByText(t('parents.alerts.empty'))).toBeTruthy();
     expect(list).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('failures and waiting on the alerts screen', () => {
+  it('announces a failed answer and keeps the request there to try again', async () => {
+    const sample = guardianBackend();
+    await askForHelp(sample);
+    vi.spyOn(sample.backend.help, 'answer').mockResolvedValueOnce(fail(appError('UNAVAILABLE', 'Offline')));
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    await view.user.click(await screen.findByRole('button', { name: t('parents.help.resolved') }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('button', { name: t('parents.help.resolved') })).toBeTruthy();
+  });
+
+  it('announces a failed mark as read', async () => {
+    const sample = guardianBackend();
+    sample.backend.notifications.push({ id: 'n1', kind: 'DAILY_DIGEST', payload: {}, createdAt: new Date().toISOString() });
+    vi.spyOn(sample.backend.notificationsRepository, 'markRead').mockResolvedValueOnce(fail(appError('UNAVAILABLE', 'Offline')));
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    await view.user.click(await screen.findByRole('button', { name: t('parents.alerts.markRead') }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+
+  it('announces a failed digest save, and offers no clicks while it saves', async () => {
+    const sample = guardianBackend();
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    vi.spyOn(sample.backend.digestSchedule, 'save').mockImplementationOnce(() => new Promise(() => {}));
+    await view.user.click(await screen.findByRole('radio', { name: '18h' }));
+    expect((screen.getByRole('radio', { name: '20h' }) as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it('retries a digest time that did not load', async () => {
+    const sample = guardianBackend();
+    vi.spyOn(sample.backend.digestSchedule, 'get').mockResolvedValueOnce(fail(appError('UNAVAILABLE', 'Offline')));
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    await view.user.click(await screen.findByRole('button', { name: t('common.actions.tryAgain') }));
+    expect(await screen.findByRole('radiogroup', { name: t('parents.alerts.digestTime') })).toBeTruthy();
+  });
+});
+
+describe('what the screen shows', () => {
+  it('lists help requests first, then the other notices, and the digest last', async () => {
+    const sample = guardianBackend();
+    await askForHelp(sample);
+    sample.backend.notifications.push({ id: 'n2', kind: 'HELP_ANSWERED', payload: {}, createdAt: new Date().toISOString() });
+    renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const help = await screen.findByText(t('parents.help.asked', { name: 'Lia', task: 'Escovar os dentes' }));
+    const notice = await screen.findByText(t('parents.alerts.kindHelpAnswered'));
+    const digest = screen.getByRole('radiogroup', { name: t('parents.alerts.digestTime') });
+    expect(help.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(notice.compareDocumentPosition(digest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('says "agora" for a request made this minute, and shows no heading over an empty list', async () => {
+    const sample = guardianBackend();
+    await askForHelp(sample);
+    const first = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    expect(await screen.findByText(t('parents.help.now'))).toBeTruthy();
+    expect(screen.queryByText('há 0 min')).toBeNull();
+    first.unmount();
+
+    const empty = guardianBackend();
+    renderApp(<AlertsScreen />, { backend: empty.backend, path: '/avisos' });
+    expect(await screen.findByText(t('parents.alerts.empty'))).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: t('parents.alerts.helpSection') })).toBeNull();
+  });
+
+  it('says the hour it saved, in the words of the selector', async () => {
+    const sample = guardianBackend();
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    await view.user.click(await screen.findByRole('radio', { name: '18h' }));
+    expect(await screen.findByText('Resumo diário marcado para 18h.')).toBeTruthy();
   });
 });

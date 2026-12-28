@@ -11,8 +11,11 @@ const suggestedHours = ['07:00', '12:00', '18:00', '20:00'];
 /** Select value that stands for "no digest"; the API takes `null` for it. */
 export const digestOff = 'off';
 
+/** The hour as the selector shows it: "18h". */
+export const hourLabel = (hour: string) => `${Number(hour.slice(0, 2))}h`;
+
 function hourOption(hour: string): HourOption {
-  return { value: hour, label: `${Number(hour.slice(0, 2))}h` };
+  return { value: hour, label: hourLabel(hour) };
 }
 
 /** A saved hour outside the suggestions stays selectable, so it never shows as a blank choice. */

@@ -4,6 +4,7 @@ import type { HelpAnswer } from '@app/domain';
 import { t } from '@app/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
+import { hourLabel } from './digest-hours';
 import { queryKeys, useAppMutation, useAppQuery, useToast, useUseCases } from '@/shared';
 
 const helpKey = [...queryKeys.alerts, 'help'];
@@ -92,7 +93,7 @@ export function useSetDigestTime() {
         show(
           digestTime === null
             ? t('parents.alerts.digestOffSaved')
-            : t('parents.alerts.digestUpdated', { hour: digestTime.slice(0, 2) }),
+            : t('parents.alerts.digestUpdated', { hour: hourLabel(digestTime) }),
         );
       },
     },

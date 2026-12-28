@@ -4,6 +4,7 @@ import type { Category } from '@app/application';
 import type { Child, Recurrence } from '@app/domain';
 import { t } from '@app/i18n';
 import type { IconName } from '@app/icons';
+import { useEffect, useRef } from 'react';
 import {
   Button,
   IconButton,
@@ -158,9 +159,24 @@ export function WhoWhenFields({
 
 export function StepsSupportFields({ values, errors, onChange }: FieldProps) {
   const stepsError = messageOf(errors, 'steps');
+  const stepsRef = useRef<HTMLFieldSetElement>(null);
+  // The removed step's button leaves the page, so the focus moves to the step that took its place.
+  const removedAt = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const index = removedAt.current;
+    const fieldset = stepsRef.current;
+    if (index === undefined || !fieldset) return;
+    removedAt.current = undefined;
+    const next = fieldset.querySelectorAll<HTMLInputElement>('input')[index];
+    if (next) next.focus();
+    else {
+      const buttons = fieldset.querySelectorAll<HTMLButtonElement>('button');
+      buttons[buttons.length - 1]?.focus();
+    }
+  });
   return (
     <div className={sharedStyles.stack}>
-      <fieldset className={`${styles.fieldset} ${sharedStyles.stack}`}>
+      <fieldset ref={stepsRef} className={`${styles.fieldset} ${sharedStyles.stack}`}>
         <legend>{t('parents.tasks.stepsOptional')}</legend>
         {values.steps.map((step, index) => (
           <div key={step.id} className={styles.stepRow}>
@@ -183,9 +199,10 @@ export function StepsSupportFields({ values, errors, onChange }: FieldProps) {
               accessibilityLabel={t('parents.tasks.removeStep', { number: index + 1 })}
               iconName="trash"
               variant="secondary"
-              onPress={() =>
-                onChange({ steps: values.steps.filter((current) => current.id !== step.id) })
-              }
+              onPress={() => {
+                removedAt.current = index;
+                onChange({ steps: values.steps.filter((current) => current.id !== step.id) });
+              }}
             />
           </div>
         ))}

@@ -3,15 +3,17 @@
 import { t } from '@app/i18n';
 import { Banner } from '@app/ui-web';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { errorMessage, Failure, failureCode, Loading, Page, useToast } from '@/shared';
+import { useEffect, useRef, useState } from 'react';
 import {
-  emptyTaskForm,
-  taskFormFromTask,
-  todayIso,
-  toGroupRequest,
-  type TaskFormValues,
-} from '../task-form';
+  errorMessage,
+  Failure,
+  failureCode,
+  focusHeading,
+  Loading,
+  Page,
+  useToast,
+} from '@/shared';
+import { emptyTaskForm, taskFormFromTask, todayIso, type TaskFormValues } from '../task-form';
 import {
   isUnknownOutcome,
   type SaveTaskOutcome,
@@ -26,8 +28,10 @@ import {
 } from '../view-models/use-task-queries';
 import { RefusalNotice } from './refusal-notice';
 import { type Refusal, TaskForm } from './task-form';
+import { toGroupRequest } from '../task-form';
 
-const PENDING_KINDS: TaskPending[] = ['group', 'occurrences'];
+const PENDING_KINDS: TaskPending[] = ['group', 'groupUnconfirmed', 'occurrences'];
+const GROUP_KINDS: TaskPending[] = ['group', 'groupUnconfirmed'];
 
 /** Pending work travels in the URL, so a reload of the task page still shows what is left. */
 export function parsePendencies(raw: string | undefined): TaskPending[] {
@@ -35,6 +39,8 @@ export function parsePendencies(raw: string | undefined): TaskPending[] {
     .split(',')
     .filter((kind): kind is TaskPending => PENDING_KINDS.includes(kind as TaskPending));
 }
+
+const groupKindOf = (kinds: TaskPending[]) => kinds.find((kind) => GROUP_KINDS.includes(kind));
 
 type SavedTask = NonNullable<ReturnType<typeof useTaskDetail>['data']>;
 
@@ -66,11 +72,32 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   const [draftId] = useState(() => crypto.randomUUID());
   // A save whose answer was lost, and not confirmed since: a refusal after it must not blame others.
   const [unknownBefore, setUnknownBefore] = useState(false);
-  // The group of a create whose answer was lost was never asked for: opening the task leaves it pending.
-  const [groupUnconfirmed, setGroupUnconfirmed] = useState(false);
-  // The URL tells a fresh visit what is pending; after that, this screen's own sync results do.
+  // The notices below are this screen's own state, set by each save and each sync it runs. The URL
+  // only tells a fresh visit what is pending: Next keeps this instance when the query changes.
+  const [groupPending, setGroupPending] = useState<TaskPending | undefined>(groupKindOf(pending));
   const [occurrencesPending, setOccurrencesPending] = useState(pending.includes('occurrences'));
   const [occurrencesGenerated, setOccurrencesGenerated] = useState(false);
+  const [archivedWhileEditing, setArchivedWhileEditing] = useState(false);
+
+  // The form remounts on reload, which takes the focus with the button that asked for it.
+  useEffect(() => {
+    if (revision > 0) focusHeading();
+  }, [revision]);
+
+  // A command outlives the screen: its answer must not move a guardian who has already left.
+  const onScreen = useRef(false);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
+  function moveTo(href: string, mode: 'push' | 'replace') {
+    if (!onScreen.current) return;
+    if (mode === 'push') router.push(href);
+    else router.replace(href);
+  }
+
   if (
     taskId !== undefined &&
     baseline === undefined &&
@@ -115,22 +142,25 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
     : emptyTaskForm({ categoryId: categories.data?.[0]?.id ?? '' });
 
   function finish(outcome: SaveTaskOutcome) {
-    // A save says what its sync left undone, so an earlier retry's notice cannot outlive it.
+    // Each save says what its own sync and group left undone, so no earlier notice outlives it.
     setOccurrencesPending(outcome.pending.includes('occurrences'));
     setOccurrencesGenerated(false);
+    setGroupPending(groupKindOf(outcome.pending));
     if (outcome.pending.length === 0) {
       toast.show(t('parents.tasks.saved'));
-      router.push(backTo);
+      moveTo(backTo, 'push');
       return;
     }
     // The next save of this draft must send the version this save produced.
     setBaseline(
       (current) => current && { ...current, task: outcome.task, updatedAt: outcome.updatedAt },
     );
-    router.replace(`/tarefas/${outcome.taskId}?pendencias=${outcome.pending.join(',')}`);
+    moveTo(`/tarefas/${outcome.taskId}?pendencias=${outcome.pending.join(',')}`, 'replace');
   }
 
   async function submit(form: TaskFormValues) {
+    // An archived task cannot be saved: the screen says so, and never reports it as saved.
+    if (archivedWhileEditing) return;
     let outcome: SaveTaskOutcome;
     try {
       outcome = await actions.save.mutateAsync(
@@ -147,7 +177,9 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
     } catch (error) {
       if (isUnknownOutcome(error)) {
         setUnknownBefore(true);
-        setGroupUnconfirmed(!savedTask && Boolean(toGroupRequest(form, { groupLocked: false })));
+        // The group comes after the task: when the task answer was lost, the group was never asked for.
+        const groupAsked = !groupLocked && Boolean(toGroupRequest(form, { groupLocked: false }));
+        if (groupAsked) setGroupPending('group');
       }
       return;
     }
@@ -158,11 +190,11 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   /** Opens the task stored under the draft; the sync runs there, so a lost answer is made good. */
   async function openSaved() {
     const opened = await actions.openSaved.mutateAsync(draftId).catch(() => undefined);
-    const kinds: TaskPending[] = groupUnconfirmed ? ['group'] : [];
-    if (opened === 'pending') kinds.push('occurrences');
     if (opened === undefined || opened === 'archived') return;
-    if (kinds.length === 0) router.push(`/tarefas/${draftId}`);
-    else router.replace(`/tarefas/${draftId}?pendencias=${kinds.join(',')}`);
+    const kinds: TaskPending[] = groupPending ? [groupPending] : [];
+    if (opened === 'pending') kinds.push('occurrences');
+    if (kinds.length === 0) moveTo(`/tarefas/${draftId}`, 'push');
+    else moveTo(`/tarefas/${draftId}?pendencias=${kinds.join(',')}`, 'replace');
   }
 
   /** What a refused save says, and the way out it offers. Other refusals show their own message. */
@@ -196,7 +228,16 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
     actions.save.reset();
     setReloadFailure(undefined);
     setUnknownBefore(false);
+    if (fresh.data.task.archived) {
+      // The draft stays on screen: it cannot be saved any more, and the guardian can copy it out.
+      setArchivedWhileEditing(true);
+      return;
+    }
+    setArchivedWhileEditing(false);
     setBaseline(fresh.data);
+    // A group the reloaded task has is formed; otherwise the reload does not change what is pending.
+    if (fresh.data.task.choiceGroupId) setGroupPending(undefined);
+    setOccurrencesGenerated(false);
     setRevision((current) => current + 1);
     // The reload may have been the answer to a lost save: the occurrences follow the stored task.
     const synced = await actions.syncOccurrences.mutateAsync(fresh.data.task.id).then(
@@ -204,7 +245,7 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
       () => false,
     );
     setOccurrencesPending(!synced);
-    if (!synced) router.replace(`/tarefas/${fresh.data.task.id}?pendencias=occurrences`);
+    if (!synced) moveTo(`/tarefas/${fresh.data.task.id}?pendencias=occurrences`, 'replace');
   }
 
   /** Generates the occurrences of the saved task. It saves nothing, so the screen stays as it is. */
@@ -220,6 +261,9 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
 
   return (
     <Page title={title} backTo={backTo}>
+      {actions.openSaved.isPending ? (
+        <Banner tone="info" message={t('parents.tasks.openingSaved')} />
+      ) : null}
       {occurrencesGenerated ? (
         // The retry button leaves with the pending notice: the focus moves to this one.
         <RefusalNotice cause={occurrencesGenerated}>
@@ -239,12 +283,20 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
           <Banner tone="danger" message={errorMessage(actions.syncOccurrences.error)} />
         </RefusalNotice>
       ) : null}
-      {pending.includes('group') ? (
+      {groupPending === 'group' ? (
         <Banner tone="warning" message={t('parents.tasks.pendingGroup')} />
+      ) : null}
+      {groupPending === 'groupUnconfirmed' ? (
+        <Banner tone="warning" message={t('parents.tasks.groupUnconfirmed')} />
       ) : null}
       {reloadFailure ? (
         <RefusalNotice cause={reloadFailure}>
           <Banner tone="danger" message={errorMessage(reloadFailure)} />
+        </RefusalNotice>
+      ) : null}
+      {archivedWhileEditing ? (
+        <RefusalNotice cause={archivedWhileEditing}>
+          <Banner tone="danger" message={t('parents.tasks.archivedWhileEditing')} />
         </RefusalNotice>
       ) : null}
       {actions.openSaved.error ? (

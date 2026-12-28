@@ -15,7 +15,10 @@ export function useAppQuery<T>(
 
 export function useAppMutation<Input, Output>(
   run: (input: Input) => Promise<AppResult<Output>>,
-  options: { onSuccess?: (output: Output, input: Input) => unknown } = {},
+  options: {
+    onSuccess?: (output: Output, input: Input) => unknown;
+    onSettled?: () => void;
+  } = {},
 ) {
   return useMutation({
     mutationFn: (input: Input) => sendNow(() => run(input)),

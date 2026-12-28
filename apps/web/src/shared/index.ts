@@ -7,6 +7,7 @@ export { ComingSoon, Page, StandalonePage } from './page';
 export { useAppMutation, useAppQuery, useSecretMutation } from './query';
 export { createQueryClient } from './query-client';
 export { queryKeys } from './query-keys';
+export { focusHeading } from './focus-heading';
 export { Failure, Loading, QueryState } from './query-state';
 export { useFamilyRealtime } from './realtime';
 export { AppFailure, failureCode, unwrap } from './result';

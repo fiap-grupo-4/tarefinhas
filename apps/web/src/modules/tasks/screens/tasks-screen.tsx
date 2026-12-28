@@ -4,8 +4,8 @@ import type { Child, Task } from '@app/domain';
 import { t } from '@app/i18n';
 import { Banner, Button, Dialog, EmptyState, Heading } from '@app/ui-web';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { errorMessage, Page, QueryState, useToast } from '@/shared';
+import { useEffect, useRef, useState } from 'react';
+import { errorMessage, focusHeading, Page, QueryState, useToast } from '@/shared';
 import { TaskRow } from '../components/task-row';
 import styles from '../components/tasks.module.css';
 import { useTaskActions } from '../view-models/use-task-actions';
@@ -27,6 +27,16 @@ export function TasksScreen() {
   const [filter, setFilter] = useState(ALL);
   const [archiving, setArchiving] = useState<Task>();
   const [syncPending, setSyncPending] = useState<SyncPending[]>([]);
+  // A ref, not the pending state: two presses before the redraw must still send one archive.
+  const archiveSent = useRef(false);
+  const [archived, setArchived] = useState(false);
+
+  // The archived row leaves the list, and the dialog gives back the focus to it: the heading takes it.
+  useEffect(() => {
+    if (!archived || archiving) return;
+    setArchived(false);
+    focusHeading();
+  }, [archived, archiving]);
 
   function openArchive(task: Task) {
     // An error from an earlier archive belongs to that task, not to this dialog.
@@ -35,9 +45,15 @@ export function TasksScreen() {
   }
 
   function archive(task: Task) {
+    if (archiveSent.current) return;
+    archiveSent.current = true;
     actions.archive.mutate(task.id, {
+      onSettled: () => {
+        archiveSent.current = false;
+      },
       onSuccess: (saved) => {
         setArchiving(undefined);
+        setArchived(true);
         toast.show(t('parents.tasks.archivedToast'));
         if (saved.occurrencesPending) {
           setSyncPending((current) => [...current, { taskId: task.id, title: task.title }]);
@@ -111,7 +127,9 @@ export function TasksScreen() {
           variant: 'primary',
           // Busy keeps the focus on the button; the guard in onPress sends nothing on a second press.
           busy: actions.archive.isPending,
-          onPress: () => archiving && !actions.archive.isPending && archive(archiving),
+          onPress: () => {
+            if (archiving) archive(archiving);
+          },
         }}
         secondaryAction={{
           label: t('common.actions.cancel'),

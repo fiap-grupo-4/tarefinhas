@@ -1,13 +1,24 @@
 'use client';
 
 import type { UseCases } from '@app/application/testing';
-import type { Task } from '@app/domain';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AppFailure, failureCode, queryKeys, unwrap, useSession, useUseCases } from '@/shared';
+import { ok, type Task } from '@app/domain';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  AppFailure,
+  failureCode,
+  queryKeys,
+  unwrap,
+  useAppMutation,
+  useSession,
+  useUseCases,
+} from '@/shared';
 import { toGroupRequest, toTaskInput, type TaskFormValues } from '../task-form';
 
-/** What a save left undone. The task itself is always saved when these are listed. */
-export type TaskPending = 'group' | 'occurrences';
+/**
+ * What a save left undone. The task itself is always saved when these are listed. A group whose
+ * answer was lost may or may not exist: 'groupUnconfirmed' says so, where 'group' says it was not made.
+ */
+export type TaskPending = 'group' | 'groupUnconfirmed' | 'occurrences';
 
 export type SaveTaskInput =
   /** `draftId` is stable for the whole draft, so a save sent again can never store a second task. */
@@ -64,24 +75,18 @@ async function writeTask(useCases: UseCases, familyId: string, input: SaveTaskIn
   );
 }
 
-/**
- * Forming the group writes the task again. When that read fails the save has already happened, so
- * the last known version stands and the save is not reported as failed.
- */
-async function versionAfterGroup(
-  useCases: UseCases,
-  taskId: string,
-  known: Pick<SavedTask, 'task' | 'updatedAt'>,
-): Promise<Pick<SavedTask, 'task' | 'updatedAt'>> {
+type TaskVersion = Pick<SavedTask, 'task' | 'updatedAt'>;
+
+/** The task as the server has it now, or nothing when it cannot be read. */
+async function readVersion(useCases: UseCases, taskId: string): Promise<TaskVersion | undefined> {
   const read = await useCases.tasks.getTask.execute({ taskId });
-  return read.success && read.data
-    ? { task: read.data.task, updatedAt: read.data.updatedAt }
-    : known;
+  return read.success ? { task: read.data.task, updatedAt: read.data.updatedAt } : undefined;
 }
 
 /**
  * Saves the task first, then forms its choice group. A failed group does not undo the task, so it
- * is reported as pending instead of thrown: the screen can finish the job without saving twice.
+ * is reported as pending instead of thrown. The task is read again after the group answer: a lost
+ * answer may still have formed it, and then it is not pending.
  */
 async function saveTask(
   useCases: UseCases,
@@ -90,7 +95,7 @@ async function saveTask(
 ): Promise<SaveTaskOutcome> {
   const saved = await writeTask(useCases, familyId, input);
   const pending: TaskPending[] = [];
-  let current: Pick<SavedTask, 'task' | 'updatedAt'> = saved;
+  let current: TaskVersion = saved;
   const group = toGroupRequest(input.form, {
     groupLocked: input.mode === 'edit' && input.groupLocked,
   });
@@ -100,7 +105,10 @@ async function saveTask(
       title: group.title,
       taskIds: [saved.task.id, ...group.taskIds],
     });
-    if (formed.success) current = await versionAfterGroup(useCases, saved.task.id, saved);
+    const version = await readVersion(useCases, saved.task.id);
+    if (formed.success) current = version ?? saved;
+    else if (!version) pending.push('groupUnconfirmed');
+    else if (version.task.choiceGroupId) current = version;
     else pending.push('group');
   }
   if (saved.occurrencesPending) pending.push('occurrences');
@@ -127,31 +135,30 @@ export function useTaskActions() {
   const session = useSession().data;
   const familyId = session?.status === 'GUARDIAN' ? session.familyId : '';
 
-  // Occurrences of the home screens change with any task write.
-  const refresh = () =>
-    Promise.all(
-      [queryKeys.tasks, queryKeys.day, queryKeys.panel].map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey }),
-      ),
-    );
+  // Occurrences of the home screens change with any task write. It is not awaited: a screen that
+  // waits for the refetches looks stuck while the answer is already here.
+  const refresh = () => {
+    for (const queryKey of [queryKeys.tasks, queryKeys.day, queryKeys.panel]) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  };
 
+  // Every command goes through sendNow: offline, it fails at once and sends nothing that could run
+  // later, when the network comes back, for a screen the guardian has already left.
   return {
-    save: useMutation({
-      mutationFn: (input: SaveTaskInput) => saveTask(useCases, familyId, input),
+    save: useAppMutation(
+      async (input: SaveTaskInput) => ok(await saveTask(useCases, familyId, input)),
+      { onSettled: refresh },
+    ),
+    openSaved: useAppMutation(async (taskId: string) => ok(await openSavedTask(useCases, taskId)), {
       onSettled: refresh,
     }),
-    openSaved: useMutation({
-      mutationFn: (taskId: string) => openSavedTask(useCases, taskId),
+    archive: useAppMutation((taskId: string) => useCases.tasks.archiveTask.execute({ taskId }), {
       onSettled: refresh,
     }),
-    archive: useMutation({
-      mutationFn: (taskId: string) => unwrap(useCases.tasks.archiveTask.execute({ taskId })),
-      onSettled: refresh,
-    }),
-    syncOccurrences: useMutation({
-      mutationFn: (taskId: string) =>
-        unwrap(useCases.tasks.syncTaskOccurrences.execute({ taskId })),
-      onSettled: refresh,
-    }),
+    syncOccurrences: useAppMutation(
+      (taskId: string) => useCases.tasks.syncTaskOccurrences.execute({ taskId }),
+      { onSettled: refresh },
+    ),
   };
 }

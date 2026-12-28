@@ -175,20 +175,22 @@ describe('confirmation queue', () => {
     expect(document.activeElement).toBe(notice);
   });
 
-  it('moves the focus to the notice again when a second return is sent', async () => {
-    const { backend } = familyWithSubmissions();
+  it('moves the focus to the notice again when a second return of the same child is sent', async () => {
+    const { backend, tasks, children } = familyWithSubmissions();
+    submit(backend, tasks.tidyRoom, children.lia, { evidencePath: 'lia/room.jpg' });
     const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
-    const returnAndAnnounce = async (task: string, kid: string, name: string) => {
+    const returnAndWait = async (task: string) => {
       await view.user.click(
-        await screen.findByRole('button', { name: t('parents.queue.returnItem', { task, kid }) }),
+        await screen.findByRole('button', { name: t('parents.queue.returnItem', { task, kid: 'Lia' }) }),
       );
-      await view.user.type(screen.getByLabelText(t('parents.queue.returnLabel')), 'Tente de novo');
+      await view.user.type(screen.getByLabelText(t('parents.queue.returnLabel')), 'Refaça com calma');
       await view.user.click(screen.getByRole('button', { name: t('parents.queue.returnSend') }));
-      const notice = await screen.findByText(t('parents.queue.returnedToast', { name }));
-      expect(document.activeElement).toBe(notice);
+      await waitFor(() => expect(screen.queryByText(task)).toBeNull());
     };
-    await returnAndAnnounce('Lição de casa', 'Lia', 'Lia');
-    await returnAndAnnounce('Desenhar', 'Theo', 'Theo');
+    await returnAndWait('Lição de casa');
+    await returnAndWait('Arrumar o quarto');
+    // The second return started from its own button, so the focus was not on the notice before it.
+    expect(document.activeElement).toBe(screen.getByText(t('parents.queue.returnedToast', { name: 'Lia' })));
   });
 
   it('refuses a return longer than the limit beside the field', async () => {

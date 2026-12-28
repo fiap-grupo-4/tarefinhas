@@ -31,7 +31,9 @@ export function PanelScreen() {
   const now = useNow();
   const today = localDay(now);
   const showWeek = (week: string | undefined) =>
-    router.replace(week === undefined || week === startOfWeek(today) ? pathname : `${pathname}?semana=${week}`);
+    router.replace(
+      week === undefined || week === startOfWeek(today) ? pathname : `${pathname}?semana=${week}`,
+    );
   // The week is in the URL, so Back from a day returns to the same week. Without it, the page
   // follows the turn of the week.
   const router = useRouter();

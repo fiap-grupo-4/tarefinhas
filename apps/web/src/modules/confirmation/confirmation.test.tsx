@@ -182,16 +182,23 @@ describe('confirmation queue', () => {
     const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
     const returnAndWait = async (task: string) => {
       await view.user.click(
-        await screen.findByRole('button', { name: t('parents.queue.returnItem', { task, kid: 'Lia' }) }),
+        await screen.findByRole('button', {
+          name: t('parents.queue.returnItem', { task, kid: 'Lia' }),
+        }),
       );
-      await view.user.type(screen.getByLabelText(t('parents.queue.returnLabel')), 'Refaça com calma');
+      await view.user.type(
+        screen.getByLabelText(t('parents.queue.returnLabel')),
+        'Refaça com calma',
+      );
       await view.user.click(screen.getByRole('button', { name: t('parents.queue.returnSend') }));
       await waitFor(() => expect(screen.queryByText(task)).toBeNull());
     };
     await returnAndWait('Lição de casa');
     await returnAndWait('Arrumar o quarto');
     // The second return started from its own button, so the focus was not on the notice before it.
-    expect(document.activeElement).toBe(screen.getByText(t('parents.queue.returnedToast', { name: 'Lia' })));
+    expect(document.activeElement).toBe(
+      screen.getByText(t('parents.queue.returnedToast', { name: 'Lia' })),
+    );
   });
 
   it('says in the notice when a return fails because the task left the queue', async () => {

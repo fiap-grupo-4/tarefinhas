@@ -331,10 +331,18 @@ function singleNoticeFor(
   return undefined;
 }
 
-const LEFT_QUEUE_CODES = new Set(['INVALID_TRANSITION', 'OCCURRENCE_ALREADY_APPROVED', 'NOT_FOUND']);
+const LEFT_QUEUE_CODES = new Set([
+  'INVALID_TRANSITION',
+  'OCCURRENCE_ALREADY_APPROVED',
+  'NOT_FOUND',
+]);
 
 /** A failure of a row that left the queue: the notice names it, and says so when the outcome is unknown. */
-function leftQueueNotice(cause: unknown, items: ConfirmationQueueItem[], occurrenceId: string): Notice {
+function leftQueueNotice(
+  cause: unknown,
+  items: ConfirmationQueueItem[],
+  occurrenceId: string,
+): Notice {
   const task = items.find((entry) => entry.occurrenceId === occurrenceId)?.title ?? '';
   return isUnknownOutcome(cause)
     ? { text: t('parents.queue.leftQueueUnknown', { task }), warning: true }

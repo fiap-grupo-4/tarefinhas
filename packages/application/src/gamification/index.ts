@@ -1,5 +1,5 @@
 import { ok, skillProgressFor, type SkillProgress } from '@app/domain';
-import type { UseCase } from '../shared';
+import type { AppResult, UseCase } from '../shared';
 
 export interface ProgressSnapshot {
   balance: number;
@@ -9,11 +9,11 @@ export interface ProgressSnapshot {
 }
 
 export interface ProgressQuery {
-  progress(childId: string): Promise<ProgressSnapshot>;
+  progress(childId: string): Promise<AppResult<ProgressSnapshot>>;
   statement(
     childId: string,
     limit: number,
-  ): Promise<{ amount: number; reason: string; createdAt: string }[]>;
+  ): Promise<AppResult<{ amount: number; reason: string; createdAt: string }[]>>;
 }
 
 export interface ProgressView {
@@ -27,7 +27,9 @@ export class GetProgress implements UseCase<{ childId: string }, ProgressView> {
   constructor(private readonly progress: ProgressQuery) {}
 
   async execute(input: { childId: string }) {
-    const snapshot = await this.progress.progress(input.childId);
+    const read = await this.progress.progress(input.childId);
+    if (!read.success) return read;
+    const snapshot = read.data;
     return ok({
       ...snapshot,
       skills: snapshot.skills.map((skill) => ({
@@ -46,6 +48,6 @@ export class GetPointsStatement implements UseCase<
   constructor(private readonly progress: ProgressQuery) {}
 
   async execute(input: { childId: string; limit?: number }) {
-    return ok(await this.progress.statement(input.childId, input.limit ?? 50));
+    return this.progress.statement(input.childId, input.limit ?? 50);
   }
 }

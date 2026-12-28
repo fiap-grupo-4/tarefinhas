@@ -1,5 +1,5 @@
-import { ok, type HelpAnswer, type HelpRequestStatus } from '@app/domain';
-import type { AppResult, IdempotencyKeyFactory, UseCase } from '../shared';
+import { fail, type HelpAnswer, type HelpRequestStatus } from '@app/domain';
+import { appError, type AppResult, type IdempotencyKeyFactory, type UseCase } from '../shared';
 
 export interface HelpRequestSummary {
   id: string;
@@ -9,6 +9,18 @@ export interface HelpRequestSummary {
   taskTitle: string;
   status: HelpRequestStatus;
   createdAt: string;
+}
+
+/** `day` is the day of the occurrence the child asked help with. */
+export interface DayHelpRequest extends HelpRequestSummary {
+  day: string;
+}
+
+export interface HelpRequestRange {
+  childId: string;
+  /** Inclusive, YYYY-MM-DD. */
+  from: string;
+  to: string;
 }
 
 export interface HelpGateway {
@@ -21,7 +33,9 @@ export interface HelpGateway {
     answer: HelpAnswer,
     idempotencyKey: string,
   ): Promise<AppResult<{ helpRequestId: string; status: HelpRequestStatus }>>;
-  listActive(): Promise<HelpRequestSummary[]>;
+  listActive(): Promise<AppResult<HelpRequestSummary[]>>;
+  /** Every request, whatever its status, ordered by day and then creation. */
+  listByDay(range: HelpRequestRange): Promise<AppResult<DayHelpRequest[]>>;
 }
 
 export class RequestHelp implements UseCase<
@@ -50,6 +64,22 @@ export class ListOpenHelpRequests implements UseCase<void, HelpRequestSummary[]>
   constructor(private readonly help: HelpGateway) {}
 
   async execute() {
-    return ok(await this.help.listActive());
+    return this.help.listActive();
+  }
+}
+
+function isIsoDate(value: string): boolean {
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
+export class ListHelpRequestsByDay implements UseCase<HelpRequestRange, DayHelpRequest[]> {
+  constructor(private readonly help: HelpGateway) {}
+
+  async execute(input: HelpRequestRange) {
+    if (!isIsoDate(input.from) || !isIsoDate(input.to) || input.from > input.to) {
+      return fail(appError('INVALID_DATE_RANGE', 'The date range is invalid'));
+    }
+    return this.help.listByDay(input);
   }
 }

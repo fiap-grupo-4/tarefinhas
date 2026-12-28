@@ -18,9 +18,9 @@ import {
 } from '../shared';
 
 export interface RewardRepository {
-  list(options?: { includeArchived?: boolean }): Promise<Reward[]>;
-  get(id: string): Promise<Reward | undefined>;
-  save(reward: Reward): Promise<void>;
+  list(options?: { includeArchived?: boolean }): Promise<AppResult<Reward[]>>;
+  get(id: string): Promise<AppResult<Reward | undefined>>;
+  save(reward: Reward): Promise<AppResult<void>>;
 }
 
 export interface RedemptionSummary {
@@ -44,11 +44,11 @@ export interface RedemptionGateway {
   request(rewardId: string, idempotencyKey: string): Promise<AppResult<RedemptionResult>>;
   deliver(redemptionId: string, idempotencyKey: string): Promise<AppResult<RedemptionResult>>;
   cancel(redemptionId: string, idempotencyKey: string): Promise<AppResult<RedemptionResult>>;
-  list(options: { status?: RedemptionStatus | undefined }): Promise<RedemptionSummary[]>;
+  list(options: { status?: RedemptionStatus | undefined }): Promise<AppResult<RedemptionSummary[]>>;
 }
 
 export interface BalanceQuery {
-  balance(childId: string): Promise<number>;
+  balance(childId: string): Promise<AppResult<number>>;
 }
 
 type RewardInput = Pick<Reward, 'title' | 'icon' | 'cost'>;
@@ -65,8 +65,9 @@ export class CreateReward implements UseCase<{ familyId: string; reward: RewardI
         archived: false,
       }),
     );
-    if (reward.success) await this.deps.rewards.save(reward.data);
-    return reward;
+    if (!reward.success) return reward;
+    const saved = await this.deps.rewards.save(reward.data);
+    return saved.success ? reward : saved;
   }
 }
 
@@ -77,11 +78,13 @@ export class UpdateReward implements UseCase<
   constructor(private readonly rewards: RewardRepository) {}
 
   async execute(input: { rewardId: string; changes: Partial<RewardInput> }) {
-    const current = await this.rewards.get(input.rewardId);
-    if (!current) return fail(appError('NOT_FOUND', 'Experience not found'));
-    const reward = fromDomain(updateReward(current, input.changes));
-    if (reward.success) await this.rewards.save(reward.data);
-    return reward;
+    const found = await this.rewards.get(input.rewardId);
+    if (!found.success) return found;
+    if (!found.data) return fail(appError('NOT_FOUND', 'Experience not found'));
+    const reward = fromDomain(updateReward(found.data, input.changes));
+    if (!reward.success) return reward;
+    const saved = await this.rewards.save(reward.data);
+    return saved.success ? reward : saved;
   }
 }
 
@@ -89,11 +92,12 @@ export class ArchiveReward implements UseCase<{ rewardId: string }, Reward> {
   constructor(private readonly rewards: RewardRepository) {}
 
   async execute(input: { rewardId: string }) {
-    const current = await this.rewards.get(input.rewardId);
-    if (!current) return fail(appError('NOT_FOUND', 'Experience not found'));
-    const archived = archiveReward(current);
-    await this.rewards.save(archived);
-    return ok(archived);
+    const found = await this.rewards.get(input.rewardId);
+    if (!found.success) return found;
+    if (!found.data) return fail(appError('NOT_FOUND', 'Experience not found'));
+    const archived = archiveReward(found.data);
+    const saved = await this.rewards.save(archived);
+    return saved.success ? ok(archived) : saved;
   }
 }
 
@@ -112,10 +116,13 @@ export class ListRewards implements UseCase<
     const rewards = await this.deps.rewards.list({
       includeArchived: input.includeArchived ?? false,
     });
-    const balance = input.childId ? await this.deps.balances.balance(input.childId) : undefined;
+    if (!rewards.success) return rewards;
+    const read = input.childId ? await this.deps.balances.balance(input.childId) : undefined;
+    if (read && !read.success) return read;
+    const balance = read?.data;
     return ok({
       ...(balance === undefined ? {} : { balance }),
-      items: rewards.map((reward) => {
+      items: rewards.data.map((reward) => {
         const pointsMissing = balance === undefined ? 0 : pointsMissingFor(reward, balance);
         return { ...reward, pointsMissing, affordable: pointsMissing === 0 };
       }),
@@ -137,10 +144,14 @@ export class RequestRedemption implements UseCase<
   ) {}
 
   async execute(input: { childId: string; rewardId: string }) {
-    const reward = await this.deps.rewards.get(input.rewardId);
+    const found = await this.deps.rewards.get(input.rewardId);
+    if (!found.success) return found;
+    const reward = found.data;
     if (!reward || reward.archived)
       return fail(appError('REWARD_ARCHIVED', 'This experience is no longer available'));
-    const missing = pointsMissingFor(reward, await this.deps.balances.balance(input.childId));
+    const balance = await this.deps.balances.balance(input.childId);
+    if (!balance.success) return balance;
+    const missing = pointsMissingFor(reward, balance.data);
     if (missing > 0) {
       return fail(
         appError('INSUFFICIENT_BALANCE', 'Balance is not enough for this redemption', { missing }),
@@ -174,6 +185,6 @@ export class ListPendingRedemptions implements UseCase<void, RedemptionSummary[]
   constructor(private readonly redemptions: RedemptionGateway) {}
 
   async execute() {
-    return ok(await this.redemptions.list({ status: 'REQUESTED' }));
+    return this.redemptions.list({ status: 'REQUESTED' });
   }
 }

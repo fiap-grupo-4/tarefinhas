@@ -637,14 +637,14 @@ isOneToOne: false
                   ]
                 },"preferences": {
                   Row: {
-                    "child_id": string | null,"complexity": string,"contrast": string,"family_id": string,"font_family": string,"font_level": number,"guardian_id": string | null,"id": string,"reduced_motion": boolean,"sounds": boolean,"theme": string,"updated_at": string
+                    "child_id": string | null,"complexity": string,"contrast": string,"default_support": string,"family_id": string,"font_family": string,"font_level": number,"guardian_id": string | null,"hide_clock": boolean,"id": string,"quiet_hours_end": string | null,"quiet_hours_start": string | null,"read_aloud": boolean,"reduced_motion": boolean,"sounds": boolean,"theme": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "child_id"?: string | null,"complexity"?: string,"contrast"?: string,"family_id": string,"font_family"?: string,"font_level"?: number,"guardian_id"?: string | null,"id"?: string,"reduced_motion"?: boolean,"sounds"?: boolean,"theme"?: string,"updated_at"?: string
+                    "child_id"?: string | null,"complexity"?: string,"contrast"?: string,"default_support"?: string,"family_id": string,"font_family"?: string,"font_level"?: number,"guardian_id"?: string | null,"hide_clock"?: boolean,"id"?: string,"quiet_hours_end"?: string | null,"quiet_hours_start"?: string | null,"read_aloud"?: boolean,"reduced_motion"?: boolean,"sounds"?: boolean,"theme"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "child_id"?: string | null,"complexity"?: string,"contrast"?: string,"family_id"?: string,"font_family"?: string,"font_level"?: number,"guardian_id"?: string | null,"id"?: string,"reduced_motion"?: boolean,"sounds"?: boolean,"theme"?: string,"updated_at"?: string
+                    "child_id"?: string | null,"complexity"?: string,"contrast"?: string,"default_support"?: string,"family_id"?: string,"font_family"?: string,"font_level"?: number,"guardian_id"?: string | null,"hide_clock"?: boolean,"id"?: string,"quiet_hours_end"?: string | null,"quiet_hours_start"?: string | null,"read_aloud"?: boolean,"reduced_motion"?: boolean,"sounds"?: boolean,"theme"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -835,14 +835,14 @@ isOneToOne: false
                   ]
                 },"task": {
                   Row: {
-                    "archived": boolean,"category_id": string,"choice_group_id": string | null,"confirmation_level": string,"created_at": string,"family_id": string,"free_order": boolean,"icon": string,"id": string,"period": string | null,"points": number,"recurrence": NonNullable<Json>,"scheduled_time": string | null,"school_event_id": string | null,"timer_minutes": number | null,"title": string,"updated_at": string
+                    "archived": boolean,"category_id": string,"choice_group_id": string | null,"confirmation_level": string,"created_at": string,"family_id": string,"free_order": boolean,"icon": string,"id": string,"period": string | null,"points": number,"recurrence": NonNullable<Json>,"scheduled_time": string | null,"school_event_id": string | null,"support_level": string,"timer_minutes": number | null,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived"?: boolean,"category_id": string,"choice_group_id"?: string | null,"confirmation_level": string,"created_at"?: string,"family_id": string,"free_order"?: boolean,"icon": string,"id"?: string,"period"?: string | null,"points": number,"recurrence": NonNullable<Json>,"scheduled_time"?: string | null,"school_event_id"?: string | null,"timer_minutes"?: number | null,"title": string,"updated_at"?: string
+                    "archived"?: boolean,"category_id": string,"choice_group_id"?: string | null,"confirmation_level": string,"created_at"?: string,"family_id": string,"free_order"?: boolean,"icon": string,"id"?: string,"period"?: string | null,"points": number,"recurrence": NonNullable<Json>,"scheduled_time"?: string | null,"school_event_id"?: string | null,"support_level"?: string,"timer_minutes"?: number | null,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "archived"?: boolean,"category_id"?: string,"choice_group_id"?: string | null,"confirmation_level"?: string,"created_at"?: string,"family_id"?: string,"free_order"?: boolean,"icon"?: string,"id"?: string,"period"?: string | null,"points"?: number,"recurrence"?: NonNullable<Json>,"scheduled_time"?: string | null,"school_event_id"?: string | null,"timer_minutes"?: number | null,"title"?: string,"updated_at"?: string
+                    "archived"?: boolean,"category_id"?: string,"choice_group_id"?: string | null,"confirmation_level"?: string,"created_at"?: string,"family_id"?: string,"free_order"?: boolean,"icon"?: string,"id"?: string,"period"?: string | null,"points"?: number,"recurrence"?: NonNullable<Json>,"scheduled_time"?: string | null,"school_event_id"?: string | null,"support_level"?: string,"timer_minutes"?: number | null,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1006,7 +1006,7 @@ isOneToOne: false
                   ]
                 },"my_day": {
                   Row: {
-                    "child_id": string | null,"choice_group_id": string | null,"confirmation_level": string | null,"current_step": number | null,"day": string | null,"family_id": string | null,"free_order": boolean | null,"icon": string | null,"id": string | null,"item_type": string | null,"period": string | null,"points": number | null,"position": number | null,"scheduled_time": string | null,"school_event_type": string | null,"status": string | null,"step_count": number | null,"task_id": string | null,"timer_minutes": number | null,"title": string | null
+                    "child_id": string | null,"choice_group_id": string | null,"confirmation_level": string | null,"current_step": number | null,"day": string | null,"family_id": string | null,"free_order": boolean | null,"icon": string | null,"id": string | null,"item_type": string | null,"period": string | null,"points": number | null,"position": number | null,"scheduled_time": string | null,"school_event_type": string | null,"status": string | null,"step_count": number | null,"support_level": string | null,"task_id": string | null,"timer_minutes": number | null,"title": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1047,11 +1047,17 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "create_family":
+            "create_choice_group":
+{ Args: { "p_id": string,"p_task_ids": (string)[],"p_title": string }; Returns: undefined
+                           },
+"create_family":
 { Args: { "p_display_name": string,"p_family_name": string }; Returns: string
                            },
 "current_child_id":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"current_family_has_pin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "current_family_id":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -1070,6 +1076,9 @@ isOneToOne: false
                            },
 "period_for":
 { Args: { "p_period": string,"p_time": string }; Returns: string
+                           },
+"save_task":
+{ Args: { "p_child_ids": (string)[],"p_expected_updated_at"?: string,"p_steps": Json,"p_task": Json }; Returns: string
                            }
           }
           Enums: {

@@ -66,7 +66,12 @@ export function createApplication(
   const { uow } = ports;
 
   const gamification = createGamificationUseCases(uow.read.gamification);
-  const alerts = createAlertsUseCases({ repository: uow.read.alerts, push: ports.push, clock });
+  const alerts = createAlertsUseCases({
+    repository: uow.read.alerts,
+    push: ports.push,
+    clock,
+    onError: (error, context) => ports.onEventError?.(error, context),
+  });
   const useCases = {
     account: createAccountUseCases({
       uow,

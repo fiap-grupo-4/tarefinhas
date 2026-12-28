@@ -1,6 +1,6 @@
 import type { ChildRepository } from '@app/application';
-import type { Child } from '@app/domain';
-import type { DbClient } from '../supabase';
+import { fail, ok, type Child } from '@app/domain';
+import { remoteError, writtenResult, type DbClient } from '../supabase';
 
 type Row = {
   id: string;
@@ -28,23 +28,32 @@ export class SupabaseChildRepository implements ChildRepository {
   async list(options?: { includeArchived?: boolean }) {
     let query = this.supabase.from('child').select('*').order('nickname');
     if (!options?.includeArchived) query = query.eq('archived', false);
-    const { data } = await query;
-    return (data ?? []).map(toChild);
+    const { data, error } = await query;
+    return error ? fail(remoteError(error)) : ok((data ?? []).map(toChild));
   }
 
   async get(id: string) {
-    const { data } = await this.supabase.from('child').select('*').eq('id', id).maybeSingle();
-    return data ? toChild(data) : undefined;
+    const { data, error } = await this.supabase
+      .from('child')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    return error ? fail(remoteError(error)) : ok(data ? toChild(data) : undefined);
   }
 
   async save(child: Child) {
-    await this.supabase.from('child').upsert({
-      id: child.id,
-      family_id: child.familyId,
-      nickname: child.nickname,
-      avatar: child.avatar,
-      school_stage: child.schoolStage,
-      archived: child.archived,
-    });
+    return writtenResult(
+      await this.supabase
+        .from('child')
+        .upsert({
+          id: child.id,
+          family_id: child.familyId,
+          nickname: child.nickname,
+          avatar: child.avatar,
+          school_stage: child.schoolStage,
+          archived: child.archived,
+        })
+        .select('id'),
+    );
   }
 }

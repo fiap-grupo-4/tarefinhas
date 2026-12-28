@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(55);
+select plan(106);
 
 -- Fixture: two families, a guardian each, a paired device for child A1 and an outsider account.
 
@@ -210,6 +210,351 @@ set local request.jwt.claims = '{"sub":"44444444-4444-4444-4444-444444444444","r
 
 select is((select count(*) from public.child)::int, 0, 'outsider sees no children');
 select isnt(public.create_family('New family', 'Carla'), null, 'registered users can create a family');
+
+-- Support options, quiet hours, digest time, support level and choice groups.
+
+reset role;
+
+insert into auth.users (id, email, aud, role) values
+  ('55555555-5555-5555-5555-555555555555', 'guardian-a2@test.dev', 'authenticated', 'authenticated');
+insert into public.guardian (id, family_id, auth_user_id, display_name, digest_time) values
+  ('aaaaaaaa-1111-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000000', '55555555-5555-5555-5555-555555555555', 'Alex', '07:00');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+
+select isnt_empty(
+  $$update public.preferences
+    set read_aloud = true, hide_clock = true, default_support = 'TASK_ONLY',
+        quiet_hours_start = '21:00', quiet_hours_end = '07:00'
+    where child_id = 'aaaaaaaa-2222-0000-0000-000000000001' returning id$$,
+  'guardian sets the support options and quiet hours of a family profile'
+);
+select throws_ok(
+  $$update public.preferences set quiet_hours_end = null where child_id = 'aaaaaaaa-2222-0000-0000-000000000001'$$,
+  '23514', null, 'quiet hours need both ends'
+);
+select throws_ok(
+  $$update public.preferences set default_support = 'NONE' where child_id = 'aaaaaaaa-2222-0000-0000-000000000001'$$,
+  '23514', null, 'unknown support options are rejected'
+);
+select isnt_empty(
+  $$update public.task set support_level = 'MILESTONES'
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001' returning id$$,
+  'guardian sets the support level of a family task'
+);
+select is(
+  (select support_level from public.my_day where id = 'aaaaaaaa-5555-0000-0000-000000000001'),
+  'MILESTONES', 'my_day exposes the support level'
+);
+select lives_ok(
+  $$select public.create_choice_group('aaaaaaaa-7777-0000-0000-000000000001', 'Pick one',
+    array['aaaaaaaa-4444-0000-0000-000000000001', 'aaaaaaaa-4444-0000-0000-000000000002']::uuid[])$$,
+  'guardian creates a choice group with family tasks'
+);
+
+set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
+
+select throws_ok(
+  $$select public.create_choice_group(gen_random_uuid(), 'Steal',
+    array['aaaaaaaa-4444-0000-0000-000000000001', 'bbbbbbbb-4444-0000-0000-000000000001']::uuid[])$$,
+  '22023', null, 'tasks of another family cannot join a choice group'
+);
+select is(
+  (select count(*) from public.choice_group)::int, 0,
+  'guardian B sees no choice group: none of family A, none left by the rejected call'
+);
+
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated","is_anonymous":true}';
+
+select throws_ok(
+  $$select public.create_choice_group(gen_random_uuid(), 'Mine',
+    array['aaaaaaaa-4444-0000-0000-000000000001', 'aaaaaaaa-4444-0000-0000-000000000002']::uuid[])$$,
+  '42501', null, 'child cannot create choice groups'
+);
+
+set local role anon;
+select throws_ok(
+  $$select public.create_choice_group(gen_random_uuid(), 'Anon', array[]::uuid[])$$,
+  '42501', null, 'visitors cannot call the choice group function'
+);
+set local role authenticated;
+
+-- Saving a task with its steps and assignments.
+
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+
+create temporary table saved_task as
+select to_jsonb(t) || '{"title":"Saved"}'::jsonb as task from public.task t
+where t.id = 'aaaaaaaa-4444-0000-0000-000000000001';
+grant select on saved_task to authenticated, anon;
+
+select lives_ok(
+  $$select public.save_task(
+    (select task from saved_task),
+    '[{"id":"aaaaaaaa-8888-0000-0000-000000000001","position":1,"text":"First"}]'::jsonb,
+    array['aaaaaaaa-2222-0000-0000-000000000001']::uuid[],
+    (select updated_at from public.task where id = 'aaaaaaaa-4444-0000-0000-000000000001'))$$,
+  'guardian saves a task with steps and assignments'
+);
+select throws_ok(
+  $$select public.save_task(
+    (select task || '{"title":"Broken"}'::jsonb from saved_task), '[]'::jsonb,
+    array['bbbbbbbb-2222-0000-0000-000000000001']::uuid[],
+    (select updated_at from public.task where id = 'aaaaaaaa-4444-0000-0000-000000000001'))$$,
+  '42501', null, 'a child of another family cannot be assigned'
+);
+select is(
+  (select title || ':' || (select count(*) from public.task_step s where s.task_id = t.id)
+   from public.task t where t.id = 'aaaaaaaa-4444-0000-0000-000000000001'),
+  'Saved:1', 'a rejected save keeps the task and its steps'
+);
+select throws_ok(
+  $$select public.save_task((select task from saved_task), '[]'::jsonb,
+    array['aaaaaaaa-2222-0000-0000-000000000001']::uuid[])$$,
+  'PT409', null, 'saving an existing id without its version is a conflict'
+);
+select throws_ok(
+  $$select public.save_task((select task from saved_task), '[]'::jsonb,
+    array['aaaaaaaa-2222-0000-0000-000000000001']::uuid[], '2000-01-01T00:00:00Z')$$,
+  'PT409', null, 'saving over an outdated version is a conflict'
+);
+select lives_ok(
+  $$select public.save_task((select task from saved_task), '[{"id":"aaaaaaaa-8888-0000-0000-000000000001","position":1,"text":"First"}]'::jsonb,
+    array['aaaaaaaa-2222-0000-0000-000000000001']::uuid[],
+    (select updated_at from public.task where id = 'aaaaaaaa-4444-0000-0000-000000000001'))$$,
+  'saving over the current version succeeds'
+);
+
+set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
+select throws_ok(
+  $$select public.save_task((select task from saved_task), '[]'::jsonb, array[]::uuid[])$$,
+  '42501', null, 'another family cannot save the task'
+);
+
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated","is_anonymous":true}';
+select throws_ok(
+  $$select public.save_task((select task from saved_task), '[]'::jsonb, array[]::uuid[])$$,
+  '42501', null, 'child cannot save tasks'
+);
+
+set local role anon;
+select throws_ok(
+  $$select public.save_task('{}'::jsonb, '[]'::jsonb, array[]::uuid[])$$,
+  '42501', null, 'visitors cannot call the task function'
+);
+set local role authenticated;
+
+-- References from a task or an assignment stay inside the family.
+
+reset role;
+
+insert into public.category (id, family_id, skill_id, name, icon)
+select 'bbbbbbbb-9999-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000000', id, 'Family B only', 'star'
+from public.skill limit 1;
+insert into public.category (id, family_id, skill_id, name, icon)
+select 'aaaaaaaa-9999-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000000', id, 'Family A only', 'star'
+from public.skill limit 1;
+insert into public.choice_group (id, family_id, title) values
+  ('bbbbbbbb-7777-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000000', 'Family B group');
+insert into public.school_event (id, family_id, child_id, type, title, day) values
+  ('bbbbbbbb-6666-0000-0000-000000000009', 'bbbbbbbb-0000-0000-0000-000000000000', 'bbbbbbbb-2222-0000-0000-000000000001', 'EXAM', 'B exam', current_date),
+  ('aaaaaaaa-6666-0000-0000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-2222-0000-0000-000000000001', 'EXAM', 'A exam', current_date);
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+
+select throws_ok(
+  $$update public.task set category_id = 'bbbbbbbb-9999-0000-0000-000000000001'
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001'$$,
+  '23503', null, 'a task cannot use a category of another family'
+);
+select throws_ok(
+  $$update public.task set choice_group_id = 'bbbbbbbb-7777-0000-0000-000000000001'
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001'$$,
+  '23503', null, 'a task cannot join a choice group of another family'
+);
+select throws_ok(
+  $$update public.task set school_event_id = 'bbbbbbbb-6666-0000-0000-000000000009'
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001'$$,
+  '23503', null, 'a task cannot point at a school event of another family'
+);
+select throws_ok(
+  $$insert into public.task (family_id, category_id, title, icon, recurrence, period, confirmation_level, points)
+    values ('aaaaaaaa-0000-0000-0000-000000000000', 'bbbbbbbb-9999-0000-0000-000000000001', 'X', 'x',
+      '{"type":"DAILY"}', 'MORNING', 'TRUST', 1)$$,
+  '23503', null, 'nor be created with a category of another family'
+);
+select isnt_empty(
+  $$update public.task set category_id = 'aaaaaaaa-9999-0000-0000-000000000001',
+      school_event_id = 'aaaaaaaa-6666-0000-0000-000000000009'
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001' returning id$$,
+  'family references are accepted'
+);
+select isnt_empty(
+  $$update public.task set category_id = (select id from public.category where family_id is null limit 1),
+      choice_group_id = null, school_event_id = null
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001' returning id$$,
+  'shared categories and empty references are accepted'
+);
+select throws_ok(
+  $$insert into public.task_assignment (task_id, child_id, family_id)
+    values ('aaaaaaaa-4444-0000-0000-000000000001', 'bbbbbbbb-2222-0000-0000-000000000001',
+      'aaaaaaaa-0000-0000-0000-000000000000')$$,
+  '42501', null, 'a child of another family cannot be assigned by insert'
+);
+select throws_ok(
+  $$update public.task_assignment set child_id = 'bbbbbbbb-2222-0000-0000-000000000001'
+    where task_id = 'aaaaaaaa-4444-0000-0000-000000000001'$$,
+  '42501', null, 'nor by update'
+);
+
+-- Digest hour, invoker reference checks and the child's read marks.
+
+reset role;
+insert into public.notification (id, family_id, child_id, kind, payload) values
+  ('aaaaaaaa-7777-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-2222-0000-0000-000000000001', 'HELP_ANSWERED', '{}'),
+  ('aaaaaaaa-7777-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-2222-0000-0000-000000000002', 'HELP_ANSWERED', '{}');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+
+select throws_ok(
+  $$update public.guardian set digest_time = '08:30' where id = 'aaaaaaaa-1111-0000-0000-000000000000'$$,
+  '23514', null, 'digest time is a full hour'
+);
+select is(
+  (select prosecdef from pg_catalog.pg_proc where oid = 'public.check_task_family_references()'::regprocedure),
+  false, 'the reference check runs with the caller privileges'
+);
+
+-- Whether the family has a PIN (RN-07), never its hash.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+select is(public.current_family_has_pin(), true, 'guardian learns that the family has a PIN');
+reset role;
+update public.family set guardian_pin_hash = null where id = 'bbbbbbbb-0000-0000-0000-000000000000';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
+select is(public.current_family_has_pin(), false, 'the answer is about the own family only');
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated","is_anonymous":true}';
+select is(public.current_family_has_pin(), null, 'a child device learns nothing about the PIN');
+set local role anon;
+select throws_ok(
+  $$select public.current_family_has_pin()$$, '42501', null, 'visitors cannot ask about a PIN'
+);
+set local role authenticated;
+
+set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
+-- Same answer whether or not family A owns the referenced row.
+select throws_ok(
+  $$insert into public.task (family_id, category_id, title, icon, recurrence, period, confirmation_level, points)
+    values ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-9999-0000-0000-000000000001', 'X', 'x',
+      '{"type":"DAILY"}', 'MORNING', 'TRUST', 1)$$,
+  '42501', null, 'writing into another family is refused before its references are looked at'
+);
+select throws_ok(
+  $$insert into public.task (family_id, category_id, title, icon, recurrence, period, confirmation_level, points)
+    values ('aaaaaaaa-0000-0000-0000-000000000000', gen_random_uuid(), 'X', 'x',
+      '{"type":"DAILY"}', 'MORNING', 'TRUST', 1)$$,
+  '42501', null, 'whether or not the referenced row exists'
+);
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated","is_anonymous":true}';
+select isnt_empty(
+  $$update public.notification set read_at = now() where id = 'aaaaaaaa-7777-0000-0000-000000000001' returning id$$,
+  'child marks the own notification as read'
+);
+select is_empty(
+  $$update public.notification set read_at = now() where id <> 'aaaaaaaa-7777-0000-0000-000000000001' returning id$$,
+  'child cannot mark notifications of others'
+);
+select throws_ok(
+  $$update public.notification set payload = '{}' where id = 'aaaaaaaa-7777-0000-0000-000000000001'$$,
+  '42501', null, 'child changes nothing but the read mark'
+);
+
+-- Characterisation of rules that already existed before these changes. They record behaviour the
+-- new columns and functions rely on; none of them is evidence that a change of this branch works.
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+
+select isnt_empty(
+  $$update public.preferences set quiet_hours_start = '22:00', quiet_hours_end = '06:00'
+    where guardian_id = 'aaaaaaaa-1111-0000-0000-000000000002' returning id$$,
+  'preferences are editable by every guardian of the same family (RN-52)'
+);
+select isnt_empty(
+  $$update public.guardian set digest_time = '18:00'
+    where id = 'aaaaaaaa-1111-0000-0000-000000000000' returning id$$,
+  'guardian sets the own digest time'
+);
+select is_empty(
+  $$update public.guardian set digest_time = '18:00'
+    where id = 'aaaaaaaa-1111-0000-0000-000000000002' returning id$$,
+  'guardian cannot change the digest time of another guardian of the family'
+);
+select is_empty(
+  $$update public.guardian set digest_time = '18:00'
+    where id = 'bbbbbbbb-1111-0000-0000-000000000000' returning id$$,
+  'guardian cannot change the digest time of another family'
+);
+select throws_ok(
+  $$update public.guardian set family_id = 'bbbbbbbb-0000-0000-0000-000000000000'$$,
+  '42501', null, 'guardian cannot move to another family'
+);
+select throws_ok(
+  $$update public.guardian set auth_user_id = '44444444-4444-4444-4444-444444444444'$$,
+  '42501', null, 'guardian cannot reassign the account'
+);
+
+set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
+
+select is_empty(
+  $$update public.preferences set read_aloud = false, quiet_hours_start = null, quiet_hours_end = null
+    where family_id = 'aaaaaaaa-0000-0000-0000-000000000000' returning id$$,
+  'other family support options cannot be changed'
+);
+select is_empty(
+  $$update public.task set support_level = 'FULL'
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001' returning id$$,
+  'other family support levels cannot be changed'
+);
+
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated","is_anonymous":true}';
+
+select is_empty(
+  $$update public.preferences set read_aloud = false returning id$$,
+  'child cannot change the support options'
+);
+select is_empty(
+  $$update public.task set support_level = 'FULL' returning id$$,
+  'child cannot change the support level'
+);
+select is_empty(
+  $$update public.guardian set digest_time = null returning id$$,
+  'child cannot change digest times'
+);
+
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+update public.task set school_event_id = 'aaaaaaaa-6666-0000-0000-000000000009'
+where id = 'aaaaaaaa-4444-0000-0000-000000000001';
+delete from public.school_event where id = 'aaaaaaaa-6666-0000-0000-000000000009';
+select is(
+  (select school_event_id from public.task where id = 'aaaaaaaa-4444-0000-0000-000000000001'),
+  null, 'deleting a referenced school event clears the task reference'
+);
+
+set local role service_role;
+select lives_ok(
+  $$update public.task set category_id = (select id from public.category where family_id is null limit 1)
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001'$$,
+  'the service role passes the reference check'
+);
 
 -- History is append-only and the revoked device loses access.
 

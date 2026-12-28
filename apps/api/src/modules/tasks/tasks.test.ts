@@ -327,6 +327,7 @@ describe('Task occurrence sync (RN-12 to RN-14)', () => {
       task: {
         id: ids.task,
         familyId: ids.familyA,
+        supportLevel: 'FULL',
         categoryId: ids.skill,
         title: 'Ler um livro',
         icon: 'book',

@@ -64,6 +64,38 @@ Políticas por tabela:
 | `points_ledger`, `approval_log`, `redemption`, `help_request`, `child_skill`, `child_achievement` | Lê | Lê os próprios |
 | `invite`, `pairing_code`, `push_token` | Sem acesso direto | Sem acesso direto |
 
+No `guardian`, a edição é limitada à própria linha e às colunas `display_name` e `digest_time`.
+
+A criação de grupo de escolha usa a função `create_choice_group`, que grava o grupo e associa as 2 ou 3 tarefas numa única transação, com os privilégios de quem chama (o RLS decide). Tarefa de outra família, arquivada ou já agrupada cancela tudo.
+
+A tarefa é salva junto com etapas e atribuições pela função `save_task`, numa única transação e com os privilégios de quem chama. Cada tarefa carrega a versão lida (`updatedAt`): gravar sobre uma versão antiga falha com `CONFLICT`, e por isso a edição de um responsável não apaga a de outro nem o grupo de escolha (RN-23). Se a tarefa foi salva e a sincronização das ocorrências falhou, o resultado vem com `occurrencesPending`, e `syncTaskOccurrences` repete só a sincronização.
+
+Um gatilho em `task` impede que categoria, grupo de escolha ou evento escolar apontem para outra família (chaves estrangeiras não passam pelo RLS). Ele roda depois do RLS e com os privilégios de quem chama. Linhas gravadas antes dele não são revistas; a consulta abaixo, somente leitura, lista as que apontam para outra família:
+
+```sql
+select t.id, t.family_id,
+  coalesce(c.family_id <> t.family_id, false) as foreign_category,
+  coalesce(g.family_id <> t.family_id, false) as foreign_choice_group,
+  coalesce(e.family_id <> t.family_id, false) as foreign_school_event
+from public.task t
+join public.category c on c.id = t.category_id
+left join public.choice_group g on g.id = t.choice_group_id
+left join public.school_event e on e.id = t.school_event_id
+where c.family_id <> t.family_id
+   or g.family_id <> t.family_id
+   or e.family_id <> t.family_id;
+```
+
+Os adaptadores de `packages/infrastructure` devolvem `AppResult`: erro de leitura ou gravação chega à interface, e gravação que não alcança nenhuma linha (RLS) falha com `NOT_FOUND`.
+
+Recuperação de senha usa PKCE: o link do e-mail volta para o `redirectTo` com um código de uso único (`?code=`), que só o aparelho que pediu consegue trocar por sessão. Tokens na URL não são aceitos. O app entrega a URL a `openRecoverySession` e a sessão fica como `PASSWORD_RECOVERY` até `updatePassword`. Aberto em outro navegador ou aparelho, o erro é `RECOVERY_LINK_OTHER_DEVICE`, o mesmo de um link já usado. Pedir de novo invalida o link já enviado, mesmo quando o servidor recusa o segundo pedido. Por isso o aparelho recusa um novo pedido para o mesmo e-mail por um minuto (`RATE_LIMITED`), sem chamar o servidor; abrir o link libera um novo pedido. Se a troca do código falha (rede, por exemplo), o cliente descarta o verificador: o erro é `RECOVERY_LINK_INTERRUPTED` e só um novo link resolve. `storage` é obrigatório em `createInfrastructure` e deve ser persistente, ou o código não sobrevive ao recarregamento da página.
+
+`redirectTo` precisa estar na lista de URLs permitidas. Em produção, cadastrar somente a URL exata da tela de nova senha, sem curinga; os curingas de `supabase/config.jsonc` valem apenas para o ambiente local.
+
+`currentSession` distingue `SIGNED_OUT`, `NO_FAMILY`, `PASSWORD_RECOVERY`, `CHILD_DEVICE` (aparelho pareado), `CHILD_MODE` (sessão de responsável num aparelho em modo criança) e `GUARDIAN`. `CHILD_MODE` é um estado próprio para que uma guarda de rota que só aceita `GUARDIAN` não o libere por engano; os dois trazem `hasPin`, lido por `current_family_has_pin()`, que nunca expõe o hash. Uma criança pareada marca como lidas as próprias notificações (só `read_at`).
+
+Modo criança (RN-07): o aparelho guarda a criança marcada por família. `X-Active-Child-Id` só é enviado quando a sessão é de um responsável da família marcada; se a família da sessão não puder ser determinada, a requisição não sai. A conferência do PIN (`/guardian-pin/verify`) vai sem o cabeçalho, porque a API recusa criança arquivada e isso impediria sair do modo. Se a marca não puder ser lida, `currentSession` falha com `STORAGE_ERROR`. O modo criança é uma restrição do cliente: as leituras e escritas diretas no Supabase seguem o RLS do responsável.
+
 Tabelas das duas últimas linhas só recebem escrita da API, que usa a chave de serviço. Mudança de estado da ocorrência (`status`) também é exclusiva da API.
 
 Toda migration que cria tabela deve ativar RLS e incluir teste com duas famílias, verificando que uma não enxerga a outra. A suíte pgTAP em `supabase/tests/database/` roda no job `database` do CI em cada PR e push na `main` (Supabase local + `supabase db reset` + `supabase test db`), e o mesmo job verifica que `database.types.ts`, o `db-schema.ts` da API e o cliente OpenAPI estão atualizados. O seed de demonstração (`supabase/seed.sql`) cria a família demo com login `ana@demo.dev` / `demo1234`.
@@ -183,11 +215,15 @@ Formato único de erro: `{ code, message, details? }`. `code` é estável (ex.: 
 
 As tarefas são idempotentes: executar duas vezes não duplica ocorrências nem resumos.
 
+Todo push para responsável (ajuda e resumo diário) consulta o horário silencioso dele no fuso da família e, dentro da janela, é enviado sem som (RN-56). Se a consulta do horário ou o cálculo do fuso falhar, o push vai com som. No resumo diário, a falha de um destinatário não interrompe os demais e libera a reserva do dia para nova tentativa dentro da mesma hora.
+
+O campo `sound` do push vale apenas no iOS. No Android o silêncio depende de o app mobile criar antes um canal de notificação sem som e de o envio indicar esse canal; a API ainda não envia `channelId`, porque o Android descarta a notificação cujo canal não existe no aparelho.
+
 ## Views de leitura
 
 | View | Uso |
 |---|---|
-| `my_day` | Ocorrências e eventos escolares de uma criança em um dia, já ordenados por período |
+| `my_day` | Ocorrências e eventos escolares de uma criança em um dia, já ordenados por período, com o nível de apoio da tarefa |
 | `weekly_panel` | Contagem por criança, dia e estado |
 | `confirmation_queue` | Ocorrências `ENVIADA` da família, com dados da tarefa e da criança |
 | `child_balance` | Saldo de pontos por criança |

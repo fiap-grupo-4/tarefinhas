@@ -1,5 +1,5 @@
-import { ok } from '@app/domain';
-import type { AppResult, UseCase } from '../shared';
+import { ok, validateDigestTime } from '@app/domain';
+import { fromDomain, type AppResult, type UseCase } from '../shared';
 
 export type FamilyEventTopic =
   | 'occurrence'
@@ -31,8 +31,8 @@ export interface NotificationItem {
 }
 
 export interface NotificationsRepository {
-  list(limit: number): Promise<NotificationItem[]>;
-  markRead(id: string): Promise<void>;
+  list(limit: number): Promise<AppResult<NotificationItem[]>>;
+  markRead(id: string): Promise<AppResult<void>>;
 }
 
 export interface PushRegistrationGateway {
@@ -69,7 +69,7 @@ export class ListNotifications implements UseCase<{ limit?: number }, Notificati
   constructor(private readonly notifications: NotificationsRepository) {}
 
   async execute(input: { limit?: number } = {}) {
-    return ok(await this.notifications.list(input.limit ?? 30));
+    return this.notifications.list(input.limit ?? 30);
   }
 }
 
@@ -77,7 +77,36 @@ export class MarkNotificationRead implements UseCase<{ notificationId: string },
   constructor(private readonly notifications: NotificationsRepository) {}
 
   async execute(input: { notificationId: string }) {
-    await this.notifications.markRead(input.notificationId);
-    return ok(undefined);
+    return this.notifications.markRead(input.notificationId);
+  }
+}
+
+export interface DigestSettings {
+  /** Full hour as HH:00 in the family timezone; `null` turns the digest off. */
+  digestTime: string | null;
+}
+
+/** Reads and writes only the signed-in guardian's own value. */
+export interface DigestScheduleRepository {
+  get(): Promise<AppResult<DigestSettings>>;
+  save(digestTime: string | null): Promise<AppResult<void>>;
+}
+
+export class GetDigestTime implements UseCase<void, DigestSettings> {
+  constructor(private readonly schedule: DigestScheduleRepository) {}
+
+  execute() {
+    return this.schedule.get();
+  }
+}
+
+export class SetDigestTime implements UseCase<{ digestTime: string | null }, DigestSettings> {
+  constructor(private readonly schedule: DigestScheduleRepository) {}
+
+  async execute(input: { digestTime: string | null }) {
+    const digestTime = fromDomain(validateDigestTime(input.digestTime));
+    if (!digestTime.success) return digestTime;
+    const saved = await this.schedule.save(digestTime.data);
+    return saved.success ? ok({ digestTime: digestTime.data }) : saved;
   }
 }

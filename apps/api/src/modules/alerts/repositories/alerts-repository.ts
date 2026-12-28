@@ -1,3 +1,4 @@
+import type { QuietHours } from '@app/domain';
 import { sql } from 'kysely';
 import type { DbExecutor } from '../../../shared/db';
 
@@ -30,7 +31,15 @@ export interface DigestContent {
   upcomingSchoolEvents: { title: string; day: string; childNickname: string }[];
 }
 
+export interface GuardianQuietHours {
+  /** Family timezone, in which the windows are read. */
+  timezone: string;
+  /** Only guardians who set a window. */
+  quietHours: Map<string, QuietHours>;
+}
+
 export interface AlertsRepository {
+  guardianQuietHours(familyId: string): Promise<GuardianQuietHours>;
   savePushToken(input: {
     familyId: string;
     guardianId?: string | undefined;
@@ -50,7 +59,10 @@ export interface AlertsRepository {
   insertNotifications(notifications: NotificationInput[]): Promise<void>;
   digestRecipients(): Promise<DigestRecipient[]>;
   digestContent(familyId: string, fromDay: string, toDay: string): Promise<DigestContent>;
+  /** Claims the digest of that day. `false` when it was already claimed. */
   markDigestSent(guardianId: string, familyId: string, day: string): Promise<boolean>;
+  /** Gives the claim back when the digest could not be delivered. */
+  releaseDigest(guardianId: string, day: string): Promise<void>;
 }
 
 export function createAlertsRepository(db: DbExecutor): AlertsRepository {
@@ -94,6 +106,33 @@ export function createAlertsRepository(db: DbExecutor): AlertsRepository {
         .where('familyId', '=', familyId)
         .execute();
       return rows.map((row) => row.id);
+    },
+
+    async guardianQuietHours(familyId) {
+      const family = await db
+        .selectFrom('family')
+        .select('timezone')
+        .where('id', '=', familyId)
+        .executeTakeFirstOrThrow();
+      const rows = await db
+        .selectFrom('preferences')
+        .select(['guardianId', 'quietHoursStart', 'quietHoursEnd'])
+        .where('familyId', '=', familyId)
+        .where('guardianId', 'is not', null)
+        .where('quietHoursStart', 'is not', null)
+        .execute();
+      return {
+        timezone: family.timezone,
+        quietHours: new Map(
+          rows.map((row) => [
+            row.guardianId as string,
+            {
+              start: (row.quietHoursStart as string).slice(0, 5),
+              end: (row.quietHoursEnd as string).slice(0, 5),
+            },
+          ]),
+        ),
+      };
     },
 
     async guardianName(guardianId) {
@@ -197,6 +236,14 @@ export function createAlertsRepository(db: DbExecutor): AlertsRepository {
         .returning('guardianId')
         .execute();
       return rows.length > 0;
+    },
+
+    async releaseDigest(guardianId, day) {
+      await db
+        .deleteFrom('digestLog')
+        .where('guardianId', '=', guardianId)
+        .where('day', '=', day)
+        .execute();
     },
   };
 }

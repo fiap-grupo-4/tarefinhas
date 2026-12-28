@@ -191,6 +191,7 @@ export function createTasksRepository(db: DbExecutor): TasksRepository {
           familyId: task.familyId,
           categoryId: task.categoryId,
           choiceGroupId: task.choiceGroupId ?? undefined,
+          supportLevel: task.supportLevel as Task['supportLevel'],
           schoolEventId: task.schoolEventId ?? undefined,
           title: task.title,
           icon: task.icon,

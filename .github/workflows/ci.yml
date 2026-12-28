@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -68,7 +71,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Start Supabase, apply migrations and seed
-        run: pnpm exec supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,realtime
+        run: pnpm exec supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime
 
       - name: Run RLS tests
         run: pnpm db:test
@@ -84,6 +87,16 @@ jobs:
           pnpm --filter @app/api run openapi:export
           pnpm --filter @app/infrastructure run generate:api-client
           git diff --exit-code -- packages/infrastructure/src/api-client/openapi.json packages/infrastructure/src/api-client/schema.d.ts
+
+      - name: Run integration tests
+        run: |
+          eval "$(pnpm exec supabase status -o env | grep -E '^(PUBLISHABLE_KEY|SERVICE_ROLE_KEY)=')"
+          echo "::add-mask::$SERVICE_ROLE_KEY"
+          test -n "$PUBLISHABLE_KEY"
+          test -n "$SERVICE_ROLE_KEY"
+          export SUPABASE_PUBLISHABLE_KEY="$PUBLISHABLE_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+          pnpm --filter @app/infrastructure test:integration
+          pnpm --filter @app/api test:integration
 
       - name: Stop Supabase
         if: always()

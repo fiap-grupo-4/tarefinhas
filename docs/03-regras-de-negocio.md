@@ -14,7 +14,7 @@ Valores numéricos (limites, limiares) são propostas iniciais e ficam em config
 | RN-04 | Convite para outro responsável é um link de uso único, válido por 7 dias, e pode ser cancelado antes do aceite. |
 | RN-05 | Uma família deve manter pelo menos um responsável. O último não pode sair sem excluir a família. |
 | RN-06 | A criança não tem e-mail nem senha. Seu perfil é aberto pelo modo criança ou por pareamento de dispositivo com código de 6 dígitos válido por 10 minutos. |
-| RN-07 | Sair do modo criança exige o PIN do responsável (4 dígitos, definido no cadastro). |
+| RN-07 | Sair do modo criança exige o PIN do responsável (4 dígitos, definido no cadastro). O modo pertence à família que o ligou: fica suspenso enquanto ninguém ou outra conta está conectada, volta quando qualquer responsável dela entra (inclusive depois de recuperar a senha) e só termina com o PIN ou com a exclusão da família. Sem PIN definido, o modo criança não abre. |
 | RN-08 | Arquivar uma criança oculta o perfil e interrompe a geração de ocorrências, mas preserva o histórico. |
 
 ## Tarefas e ocorrências
@@ -101,7 +101,7 @@ Valores numéricos (limites, limiares) são propostas iniciais e ficam em config
 
 | ID | Regra |
 |---|---|
-| RN-49 | Cada responsável recebe no máximo um resumo por dia, no horário que escolher, com: itens na fila de confirmação, trocas a entregar e eventos escolares dos próximos 2 dias. Sem conteúdo, o resumo não é enviado. |
+| RN-49 | Cada responsável recebe no máximo um resumo por dia, no horário que escolher, com: itens na fila de confirmação, trocas a entregar e eventos escolares dos próximos 2 dias. Sem conteúdo, o resumo não é enviado. O horário é sempre uma hora cheia (a tarefa agendada roda a cada hora) e pode ser desligado; cada responsável altera apenas o próprio. |
 | RN-50 | Notificações imediatas existem apenas para pedido de ajuda (responsáveis) e para aprovação ou devolução (criança, fora do modo foco). |
 | RN-51 | A criança recebe lembrete da próxima atividade apenas se a família ativar; no modo baixo estímulo os lembretes são silenciosos. |
 
@@ -112,3 +112,6 @@ Valores numéricos (limites, limiares) são propostas iniciais e ficam em config
 | RN-52 | Preferências de acessibilidade são guardadas por perfil (cada responsável e cada criança) e editadas apenas na área dos pais. |
 | RN-53 | Na primeira abertura, o tema e o movimento reduzido seguem a configuração do sistema; depois prevalece a preferência salva. |
 | RN-54 | O tamanho de fonte escolhido multiplica a escala do sistema, nunca a substitui. |
+| RN-55 | O perfil também guarda: ler em voz alta (desligado por padrão), ocultar o relógio (desligado por padrão), apoio padrão (`FULL`, `MILESTONES` ou `TASK_ONLY`; padrão `FULL`) e horário silencioso (início e fim em HH:MM, ou nenhum; padrão nenhum). |
+| RN-56 | Push enviado a um responsável dentro do horário silencioso dele, no fuso da família, chega sem som. A janela inclui o início, exclui o fim e pode atravessar a meia-noite. A notificação dentro do app é criada na hora, inclusive em pedido de ajuda. O envio sem som vale no iOS; no Android depende de o app mobile criar antes um canal silencioso. |
+| RN-57 | Cada tarefa tem um nível de apoio (`FULL`, `MILESTONES` ou `TASK_ONLY`; padrão `FULL`). |

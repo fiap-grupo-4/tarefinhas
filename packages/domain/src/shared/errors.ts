@@ -34,6 +34,7 @@ export const domainErrorCodes = [
   'INVALID_REDEMPTION_TRANSITION',
   'INVALID_SCHOOL_EVENT',
   'INVALID_PREFERENCES',
+  'INVALID_DIGEST_TIME',
   'NOT_FOUND',
   'FORBIDDEN',
 ] as const;

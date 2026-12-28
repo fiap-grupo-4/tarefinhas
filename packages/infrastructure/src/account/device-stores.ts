@@ -1,5 +1,10 @@
-import type { ActiveChildStore, PreferencesCache, ProfileRef } from '@app/application';
-import type { Preferences } from '@app/domain';
+import type {
+  ActiveChildStore,
+  PreferencesCache,
+  ProfileRef,
+  RecoverySessionStore,
+} from '@app/application';
+import { preferencesSchema, type Preferences } from '@app/domain';
 
 export interface KeyValueStorage {
   getItem(key: string): string | null | Promise<string | null>;
@@ -16,21 +21,47 @@ export function createMemoryStorage(): KeyValueStorage {
   };
 }
 
-const ACTIVE_CHILD_KEY = 'tarefinhas.activeChildId';
+const ACTIVE_CHILDREN_KEY = 'tarefinhas.activeChildren';
+const RECOVERY_USER_KEY = 'tarefinhas.recoveryUserId';
 const PREFERENCES_PREFIX = 'tarefinhas.preferences.';
 
 export class LocalActiveChildStore implements ActiveChildStore {
   constructor(private readonly storage: KeyValueStorage) {}
 
-  get() {
-    return Promise.resolve(this.storage.getItem(ACTIVE_CHILD_KEY)).then(
-      (value) => value ?? undefined,
-    );
+  // Rejects on an unreadable entry: child mode must not switch off because of it.
+  async all(): Promise<Record<string, string>> {
+    const raw = await this.storage.getItem(ACTIVE_CHILDREN_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      Array.isArray(parsed) ||
+      !Object.values(parsed).every((value) => typeof value === 'string')
+    ) {
+      throw new Error('Unreadable child mode entry');
+    }
+    return parsed as Record<string, string>;
   }
 
-  async set(childId: string | undefined) {
-    if (childId === undefined) await this.storage.removeItem(ACTIVE_CHILD_KEY);
-    else await this.storage.setItem(ACTIVE_CHILD_KEY, childId);
+  async set(familyId: string, childId: string | undefined) {
+    const { [familyId]: _previous, ...others } = await this.all();
+    const next = childId === undefined ? others : { ...others, [familyId]: childId };
+    if (Object.keys(next).length === 0) await this.storage.removeItem(ACTIVE_CHILDREN_KEY);
+    else await this.storage.setItem(ACTIVE_CHILDREN_KEY, JSON.stringify(next));
+  }
+}
+
+export class LocalRecoverySessionStore implements RecoverySessionStore {
+  constructor(private readonly storage: KeyValueStorage) {}
+
+  async get() {
+    return (await this.storage.getItem(RECOVERY_USER_KEY)) ?? undefined;
+  }
+
+  async set(userId: string | undefined) {
+    if (userId === undefined) await this.storage.removeItem(RECOVERY_USER_KEY);
+    else await this.storage.setItem(RECOVERY_USER_KEY, userId);
   }
 }
 
@@ -45,7 +76,8 @@ export class LocalPreferencesCache implements PreferencesCache {
     const raw = await this.storage.getItem(this.key(profile));
     if (!raw) return undefined;
     try {
-      return JSON.parse(raw) as Preferences;
+      // Parsing fills the fields that older entries do not have.
+      return preferencesSchema.safeParse(JSON.parse(raw)).data;
     } catch {
       return undefined;
     }

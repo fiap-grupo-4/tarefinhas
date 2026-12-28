@@ -1,3 +1,5 @@
+import type { QuietHours } from '../settings';
+
 export type NotificationEvent =
   'HELP_REQUESTED' | 'OCCURRENCE_APPROVED' | 'OCCURRENCE_RETURNED' | 'OCCURRENCE_SUBMITTED';
 
@@ -30,4 +32,19 @@ export function childReminderFor(settings: { remindersEnabled: boolean; lowStimu
   silent: boolean;
 } {
   return { send: settings.remindersEnabled, silent: settings.lowStimulus };
+}
+
+function isWithinQuietHours({ start, end }: QuietHours, localTime: string): boolean {
+  return start < end
+    ? localTime >= start && localTime < end
+    : localTime >= start || localTime < end;
+}
+
+/** A push sent during quiet hours is still delivered, but without sound. */
+export function guardianPushFor(input: { quietHours: QuietHours | null; localTime: string }): {
+  silent: boolean;
+} {
+  return {
+    silent: input.quietHours !== null && isWithinQuietHours(input.quietHours, input.localTime),
+  };
 }

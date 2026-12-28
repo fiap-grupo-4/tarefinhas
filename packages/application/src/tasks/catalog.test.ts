@@ -98,3 +98,17 @@ describe('Task support level', () => {
     expect(created.success && created.data.task.supportLevel).toBe('FULL');
   });
 });
+
+describe('CreateChoiceGroup family', () => {
+  it('refuses a family that is not the one of the signed-in guardian', async () => {
+    const { backend, tasks } = createSampleFamily();
+    const groups = backend.choiceGroups.size;
+    const result = await createUseCases(backend).tasks.createChoiceGroup.execute({
+      familyId: '00000000-0000-4000-8000-00000000beef',
+      title: 'Morning pick',
+      taskIds: [tasks.brushTeeth, tasks.homework],
+    });
+    expect(result).toMatchObject({ success: false, error: { code: 'FORBIDDEN' } });
+    expect(backend.choiceGroups.size).toBe(groups);
+  });
+});

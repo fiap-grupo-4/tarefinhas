@@ -18,6 +18,7 @@ import {
   type IdGenerator,
   type UseCase,
 } from '../shared';
+import type { FamilyGateway } from '../account';
 import type {
   Category,
   CategoryRepository,
@@ -273,7 +274,13 @@ export interface CreateChoiceGroupInput {
 }
 
 export class CreateChoiceGroup implements UseCase<CreateChoiceGroupInput, ChoiceGroup> {
-  constructor(private readonly deps: { choiceGroups: ChoiceGroupRepository; ids: IdGenerator }) {}
+  constructor(
+    private readonly deps: {
+      choiceGroups: ChoiceGroupRepository;
+      families: FamilyGateway;
+      ids: IdGenerator;
+    },
+  ) {}
 
   async execute(input: CreateChoiceGroupInput) {
     const title = input.title.trim();
@@ -289,6 +296,12 @@ export class CreateChoiceGroup implements UseCase<CreateChoiceGroupInput, Choice
       }),
     );
     if (!group.success) return group;
+    // The group is created in the family of the session, whatever is passed in.
+    const guardian = await this.deps.families.currentGuardian();
+    if (!guardian.success) return guardian;
+    if (guardian.data?.familyId !== input.familyId) {
+      return fail(appError('FORBIDDEN', 'The group must belong to the family of the guardian'));
+    }
     const saved = await this.deps.choiceGroups.create(group.data);
     return saved.success ? group : saved;
   }

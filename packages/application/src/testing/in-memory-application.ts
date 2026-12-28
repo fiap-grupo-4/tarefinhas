@@ -223,6 +223,7 @@ export function createUseCases(backend: Ports) {
       listCategories: new ListCategories(backend.categoryRepository),
       createChoiceGroup: new CreateChoiceGroup({
         choiceGroups: backend.choiceGroupRepository,
+        families: backend.families,
         ids,
       }),
     },

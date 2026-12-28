@@ -42,4 +42,17 @@ describe('useFamilyRealtime', () => {
     view.unmount();
     expect(backend.listeners.size).toBe(0);
   });
+
+  it('refreshes the panel and the day when a help request arrives', async () => {
+    const { backend, familyId } = guardianBackend();
+    const view = renderApp(<Listener familyId={familyId} />, { backend });
+    const invalidate = vi.spyOn(view.queryClient, 'invalidateQueries');
+    await waitFor(() => expect(backend.listeners.size).toBe(1));
+
+    backend.emit({ topic: 'help_request', type: 'INSERT' });
+    const invalidated = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+    expect(invalidated).toEqual(
+      expect.arrayContaining([queryKeys.alerts, queryKeys.panel, queryKeys.day]),
+    );
+  });
 });

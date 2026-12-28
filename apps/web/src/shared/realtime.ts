@@ -8,7 +8,7 @@ import { useUseCases } from './services';
 
 const STALE_AFTER: Record<FamilyEventTopic, readonly (readonly string[])[]> = {
   occurrence: [queryKeys.queue, queryKeys.panel, queryKeys.day, queryKeys.history],
-  help_request: [queryKeys.alerts],
+  help_request: [queryKeys.alerts, queryKeys.panel, queryKeys.day],
   redemption: [queryKeys.rewards],
   points_ledger: [queryKeys.panel, queryKeys.rewards],
   notification: [queryKeys.alerts],

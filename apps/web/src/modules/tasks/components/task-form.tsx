@@ -75,7 +75,7 @@ interface TaskFormProps {
   /** The refusal itself: its identity moves the focus to the notice once per refusal. */
   failure: unknown;
   refusal?: Refusal | undefined;
-  onSubmit: (values: TaskFormValues) => Promise<unknown>;
+  onSubmit: (values: TaskFormValues) => unknown;
 }
 
 function previewHeading(values: TaskFormValues, familyChildren: Child[]) {

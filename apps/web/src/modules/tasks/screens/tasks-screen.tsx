@@ -29,14 +29,14 @@ export function TasksScreen() {
   const [syncPending, setSyncPending] = useState<SyncPending[]>([]);
   // A ref, not the pending state: two presses before the redraw must still send one archive.
   const archiveSent = useRef(false);
-  const [archived, setArchived] = useState(false);
-
   // The archived row leaves the list, and the dialog gives back the focus to it: the heading takes it.
+  const headingFocus = useRef(false);
+
   useEffect(() => {
-    if (!archived || archiving) return;
-    setArchived(false);
+    if (archiving || !headingFocus.current) return;
+    headingFocus.current = false;
     focusHeading();
-  }, [archived, archiving]);
+  }, [archiving]);
 
   function openArchive(task: Task) {
     // An error from an earlier archive belongs to that task, not to this dialog.
@@ -53,7 +53,7 @@ export function TasksScreen() {
       },
       onSuccess: (saved) => {
         setArchiving(undefined);
-        setArchived(true);
+        headingFocus.current = true;
         toast.show(t('parents.tasks.archivedToast'));
         if (saved.occurrencesPending) {
           setSyncPending((current) => [...current, { taskId: task.id, title: task.title }]);

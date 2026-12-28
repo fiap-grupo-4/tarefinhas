@@ -3,7 +3,7 @@
 import { t } from '@app/i18n';
 import { Banner } from '@app/ui-web';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   errorMessage,
   Failure,
@@ -84,20 +84,6 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
     if (revision > 0) focusHeading();
   }, [revision]);
 
-  // A command outlives the screen: its answer must not move a guardian who has already left.
-  const onScreen = useRef(false);
-  useEffect(() => {
-    onScreen.current = true;
-    return () => {
-      onScreen.current = false;
-    };
-  }, []);
-  function moveTo(href: string, mode: 'push' | 'replace') {
-    if (!onScreen.current) return;
-    if (mode === 'push') router.push(href);
-    else router.replace(href);
-  }
-
   if (
     taskId !== undefined &&
     baseline === undefined &&
@@ -148,53 +134,55 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
     setGroupPending(groupKindOf(outcome.pending));
     if (outcome.pending.length === 0) {
       toast.show(t('parents.tasks.saved'));
-      moveTo(backTo, 'push');
+      router.push(backTo);
       return;
     }
     // The next save of this draft must send the version this save produced.
     setBaseline(
       (current) => current && { ...current, task: outcome.task, updatedAt: outcome.updatedAt },
     );
-    moveTo(`/tarefas/${outcome.taskId}?pendencias=${outcome.pending.join(',')}`, 'replace');
+    router.replace(`/tarefas/${outcome.taskId}?pendencias=${outcome.pending.join(',')}`);
   }
 
-  async function submit(form: TaskFormValues) {
+  function submit(form: TaskFormValues) {
     // An archived task cannot be saved: the screen says so, and never reports it as saved.
     if (archivedWhileEditing) return;
-    let outcome: SaveTaskOutcome;
-    try {
-      outcome = await actions.save.mutateAsync(
-        savedTask
-          ? {
-              mode: 'edit',
-              taskId: savedTask.task.id,
-              expectedUpdatedAt: savedTask.updatedAt,
-              groupLocked,
-              form,
-            }
-          : { mode: 'create', draftId, form },
-      );
-    } catch (error) {
-      if (isUnknownOutcome(error)) {
+    const input = savedTask
+      ? {
+          mode: 'edit' as const,
+          taskId: savedTask.task.id,
+          expectedUpdatedAt: savedTask.updatedAt,
+          groupLocked,
+          form,
+        }
+      : { mode: 'create' as const, draftId, form };
+    // Callbacks of mutate do not run once the guardian has left, so a late answer moves nobody.
+    actions.save.mutate(input, {
+      onSuccess: (outcome) => {
+        setUnknownBefore(false);
+        finish(outcome);
+      },
+      onError: (error) => {
+        if (!isUnknownOutcome(error)) return;
         setUnknownBefore(true);
         // The group comes after the task: when the task answer was lost, the group was never asked for.
         const groupAsked = !groupLocked && Boolean(toGroupRequest(form, { groupLocked: false }));
         if (groupAsked) setGroupPending('group');
-      }
-      return;
-    }
-    setUnknownBefore(false);
-    finish(outcome);
+      },
+    });
   }
 
   /** Opens the task stored under the draft; the sync runs there, so a lost answer is made good. */
-  async function openSaved() {
-    const opened = await actions.openSaved.mutateAsync(draftId).catch(() => undefined);
-    if (opened === undefined || opened === 'archived') return;
-    const kinds: TaskPending[] = groupPending ? [groupPending] : [];
-    if (opened === 'pending') kinds.push('occurrences');
-    if (kinds.length === 0) moveTo(`/tarefas/${draftId}`, 'push');
-    else moveTo(`/tarefas/${draftId}?pendencias=${kinds.join(',')}`, 'replace');
+  function openSaved() {
+    actions.openSaved.mutate(draftId, {
+      onSuccess: (opened) => {
+        if (opened === 'archived') return;
+        const kinds: TaskPending[] = groupPending ? [groupPending] : [];
+        if (opened === 'pending') kinds.push('occurrences');
+        if (kinds.length === 0) router.push(`/tarefas/${draftId}`);
+        else router.replace(`/tarefas/${draftId}?pendencias=${kinds.join(',')}`);
+      },
+    });
   }
 
   /** What a refused save says, and the way out it offers. Other refusals show their own message. */
@@ -240,12 +228,13 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
     setOccurrencesGenerated(false);
     setRevision((current) => current + 1);
     // The reload may have been the answer to a lost save: the occurrences follow the stored task.
-    const synced = await actions.syncOccurrences.mutateAsync(fresh.data.task.id).then(
-      () => true,
-      () => false,
-    );
-    setOccurrencesPending(!synced);
-    if (!synced) moveTo(`/tarefas/${fresh.data.task.id}?pendencias=occurrences`, 'replace');
+    actions.syncOccurrences.mutate(fresh.data.task.id, {
+      onSuccess: () => setOccurrencesPending(false),
+      onError: () => {
+        setOccurrencesPending(true);
+        router.replace(`/tarefas/${fresh.data.task.id}?pendencias=occurrences`);
+      },
+    });
   }
 
   /** Generates the occurrences of the saved task. It saves nothing, so the screen stays as it is. */

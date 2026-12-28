@@ -7,6 +7,7 @@ import {
   describeHelpHistoryContract,
   describePreferencesRepositoryContract,
   describeRewardRepositoryContract,
+  describeTaskAtomicityContract,
   describeSchoolEventRepositoryContract,
   describeTaskRepositoryContract,
 } from '@app/application/testing/contracts';
@@ -181,3 +182,8 @@ describe.runIf(serviceRoleKey)('help history', () => {
     };
   });
 });
+
+describeTaskAtomicityContract('SupabaseTaskRepository', async () => ({
+  repository: new SupabaseTaskRepository(fixture.supabase),
+  ...(await context()),
+}));

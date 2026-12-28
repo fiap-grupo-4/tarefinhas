@@ -399,6 +399,9 @@ export class InMemoryBackend {
       ),
     get: async (id) => ok(this.tasks.get(id)),
     save: async (task, childIds) => {
+      if (childIds.some((childId) => this.children.get(childId)?.familyId !== task.familyId)) {
+        return fail(appError('FORBIDDEN', 'Every child must belong to the family'));
+      }
       this.tasks.set(task.id, { task, childIds: [...childIds] });
       return ok(undefined);
     },

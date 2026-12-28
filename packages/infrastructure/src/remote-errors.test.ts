@@ -82,6 +82,27 @@ const operations: [string, () => Promise<unknown>][] = [
   ['children save', () => new SupabaseChildRepository(offline()).save(child)],
   ['tasks list', () => new SupabaseTaskRepository(offline()).list()],
   ['tasks get', () => new SupabaseTaskRepository(offline()).get('t')],
+  [
+    'tasks save',
+    () =>
+      new SupabaseTaskRepository(offline()).save(
+        {
+          id: 't',
+          familyId: 'f',
+          categoryId: 'k',
+          title: 'T',
+          icon: 'i',
+          recurrence: { type: 'DAILY' },
+          period: 'MORNING',
+          confirmationLevel: 'TRUST',
+          points: 1 as never,
+          freeOrder: false,
+          archived: false,
+          supportLevel: 'FULL',
+        },
+        ['c'],
+      ),
+  ],
   ['rewards list', () => new SupabaseRewardRepository(offline()).list()],
   ['rewards get', () => new SupabaseRewardRepository(offline()).get('r')],
   ['rewards save', () => new SupabaseRewardRepository(offline()).save(reward)],

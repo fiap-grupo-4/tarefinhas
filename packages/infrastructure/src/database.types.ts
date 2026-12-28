@@ -1073,6 +1073,9 @@ isOneToOne: false
                            },
 "period_for":
 { Args: { "p_period": string,"p_time": string }; Returns: string
+                           },
+"save_task":
+{ Args: { "p_child_ids": (string)[],"p_steps": Json,"p_task": Json }; Returns: undefined
                            }
           }
           Enums: {

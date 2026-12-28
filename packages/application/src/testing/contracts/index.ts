@@ -125,6 +125,43 @@ export function describeTaskRepositoryContract(name: string, factory: Factory<Ta
   });
 }
 
+export function describeTaskAtomicityContract(name: string, factory: Factory<TaskRepository>) {
+  describe(`${name} saves a task all at once or not at all`, () => {
+    it('keeps the stored task, steps and assignments when a save fails midway', async () => {
+      const { repository, familyId, childIds, categoryId } = await factory();
+      const task: Task = {
+        id: uniqueId(),
+        familyId,
+        categoryId,
+        title: 'Antes',
+        icon: 'tooth',
+        recurrence: { type: 'DAILY' },
+        period: 'MORNING',
+        confirmationLevel: 'TRUST',
+        points: 5 as Points,
+        freeOrder: false,
+        archived: false,
+        supportLevel: 'FULL',
+        steps: [{ id: uniqueId(), position: 1, text: 'Original' }],
+      };
+      await unwrap(repository.save(task, childIds));
+
+      // The unknown child is only rejected after the task and the steps are written.
+      const failed = await repository.save(
+        { ...task, title: 'Depois', steps: [{ id: uniqueId(), position: 1, text: 'Nova' }] },
+        [uniqueId()],
+      );
+      expect(failed.success).toBe(false);
+
+      const stored = await unwrap(repository.get(task.id));
+      expect(stored?.task.title).toBe('Antes');
+      expect(stored?.task.steps?.map((step) => step.text)).toEqual(['Original']);
+      expect([...(stored?.childIds ?? [])].sort()).toEqual([...childIds].sort());
+      await unwrap(repository.save({ ...task, archived: true }, childIds));
+    });
+  });
+}
+
 export function describeRewardRepositoryContract(name: string, factory: Factory<RewardRepository>) {
   describe(`${name} satisfies RewardRepository`, () => {
     it('saves rewards and filters archived ones', async () => {

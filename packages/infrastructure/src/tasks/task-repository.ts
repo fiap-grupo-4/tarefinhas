@@ -79,76 +79,33 @@ export class SupabaseTaskRepository implements TaskRepository {
   }
 
   async save(task: Task, childIds: string[]) {
-    const row = {
-      id: task.id,
-      family_id: task.familyId,
-      category_id: task.categoryId,
-      title: task.title,
-      icon: task.icon,
-      recurrence: task.recurrence,
-      period: task.period ?? null,
-      scheduled_time: task.scheduledTime ?? null,
-      timer_minutes: task.timerMinutes ?? null,
-      confirmation_level: task.confirmationLevel,
-      points: task.points,
-      free_order: task.freeOrder,
-      archived: task.archived,
-      support_level: task.supportLevel,
-      choice_group_id: task.choiceGroupId ?? null,
-      school_event_id: task.schoolEventId ?? null,
-    };
-    const updated = await this.supabase
-      .from('task')
-      .update({
-        category_id: row.category_id,
-        title: row.title,
-        icon: row.icon,
-        recurrence: row.recurrence,
-        period: row.period,
-        scheduled_time: row.scheduled_time,
-        timer_minutes: row.timer_minutes,
-        confirmation_level: row.confirmation_level,
-        points: row.points,
-        free_order: row.free_order,
-        archived: row.archived,
-        support_level: row.support_level,
-        choice_group_id: row.choice_group_id,
-        school_event_id: row.school_event_id,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', task.id)
-      .select('id');
-    if (updated.error) return fail(remoteError(updated.error));
-    if (!updated.data?.length) {
-      const inserted = await this.supabase.from('task').insert(row);
-      if (inserted.error) return fail(remoteError(inserted.error));
-    }
-    const cleared = await this.supabase.from('task_step').delete().eq('task_id', task.id);
-    if (cleared.error) return fail(remoteError(cleared.error));
-    if (task.steps?.length) {
-      const steps = await this.supabase.from('task_step').insert(
-        task.steps.map((step) => ({
-          id: step.id,
-          task_id: task.id,
-          position: step.position,
-          text: step.text,
-          image: step.image ?? null,
-        })),
-      );
-      if (steps.error) return fail(remoteError(steps.error));
-    }
-    const unassigned = await this.supabase.from('task_assignment').delete().eq('task_id', task.id);
-    if (unassigned.error) return fail(remoteError(unassigned.error));
-    if (childIds.length) {
-      const assigned = await this.supabase.from('task_assignment').insert(
-        childIds.map((childId) => ({
-          task_id: task.id,
-          child_id: childId,
-          family_id: task.familyId,
-        })),
-      );
-      if (assigned.error) return fail(remoteError(assigned.error));
-    }
-    return ok(undefined);
+    const { error } = await this.supabase.rpc('save_task', {
+      p_task: {
+        id: task.id,
+        family_id: task.familyId,
+        category_id: task.categoryId,
+        title: task.title,
+        icon: task.icon,
+        recurrence: task.recurrence,
+        period: task.period ?? null,
+        scheduled_time: task.scheduledTime ?? null,
+        timer_minutes: task.timerMinutes ?? null,
+        confirmation_level: task.confirmationLevel,
+        points: task.points,
+        free_order: task.freeOrder,
+        archived: task.archived,
+        support_level: task.supportLevel,
+        choice_group_id: task.choiceGroupId ?? null,
+        school_event_id: task.schoolEventId ?? null,
+      },
+      p_steps: (task.steps ?? []).map((step) => ({
+        id: step.id,
+        position: step.position,
+        text: step.text,
+        image: step.image ?? null,
+      })),
+      p_child_ids: childIds,
+    });
+    return error ? fail(remoteError(error)) : ok(undefined);
   }
 }

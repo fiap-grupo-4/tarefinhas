@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(76);
+select plan(82);
 
 -- Fixture: two families, a guardian each, a paired device for child A1 and an outsider account.
 
@@ -327,6 +327,55 @@ set local role anon;
 select throws_ok(
   $$select public.create_choice_group(gen_random_uuid(), 'Anon', array[]::uuid[])$$,
   '42501', null, 'visitors cannot call the choice group function'
+);
+set local role authenticated;
+
+-- Saving a task with its steps and assignments.
+
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+
+create temporary table saved_task as
+select to_jsonb(t) || '{"title":"Saved"}'::jsonb as task from public.task t
+where t.id = 'aaaaaaaa-4444-0000-0000-000000000001';
+grant select on saved_task to authenticated, anon;
+
+select lives_ok(
+  $$select public.save_task(
+    (select task from saved_task),
+    '[{"id":"aaaaaaaa-8888-0000-0000-000000000001","position":1,"text":"First"}]'::jsonb,
+    array['aaaaaaaa-2222-0000-0000-000000000001']::uuid[])$$,
+  'guardian saves a task with steps and assignments'
+);
+select throws_ok(
+  $$select public.save_task(
+    (select task || '{"title":"Broken"}'::jsonb from saved_task), '[]'::jsonb,
+    array['bbbbbbbb-2222-0000-0000-000000000001']::uuid[])$$,
+  '42501', null, 'a child of another family cannot be assigned'
+);
+select is(
+  (select title || ':' || (select count(*) from public.task_step s where s.task_id = t.id)
+   from public.task t where t.id = 'aaaaaaaa-4444-0000-0000-000000000001'),
+  'Saved:1', 'a rejected save keeps the task and its steps'
+);
+
+set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
+select throws_ok(
+  $$select public.save_task((select task from saved_task), '[]'::jsonb, array[]::uuid[])$$,
+  '42501', null, 'another family cannot save the task'
+);
+
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated","is_anonymous":true}';
+select throws_ok(
+  $$select public.save_task((select task from saved_task), '[]'::jsonb, array[]::uuid[])$$,
+  '42501', null, 'child cannot save tasks'
+);
+
+set local role anon;
+select throws_ok(
+  $$select public.save_task('{}'::jsonb, '[]'::jsonb, array[]::uuid[])$$,
+  '42501', null, 'visitors cannot call the task function'
 );
 set local role authenticated;
 

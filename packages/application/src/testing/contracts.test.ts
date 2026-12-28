@@ -8,6 +8,7 @@ import {
   describeHelpHistoryContract,
   describePreferencesRepositoryContract,
   describeRewardRepositoryContract,
+  describeTaskAtomicityContract,
   describeSchoolEventRepositoryContract,
   describeTaskRepositoryContract,
 } from './contracts';
@@ -82,4 +83,9 @@ describeHelpHistoryContract('InMemoryBackend', async () => {
     repository: backend.help,
     seeded: { helpRequestId: opened.data.helpRequestId, childId, day: occurrence?.day ?? '' },
   };
+});
+
+describeTaskAtomicityContract('InMemoryBackend', async () => {
+  const ctx = context();
+  return { repository: ctx.backend.taskRepository, ...ctx };
 });

@@ -62,7 +62,7 @@ export interface TasksRepository {
   ): Promise<OccurrenceRecord | undefined>;
   listChildDayOccurrences(childId: string, day: string): Promise<OccurrenceRecord[]>;
   updateOccurrence(id: string, patch: OccurrencePatch): Promise<void>;
-  findTask(taskId: string): Promise<TaskAggregate | undefined>;
+  findTask(taskId: string, options?: { forUpdate?: boolean }): Promise<TaskAggregate | undefined>;
   listTaskOccurrences(taskId: string, fromDay: string): Promise<Occurrence[]>;
   insertOccurrences(familyId: string, occurrences: PlannedOccurrence[]): Promise<number>;
   updateOccurrenceSnapshots(
@@ -165,12 +165,9 @@ export function createTasksRepository(db: DbExecutor): TasksRepository {
         .execute();
     },
 
-    async findTask(taskId) {
-      const task = await db
-        .selectFrom('task')
-        .selectAll()
-        .where('id', '=', taskId)
-        .executeTakeFirst();
+    async findTask(taskId, options) {
+      const query = db.selectFrom('task').selectAll().where('id', '=', taskId);
+      const task = await (options?.forUpdate ? query.forUpdate() : query).executeTakeFirst();
       if (!task) return undefined;
       const [steps, assignments] = await Promise.all([
         db

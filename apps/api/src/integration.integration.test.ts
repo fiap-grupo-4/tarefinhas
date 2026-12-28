@@ -489,7 +489,7 @@ describe('A removal waits for the child, and never drops what the child just did
   });
 
   /** A daily task with one pending occurrence for the child; the recurrence then changes to ONCE. */
-  async function dailyTaskWithOccurrence(day = '2026-12-20') {
+  async function dailyTaskWithOccurrence(day = '2026-12-20', onceDate = '2026-12-30') {
     const category = await db
       .selectFrom('category')
       .select('id')
@@ -536,7 +536,7 @@ describe('A removal waits for the child, and never drops what the child just did
       .executeTakeFirstOrThrow();
     await db
       .updateTable('task')
-      .set({ recurrence: JSON.stringify({ type: 'ONCE', date: '2026-12-30' }) })
+      .set({ recurrence: JSON.stringify({ type: 'ONCE', date: onceDate }) })
       .where('id', '=', taskId)
       .execute();
     return { groupId, taskId, occurrenceId: occurrence.id };
@@ -552,7 +552,7 @@ describe('A removal waits for the child, and never drops what the child just did
       if ((result.rows[0]?.waiting ?? 0) > 0) return;
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
-    throw new Error('The sync did not wait for the occurrence lock');
+    throw new Error('The sync did not wait for a row lock held by the test');
   }
 
   it('keeps an occurrence whose help request was opened while the sync waited for it', async () => {
@@ -677,6 +677,33 @@ describe('A removal waits for the child, and never drops what the child just did
       { childId: ids.child, day: '2026-12-21' },
     ]);
     await db.deleteFrom('child').where('id', '=', theo).execute();
+  });
+
+  it('does not generate occurrences for a task archived while the sync waited for its row', async () => {
+    // The one-off day is inside the generation window, so a sync that misses the archive creates it.
+    const fixture = await dailyTaskWithOccurrence('2026-12-20', '2026-12-18');
+    let syncing: Promise<unknown> | undefined;
+    await db.transaction().execute(async (trx) => {
+      await trx
+        .updateTable('task')
+        .set({ archived: true })
+        .where('id', '=', fixture.taskId)
+        .execute();
+      syncing = application.useCases.tasks.syncTaskOccurrences(
+        guardianContext('A'),
+        fixture.taskId,
+      );
+      await waitUntilSyncIsBlocked();
+    });
+
+    await syncing;
+    const pending = await db
+      .selectFrom('occurrence')
+      .select(['id', 'day'])
+      .where('taskId', '=', fixture.taskId)
+      .where('status', '=', 'PENDING')
+      .execute();
+    expect(pending).toEqual([]);
   });
 });
 

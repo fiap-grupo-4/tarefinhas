@@ -25,10 +25,9 @@ const LeaveGuardContext = createContext<LeaveGuard | null>(null);
 
 export function LeaveGuardProvider({ children }: { children: ReactNode }) {
   const dirtyIds = useRef(new Set<string>());
-  const [pending, setPending] = useState<{ leave: () => void }>();
   // A discard waiting for one account must not sign another one out after an account change.
   const owner = sessionIdentity(useSession().data);
-  useEffect(() => setPending(undefined), [owner]);
+  const [pending, setPending] = useState<{ leave: () => void; owner: string | undefined }>();
 
   const guard = useMemo<LeaveGuard>(
     () => ({
@@ -41,17 +40,17 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
       },
       request(leave) {
         if (dirtyIds.current.size === 0) leave();
-        else setPending({ leave });
+        else setPending({ leave, owner });
       },
     }),
-    [],
+    [owner],
   );
 
   return (
     <LeaveGuardContext.Provider value={guard}>
       {children}
       <Dialog
-        open={pending !== undefined}
+        open={pending !== undefined && pending.owner === owner}
         title={t('parents.settings.leaveTitle')}
         description={t('parents.settings.leaveDescription')}
         onClose={() => setPending(undefined)}

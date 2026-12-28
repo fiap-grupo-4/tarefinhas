@@ -20,8 +20,10 @@ export function useFamilyId() {
 
 export function useEvents(from: IsoDate, to: IsoDate) {
   const useCases = useUseCases();
-  return useAppQuery([...queryKeys.agenda, from, to], () =>
-    useCases.schoolCalendar.listSchoolEvents.execute({ from, to }),
+  return useAppQuery(
+    [...queryKeys.agenda, from, to],
+    () => useCases.schoolCalendar.listSchoolEvents.execute({ from, to }),
+    { enabled: from !== '' },
   );
 }
 

@@ -1,11 +1,11 @@
 'use client';
 
-import { addDays, type Child, type IsoDate, type SchoolEvent } from '@app/domain';
+import { addDays, startOfWeek, type Child, type IsoDate, type SchoolEvent } from '@app/domain';
 import { t } from '@app/i18n';
 import { Button, EmptyState } from '@app/ui-web';
 import { useState } from 'react';
 import { QueryState, sharedStyles, useSimpleMode } from '@/shared';
-import { familyToday } from '../dates';
+import { familyToday, formatWeek } from '../dates';
 import { useEvents } from '../view-models/use-agenda';
 import { EventList, type EventActions } from './event-list';
 import { WeekControls } from './week-controls';
@@ -27,8 +27,25 @@ export function WeekAgenda({
   const events = useEvents(weekStart, addDays(weekStart, 6));
   const inFilter = (event: SchoolEvent) => !childFilter || event.childId === childFilter;
 
+  const thisWeek = startOfWeek(familyToday());
+  const elsewhere = weekStart !== thisWeek;
+  const range = formatWeek(weekStart);
+
   return (
     <div className={sharedStyles.stack}>
+      {simple && elsewhere ? (
+        // Simple mode has no week controls, so it names the week and leads back.
+        <>
+          <p className={sharedStyles.text}>{t('parents.agenda.weekOf', { range })}</p>
+          <div>
+            <Button
+              variant="secondary"
+              label={t('parents.agenda.backToThisWeek')}
+              onPress={() => onWeekChange(thisWeek)}
+            />
+          </div>
+        </>
+      ) : null}
       {simple ? null : (
         <WeekControls
           childList={childList}
@@ -44,7 +61,11 @@ export function WeekAgenda({
           if (list.length === 0) {
             return (
               <EmptyState
-                title={t('parents.agenda.emptyWeek')}
+                title={
+                  simple && elsewhere
+                    ? t('parents.agenda.emptyWeekOf', { range })
+                    : t('parents.agenda.emptyWeek')
+                }
                 description={t('parents.agenda.emptyHint')}
               />
             );
@@ -69,7 +90,9 @@ export function WeekAgenda({
               {list.length > 1 ? (
                 <>
                   <p className={sharedStyles.muted}>
-                    {t('parents.agenda.moreThisWeek', { count: list.length })}
+                    {elsewhere
+                      ? t('parents.agenda.moreInWeek', { count: list.length, range })
+                      : t('parents.agenda.moreThisWeek', { count: list.length })}
                   </p>
                   <div>
                     <Button

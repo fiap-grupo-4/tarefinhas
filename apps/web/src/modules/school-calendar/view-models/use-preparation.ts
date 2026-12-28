@@ -34,6 +34,18 @@ export function useExistingPreparation(eventId: string) {
   );
 }
 
+/**
+ * One creation at a time per event, kept outside the panel: it can be closed by navigating away
+ * and opened again while the first creation still runs.
+ */
+const queues = new Map<string, Promise<unknown>>();
+
+function inTurn<T>(eventId: string, run: () => Promise<T>): Promise<T> {
+  const next = (queues.get(eventId) ?? Promise.resolve()).then(run, run);
+  queues.set(eventId, next);
+  return next;
+}
+
 /** Creates the tasks the event does not have yet, so that trying again repeats none. */
 export function useCreatePreparation(
   event: SchoolEvent,
@@ -73,7 +85,9 @@ export function useCreatePreparation(
     return ok(result);
   }
 
-  const mutation = useAppMutation(createMissing, {
+  const createInTurn = (tasks: PreparationTask[]) => inTurn(event.id, () => createMissing(tasks));
+
+  const mutation = useAppMutation(createInTurn, {
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.tasks });
       void queryClient.invalidateQueries({ queryKey: queryKeys.panel });

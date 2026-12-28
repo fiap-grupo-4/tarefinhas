@@ -3,10 +3,15 @@ import { appError } from '@app/application';
 import { createUseCases } from '@app/application/testing';
 import { fail } from '@app/domain';
 import { t } from '@app/i18n';
-import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { RewardsScreen } from '.';
+
+// A device away from the family, so that a date read in the device zone shows.
+vi.hoisted(() => {
+  process.env.TZ = 'Asia/Tokyo';
+});
 
 const button = (name: string) => screen.getByRole('button', { name });
 
@@ -75,6 +80,38 @@ describe('RewardsScreen, redemptions', () => {
     expect(await screen.findByText(t('parents.rewards.delivered', what))).toBeTruthy();
   });
 
+  it('sends one command when the button is pressed twice before the screen redraws', async () => {
+    const { backend } = await withRedemption();
+    const deliver = vi.spyOn(backend.redemptionGateway, 'deliver');
+    renderApp(<RewardsScreen />, { backend });
+    const pressed = await screen.findByRole('button', { name: deliverName });
+    act(() => {
+      pressed.click();
+      pressed.click();
+    });
+    expect(await screen.findByText(t('parents.rewards.delivered', what))).toBeTruthy();
+    expect(deliver).toHaveBeenCalledTimes(1);
+  });
+
+  it('dates a request in the zone of the family, not of the device', async () => {
+    const { backend, redemptionId } = await withRedemption();
+    const redemption = backend.redemptions.get(redemptionId)!;
+    backend.redemptions.set(redemptionId, { ...redemption, requestedAt: '2026-12-20T02:30:00Z' });
+    renderApp(<RewardsScreen />, { backend });
+    expect(await screen.findByText(/19 de dezembro às 23:30/)).toBeTruthy();
+  });
+
+  it('announces why a cancellation did not go through', async () => {
+    const { backend } = await withRedemption();
+    backend.redemptionGateway.cancel = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const view = renderApp(<RewardsScreen />, { backend });
+    await view.user.click(await screen.findByRole('button', { name: cancelName }));
+    await view.user.click(button(t('parents.rewards.cancelConfirm')));
+    const dialog = screen.getByRole('dialog');
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toContain(t('errors.NETWORK_ERROR'));
+  });
+
   it('shows one request at a time and no catalogue in simple mode', async () => {
     const { backend } = await withRedemption();
     renderApp(<RewardsScreen />, { backend, complexity: 'simple' });
@@ -127,6 +164,22 @@ describe('RewardsScreen, experiences', () => {
     );
     expect(await screen.findByText(t('parents.rewards.emptyCatalog'))).toBeTruthy();
     expect(backend.rewards.get(rewardId)?.archived).toBe(true);
+  });
+
+  it('announces why an experience was not archived', async () => {
+    const { backend } = guardianBackend();
+    backend.rewardRepository.save = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const view = renderApp(<RewardsScreen />, { backend });
+    const name = 'Escolher o filme';
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.rewards.archiveName', { name }) }),
+    );
+    const dialog = screen.getByRole('dialog');
+    await view.user.click(
+      within(dialog).getByRole('button', { name: t('parents.rewards.archive') }),
+    );
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toContain(t('errors.NETWORK_ERROR'));
   });
 
   it('offers to try again when the store does not load', async () => {

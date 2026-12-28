@@ -15,7 +15,8 @@ export interface IcsEvent {
   multiDay: boolean;
 }
 
-export type IcsSkipReason = 'RECURRENCE' | 'TIMEZONE' | 'DATE' | 'CANCELLED' | 'TITLE';
+export type IcsSkipReason =
+  'RECURRENCE' | 'TIMEZONE' | 'DATE' | 'CANCELLED' | 'TITLE' | 'INCOMPLETE';
 
 export type IcsResult =
   | { ok: true; events: IcsEvent[]; skipped: { title: string; reason: IcsSkipReason }[] }
@@ -26,7 +27,11 @@ interface Property {
   params: Map<string, string>;
 }
 
-type Component = Map<string, Property>;
+interface Component {
+  properties: Map<string, Property>;
+  /** Whether the file says where the event ends. */
+  closed: boolean;
+}
 
 type Moment = { day: string; time?: string };
 
@@ -70,29 +75,37 @@ function parseProperty(line: string): [string, Property] | undefined {
   return [name.toUpperCase(), { value, params: new Map(entries) }];
 }
 
-/** The properties of each event, leaving out what is nested in it, such as alarms. */
+/**
+ * The properties of each event, leaving out what is nested in it, such as alarms. An event that
+ * is never closed ends where the next one starts, so that it cannot swallow the others.
+ */
 function readEvents(lines: string[]): Component[] {
   const events: Component[] = [];
-  let current: Component | undefined;
+  let current: Component['properties'] | undefined;
   let nested = 0;
+  const finish = (closed: boolean) => {
+    if (current) events.push({ properties: current, closed });
+    current = undefined;
+    nested = 0;
+  };
   for (const line of lines) {
     const property = parseProperty(line);
     if (!property) continue;
     const [name, { value }] = property;
     const component = value.trim().toUpperCase();
-    if (name === 'BEGIN') {
+    if (name === 'BEGIN' && component === 'VEVENT') {
+      finish(false);
+      current = new Map();
+    } else if (name === 'BEGIN') {
       if (current) nested += 1;
-      else if (component === 'VEVENT') current = new Map();
     } else if (name === 'END') {
-      if (nested > 0) nested -= 1;
-      else if (current && component === 'VEVENT') {
-        events.push(current);
-        current = undefined;
-      }
+      if (component === 'VEVENT') finish(true);
+      else if (nested > 0) nested -= 1;
     } else if (current && nested === 0) {
       current.set(name, property[1]);
     }
   }
+  finish(false);
   return events;
 }
 
@@ -102,9 +115,22 @@ function unescapeText(value: string): string {
   );
 }
 
-function titleOf(event: Component): string {
-  const summary = unescapeText(event.get('SUMMARY')?.value ?? '');
-  return summary.replace(/\s+/g, ' ').trim().slice(0, TITLE_LENGTH).trim();
+/** Control and direction characters can hide or reorder what the guardian reads. */
+const UNSAFE_CHARACTERS = /[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+
+/** Cuts at the limit of the domain without leaving half of a surrogate pair or a dangling joiner. */
+function truncate(title: string): string {
+  return title
+    .slice(0, TITLE_LENGTH)
+    .replace(/[\uD800-\uDBFF]$/, '')
+    .replace(/\u200D$/, '')
+    .trim();
+}
+
+function titleOf({ properties }: Component): string {
+  const summary = unescapeText(properties.get('SUMMARY')?.value ?? '');
+  const readable = summary.replace(/\s+/g, ' ').replace(UNSAFE_CHARACTERS, '');
+  return truncate(readable.replace(/ {2,}/g, ' ').trim());
 }
 
 /** The instant at which the clocks of `timezone` show the given reading. */
@@ -116,6 +142,18 @@ function instantOf(day: string, time: string, timezone: string): Date {
   };
   return new Date(wall - offsetAt(wall - offsetAt(wall)));
 }
+
+/** Outlook and Exchange name zones as Windows does; from the CLDR windowsZones table. */
+const WINDOWS_ZONES: Record<string, string> = {
+  'E. South America Standard Time': 'America/Sao_Paulo',
+  'SA Eastern Standard Time': 'America/Cayenne',
+  'Central Brazilian Standard Time': 'America/Cuiaba',
+  'SA Western Standard Time': 'America/La_Paz',
+  'SA Pacific Standard Time': 'America/Bogota',
+  'Bahia Standard Time': 'America/Bahia',
+  'Tocantins Standard Time': 'America/Araguaina',
+  'UTC-02': 'Etc/GMT+2',
+};
 
 function isKnownTimezone(timezone: string) {
   try {
@@ -143,8 +181,9 @@ function readMoment({ value, params }: Property, familyZone: string): Moment | '
   if (hour === undefined) return { day };
   if (Number(hour) > 23 || Number(minute) > 59) return 'DATE';
   const time = `${hour}:${minute}`;
-  const sourceZone = utc ? 'UTC' : params.get('TZID');
-  if (sourceZone === undefined) return { day, time };
+  const named = utc ? 'UTC' : params.get('TZID');
+  if (named === undefined) return { day, time };
+  const sourceZone = Object.hasOwn(WINDOWS_ZONES, named) ? WINDOWS_ZONES[named]! : named;
   if (!isKnownTimezone(sourceZone)) return 'TIMEZONE';
   const instant = instantOf(day, time, sourceZone);
   return { day: localDateIn(familyZone, instant), time: localTimeIn(familyZone, instant) };
@@ -156,10 +195,12 @@ function spansDays(start: Moment, end: Moment | undefined) {
   return end.day > (start.time ? start.day : addDays(start.day, 1));
 }
 
-function readEvent(event: Component, familyZone: string): IcsEvent | IcsSkipReason {
+function readEvent(component: Component, familyZone: string): IcsEvent | IcsSkipReason {
+  if (!component.closed) return 'INCOMPLETE';
+  const event = component.properties;
   if (event.get('STATUS')?.value.trim().toUpperCase() === 'CANCELLED') return 'CANCELLED';
   if (['RRULE', 'RDATE', 'RECURRENCE-ID'].some((name) => event.has(name))) return 'RECURRENCE';
-  const title = titleOf(event);
+  const title = titleOf(component);
   if (!title) return 'TITLE';
   const startProperty = event.get('DTSTART');
   if (!startProperty) return 'DATE';

@@ -52,7 +52,7 @@ describe('parseIcs', () => {
     const { events, skipped } = parsed(
       calendar(
         ...event('DTSTART:20261201', 'RRULE:FREQ=WEEKLY', 'SUMMARY:Toda semana'),
-        ...event('DTSTART;TZID=E. South America Standard Time:20261201T080000', 'SUMMARY:Fuso'),
+        ...event('DTSTART;TZID=Customized Time Zone:20261201T080000', 'SUMMARY:Fuso'),
         ...event('DTSTART:20260230', 'SUMMARY:Data impossível'),
         ...event('DTSTART:20261201', 'STATUS:CANCELLED', 'SUMMARY:Cancelado'),
         ...event('DTSTART:20261201'),
@@ -127,5 +127,56 @@ describe('parseIcs', () => {
     const started = performance.now();
     parseIcs(hostile, zone);
     expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it('never splits an emoji when cutting a title, nor breaks a joined one', () => {
+    const title = (summary: string) =>
+      parsed(calendar(...event('DTSTART:20261223', `SUMMARY:${summary}`))).events[0]?.title;
+    expect(title(`${'a'.repeat(79)}😀 fim`)).toBe('a'.repeat(79));
+    const family = '👨\u200D👩\u200D👧';
+    expect(title(`Festa ${family}`)).toBe(`Festa ${family}`);
+  });
+
+  it('drops control and direction characters from a title', () => {
+    const summary = 'Pro\u0007va\u009F \u200Ede\u200F \u202Eartes\u202C \u2066final\u2069';
+    expect(
+      parsed(calendar(...event('DTSTART:20261223', `SUMMARY:${summary}`))).events[0]?.title,
+    ).toBe('Prova de artes final');
+  });
+
+  it('reports an event left open and goes on with the next ones', () => {
+    const { events, skipped } = parsed(
+      calendar(
+        'BEGIN:VEVENT',
+        'DTSTART:20261201',
+        'SUMMARY:Aberto',
+        'BEGIN:VALARM',
+        ...event('DTSTART:20261202', 'SUMMARY:Seguinte'),
+        'BEGIN:VEVENT',
+        'DTSTART:20261203',
+        'SUMMARY:Sem fim',
+      ),
+    );
+    expect(events.map(({ title }) => title)).toEqual(['Seguinte']);
+    expect(skipped).toEqual([
+      { title: 'Aberto', reason: 'INCOMPLETE' },
+      { title: 'Sem fim', reason: 'INCOMPLETE' },
+    ]);
+  });
+
+  it.each([
+    ['E. South America Standard Time', '12:00'],
+    ['Bahia Standard Time', '12:00'],
+    ['Tocantins Standard Time', '12:00'],
+    ['SA Eastern Standard Time', '12:00'],
+    ['Central Brazilian Standard Time', '13:00'],
+    ['SA Western Standard Time', '13:00'],
+    ['SA Pacific Standard Time', '14:00'],
+    ['UTC-02', '11:00'],
+  ])('reads the Windows zone %s', (windowsZone, familyTime) => {
+    const { events } = parsed(
+      calendar(...event(`DTSTART;TZID="${windowsZone}":20261223T120000`, 'SUMMARY:x')),
+    );
+    expect(events[0]).toMatchObject({ day: '2026-12-23', startTime: familyTime });
   });
 });

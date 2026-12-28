@@ -13,6 +13,7 @@ import { errorMessage, Form, sharedStyles, useSimpleMode } from '@/shared';
 import { eventTypes } from '../event-types';
 import type { EventFields } from '../view-models/use-agenda';
 import { DateField } from './date-field';
+import { KeptTasksNotice } from './kept-tasks-notice';
 import styles from './agenda.module.css';
 
 const STEPS = ['type', 'title', 'date', 'child'] as const;
@@ -132,6 +133,9 @@ export function EventForm({
           </div>
         ) : null}
       </div>
+      {initial && day && day !== initial.day ? (
+        <KeptTasksNotice eventId={initial.id} message={t('parents.agenda.keptTasksMoved')} />
+      ) : null}
       {failure ? <Banner tone="danger" message={errorMessage(failure)} /> : null}
       <div className={sharedStyles.actions}>
         {simple && stepIndex > 0 ? (

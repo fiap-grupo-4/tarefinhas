@@ -3,7 +3,7 @@
 import { addDays, type Child, type IsoDate } from '@app/domain';
 import { t } from '@app/i18n';
 import { IconButton, SegmentedControl } from '@app/ui-web';
-import { formatShortDay } from '../dates';
+import { formatWeek } from '../dates';
 import styles from './agenda.module.css';
 
 const ALL_CHILDREN = '';
@@ -40,12 +40,7 @@ export function WeekControls({
           accessibilityLabel={t('parents.agenda.previousWeek')}
           onPress={() => onWeekChange(addDays(weekStart, -7))}
         />
-        <strong role="status">
-          {t('parents.agenda.weekRange', {
-            from: formatShortDay(weekStart),
-            to: formatShortDay(addDays(weekStart, 6)),
-          })}
-        </strong>
+        <strong role="status">{formatWeek(weekStart)}</strong>
         <IconButton
           iconName="arrow-right"
           accessibilityLabel={t('parents.agenda.nextWeek')}

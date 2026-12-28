@@ -3,7 +3,7 @@ import { appError } from '@app/application';
 import { addDays, defaultFamilyTimezone, fail, localDateIn } from '@app/domain';
 import { t } from '@app/i18n';
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { AgendaScreen } from '.';
 
@@ -301,5 +301,201 @@ describe('AgendaScreen, .ics import', () => {
     await choose(view, file('grande.ics', ['X'.repeat(1_000_001)]));
     const message = t('parents.agenda.tooLarge', { file: 'grande.ics' });
     expect(await screen.findByText(message)).toBeTruthy();
+  });
+});
+
+/** A promise the test resolves when it wants the pending call to go on. */
+function gate() {
+  let open = () => {};
+  const closed = new Promise<void>((resolve) => (open = resolve));
+  return { closed, open: () => open() };
+}
+
+const calendarOf = (...events: string[][]) =>
+  new File(
+    [
+      [
+        'BEGIN:VCALENDAR',
+        ...events.flatMap((lines) => ['BEGIN:VEVENT', ...lines, 'END:VEVENT']),
+        'END:VCALENDAR',
+      ].join('\r\n'),
+    ],
+    'turma.ics',
+    { type: 'text/calendar' },
+  );
+
+const dated = (title: string, day = today()) => [
+  `DTSTART;VALUE=DATE:${day.replaceAll('-', '')}`,
+  `SUMMARY:${title}`,
+];
+
+async function chooseFile(view: View, chosen: File) {
+  await view.user.click(await findButton(t('parents.agenda.import')));
+  await view.user.upload(screen.getByLabelText(t('parents.agenda.fileLabel')), chosen);
+}
+
+const importCount = (count: number) => t('parents.agenda.importSelected', { count });
+const box = (name: string) => screen.findByRole('checkbox', { name });
+const isChecked = async (name: string) => ((await box(name)) as HTMLInputElement).checked;
+const isDisabled = (element: HTMLElement) => (element as HTMLInputElement).disabled;
+
+describe('AgendaScreen, import while things go wrong or take long', () => {
+  it('keeps what the guardian left out after a partial failure', async () => {
+    const view = renderAgenda();
+    const save = view.backend.schoolEventRepository.save;
+    view.backend.schoolEventRepository.save = async (event) =>
+      event.title === 'Falha' ? fail(appError('NETWORK_ERROR', 'offline')) : save(event);
+    await chooseFile(view, calendarOf(dated('Entra'), dated('Falha'), dated('Fica de fora')));
+    await view.user.click(await box('Fica de fora'));
+    await view.user.click(button(importCount(2)));
+    const partial = t('parents.agenda.importPartial', { count: 1, titles: 'Falha' });
+    expect(await screen.findByText(partial)).toBeTruthy();
+    expect(await isChecked('Fica de fora')).toBe(false);
+    expect(await isChecked('Entra')).toBe(false);
+    expect(await isChecked('Falha')).toBe(true);
+    expect(button(importCount(1))).toBeTruthy();
+  });
+
+  it('locks the choices and the way out while saving', async () => {
+    const view = renderAgenda();
+    const saving = gate();
+    const save = view.backend.schoolEventRepository.save;
+    view.backend.schoolEventRepository.save = async (event) => {
+      await saving.closed;
+      return save(event);
+    };
+    await chooseFile(view, calendarOf(dated('Entra')));
+    await view.user.click(await findButton(importCount(1)));
+    await waitFor(async () => expect(isDisabled(await box('Entra'))).toBe(true));
+    expect(isDisabled(button(t('common.actions.cancel')))).toBe(true);
+    expect(isDisabled(radio('Theo'))).toBe(true);
+    saving.open();
+    await waitFor(() => expect(events(view)).toHaveLength(1));
+  });
+
+  it('asks the agenda nothing when the file has no usable date', async () => {
+    const view = renderAgenda();
+    const list = vi.spyOn(view.backend.schoolEventRepository, 'list');
+    await chooseFile(view, calendarOf(['SUMMARY:Sem data']));
+    expect(await screen.findByText(t('parents.agenda.skippedTitle'))).toBeTruthy();
+    expect(list.mock.calls.filter(([options]) => !options.from || !options.to)).toEqual([]);
+  });
+});
+
+describe('AgendaScreen, preparation while things take long', () => {
+  function withExam(day = today()) {
+    const sample = emptyAgenda();
+    const id = sample.backend.uuid();
+    sample.backend.schoolEvents.set(id, {
+      id,
+      familyId: sample.familyId,
+      childId: sample.children.lia,
+      type: 'EXAM',
+      title: 'Prova de artes',
+      day,
+    });
+    return { ...sample, eventId: id };
+  }
+
+  const prepare = () => t('parents.agenda.prepareNamed', { name: 'Prova de artes' });
+  const createAll = () => t('parents.agenda.createTasks', { count: 3 });
+
+  function slowTasks(backend: ReturnType<typeof withExam>['backend']) {
+    const saving = gate();
+    const save = backend.taskRepository.save;
+    backend.taskRepository.save = async (...input) => {
+      await saving.closed;
+      return save(...input);
+    };
+    return saving;
+  }
+
+  it('locks the choices and the way out while creating', async () => {
+    const { backend } = withExam();
+    const saving = slowTasks(backend);
+    const view = renderApp(<AgendaScreen />, { backend });
+    await view.user.click(await findButton(prepare()));
+    await view.user.click(await findButton(createAll()));
+    const step = t('parents.agenda.steps.review');
+    await waitFor(async () => expect(isDisabled(await box(step))).toBe(true));
+    expect(isDisabled(button(t('parents.agenda.notNow')))).toBe(true);
+    saving.open();
+    await waitFor(() => expect(preparationTasks(view)).toHaveLength(3));
+  });
+
+  it('repeats nothing when the panel is opened again while still creating', async () => {
+    const { backend } = withExam();
+    const saving = slowTasks(backend);
+    const first = renderApp(<AgendaScreen />, { backend });
+    await first.user.click(await findButton(prepare()));
+    await first.user.click(await findButton(createAll()));
+    first.unmount();
+
+    const again = renderApp(<AgendaScreen />, { backend });
+    await again.user.click(await findButton(prepare()));
+    await again.user.click(await findButton(createAll()));
+    saving.open();
+    await waitFor(() => expect(preparationTasks(again).length).toBeGreaterThanOrEqual(3));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(preparationTasks(again)).toHaveLength(3);
+  });
+
+  async function withPreparedExam() {
+    const sample = withExam();
+    const view = renderApp(<AgendaScreen />, { backend: sample.backend });
+    await view.user.click(await findButton(prepare()));
+    await view.user.click(await findButton(createAll()));
+    await findButton(prepare());
+    return view;
+  }
+
+  it('says the tasks stay when the exam changes date', async () => {
+    const view = await withPreparedExam();
+    const name = 'Prova de artes';
+    await view.user.click(button(t('parents.agenda.editNamed', { name })));
+    expect(screen.queryByText(t('parents.agenda.keptTasksMoved'))).toBeNull();
+    await fillDate(view, addDays(today(), 3));
+    expect(await screen.findByText(t('parents.agenda.keptTasksMoved'))).toBeTruthy();
+  });
+
+  it('says the tasks stay when the exam is deleted, and only then', async () => {
+    const view = await withPreparedExam();
+    const name = 'Prova de artes';
+    await view.user.click(button(t('parents.agenda.deleteNamed', { name })));
+    expect(await screen.findByText(t('parents.agenda.keptTasksDeleted'))).toBeTruthy();
+  });
+
+  it('announces why an event was not deleted, with no note about tasks it lacks', async () => {
+    const { backend } = withExam();
+    backend.schoolEventRepository.delete = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const view = renderApp(<AgendaScreen />, { backend });
+    const name = 'Prova de artes';
+    await view.user.click(await findButton(t('parents.agenda.deleteNamed', { name })));
+    await view.user.click(button(t('parents.agenda.deleteConfirm')));
+    const alert = await within(screen.getByRole('dialog')).findByRole('alert');
+    expect(alert.textContent).toContain(t('errors.NETWORK_ERROR'));
+    expect(screen.queryByText(t('parents.agenda.keptTasksDeleted'))).toBeNull();
+  });
+});
+
+describe('AgendaScreen, simple mode away from the current week', () => {
+  it('names the week shown and offers the way back', async () => {
+    const later = addDays(today(), 14);
+    const view = renderApp(<AgendaScreen />, {
+      backend: emptyAgenda().backend,
+      complexity: 'simple',
+    });
+    await view.user.click(await findButton(t('parents.agenda.new')));
+    await view.user.click(button(t('parents.agenda.next')));
+    await view.user.type(titleField(), 'Festa');
+    await view.user.click(button(t('parents.agenda.next')));
+    await fillDate(view, later);
+    await view.user.click(button(t('parents.agenda.next')));
+    await view.user.click(button(t('parents.agenda.save')));
+    expect(await screen.findByText(/^Semana de /)).toBeTruthy();
+
+    await view.user.click(button(t('parents.agenda.backToThisWeek')));
+    expect(await screen.findByText(t('parents.agenda.emptyWeek'))).toBeTruthy();
+    expect(screen.queryByText(/^Semana de /)).toBeNull();
   });
 });

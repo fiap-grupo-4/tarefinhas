@@ -1,6 +1,7 @@
 'use client';
 
 import type { RedemptionSummary } from '@app/application';
+import { defaultFamilyTimezone } from '@app/domain';
 import { t } from '@app/i18n';
 import { Button, Icon, Surface } from '@app/ui-web';
 import { sharedStyles } from '@/shared';
@@ -12,6 +13,7 @@ const requestedAt = new Intl.DateTimeFormat('pt-BR', {
   month: 'long',
   hour: '2-digit',
   minute: '2-digit',
+  timeZone: defaultFamilyTimezone,
 });
 
 export function DeliveryList({

@@ -56,13 +56,18 @@ export function ImportPreview({
   onCancel: () => void;
 }) {
   const [childId, setChildId] = useState(childList[0]?.id ?? '');
-  // Positions whose box differs from the default: new events checked, repeated ones not.
-  const [flipped, setFlipped] = useState<ReadonlySet<number>>(new Set());
+  // What the guardian chose, by position. Without a choice, new events are checked and
+  // repeated ones are not.
+  const [choices, setChoices] = useState<ReadonlyMap<number, boolean>>(new Map());
   const days = calendar.events.map((event) => event.day).sort();
   const agenda = useEvents(days[0] ?? '', days.at(-1) ?? '');
   const childName = childList.find((child) => child.id === childId)?.nickname ?? '';
   const imports = useImportEvents(({ imported, failed }, events) => {
-    setFlipped(new Set());
+    // What was saved goes back to the default, which leaves it out as already in the agenda.
+    const saved = new Set(events.filter((event) => !failed.includes(event)));
+    setChoices(
+      (current) => new Map([...current].filter(([index]) => !saved.has(calendar.events[index]!))),
+    );
     if (failed.length === 0) {
       const message = t('parents.agenda.imported', { kid: childName, count: imported });
       onImported(message, events[0]?.day ?? '');
@@ -70,16 +75,10 @@ export function ImportPreview({
   });
   const { result } = imports;
 
-  function toggle(index: number) {
-    const next = new Set(flipped);
-    if (!next.delete(index)) next.add(index);
-    setFlipped(next);
-  }
-
   function preview(existing: SchoolEvent[]) {
     const rows = calendar.events.map((event, index) => {
       const repeated = isInAgenda(event, childId, existing);
-      return { event, repeated, checked: flipped.has(index) === repeated };
+      return { event, repeated, checked: choices.get(index) ?? !repeated };
     });
     const chosen = rows.filter((row) => row.checked).map((row) => row.event);
     const repeated = rows.filter((row) => row.repeated).length;
@@ -97,9 +96,10 @@ export function ImportPreview({
             label={t('parents.agenda.importTo')}
             value={childId}
             options={childList.map((child) => ({ value: child.id, label: child.nickname }))}
+            disabled={imports.pending}
             onValueChange={(next) => {
               setChildId(next);
-              setFlipped(new Set());
+              setChoices(new Map());
             }}
           />
         </div>
@@ -110,7 +110,8 @@ export function ImportPreview({
                 title={row.event.title}
                 details={eventDetails(row.event, row.repeated)}
                 checked={row.checked}
-                onToggle={() => toggle(index)}
+                disabled={imports.pending}
+                onToggle={() => setChoices(new Map(choices).set(index, !row.checked))}
               />
             </li>
           ))}
@@ -121,7 +122,7 @@ export function ImportPreview({
             tone="danger"
             message={t('parents.agenda.importPartial', {
               count: result.imported,
-              titles: result.failed.join(', '),
+              titles: result.failed.map((event) => event.title).join(', '),
             })}
           />
         ) : null}
@@ -132,7 +133,12 @@ export function ImportPreview({
             loading={imports.pending}
             onPress={() => imports.run(childId, chosen)}
           />
-          <Button variant="secondary" label={t('common.actions.cancel')} onPress={onCancel} />
+          <Button
+            variant="secondary"
+            label={t('common.actions.cancel')}
+            disabled={imports.pending}
+            onPress={onCancel}
+          />
         </div>
       </>
     );

@@ -78,15 +78,11 @@ export function RedemptionSection() {
       <Dialog
         open={cancelling !== undefined}
         title={t('parents.rewards.cancelTitle', { kid: cancelling?.childNickname ?? '' })}
-        description={
-          resolution.failure
-            ? errorMessage(resolution.failure)
-            : t('parents.rewards.cancelDetail', {
-                what: cancelling?.title ?? '',
-                points: cancelling?.cost ?? 0,
-                kid: cancelling?.childNickname ?? '',
-              })
-        }
+        description={t('parents.rewards.cancelDetail', {
+          what: cancelling?.title ?? '',
+          points: cancelling?.cost ?? 0,
+          kid: cancelling?.childNickname ?? '',
+        })}
         onClose={() => setCancelling(undefined)}
         closeLabel={t('common.actions.close')}
         primaryAction={{
@@ -100,7 +96,11 @@ export function RedemptionSection() {
           label: t('parents.rewards.cancelKeep'),
           onPress: () => setCancelling(undefined),
         }}
-      />
+      >
+        {resolution.failure ? (
+          <Banner tone="danger" message={errorMessage(resolution.failure)} />
+        ) : null}
+      </Dialog>
     </FocusableSection>
   );
 }

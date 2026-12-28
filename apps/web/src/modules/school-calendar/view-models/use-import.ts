@@ -9,7 +9,7 @@ import { useFamilyId, useRefreshAgenda } from './use-agenda';
 
 export interface ImportResult {
   imported: number;
-  failed: string[];
+  failed: IcsEvent[];
 }
 
 export function isInAgenda(candidate: IcsEvent, childId: string, agenda: SchoolEvent[]) {
@@ -31,7 +31,8 @@ export function useImportEvents(onSettled: (result: ImportResult, events: IcsEve
   const mutation = useAppMutation(
     async ({ childId, events }: { childId: string; events: IcsEvent[] }) => {
       const result: ImportResult = { imported: 0, failed: [] };
-      for (const { title, day, startTime } of events) {
+      for (const event of events) {
+        const { title, day, startTime } = event;
         const saved = await useCases.schoolCalendar.createSchoolEvent.execute({
           familyId,
           event: {
@@ -43,7 +44,7 @@ export function useImportEvents(onSettled: (result: ImportResult, events: IcsEve
           },
         });
         if (saved.success) result.imported += 1;
-        else result.failed.push(title);
+        else result.failed.push(event);
       }
       return ok(result);
     },

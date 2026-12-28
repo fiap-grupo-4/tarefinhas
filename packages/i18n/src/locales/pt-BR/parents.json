@@ -468,7 +468,7 @@
     "deleteNamed": "Excluir {{name}}",
     "editTitle": "Editar evento",
     "deleteTitle": "Excluir {{name}}?",
-    "deleteDesc": "O evento sai da agenda. Tarefas de preparação já criadas continuam.",
+    "deleteDesc": "O evento sai da agenda.",
     "deleteConfirm": "Excluir evento",
     "deleted": "{{name}} saiu da agenda.",
     "save": "Salvar evento",
@@ -504,12 +504,19 @@
       "TIMEZONE": "fuso horário desconhecido",
       "DATE": "data inválida",
       "CANCELLED": "cancelado no calendário",
-      "TITLE": "sem título"
+      "TITLE": "sem título",
+      "INCOMPLETE": "evento incompleto no arquivo"
     },
     "tooLarge": "O arquivo {{file}} é grande demais (até 1 MB e 500 eventos). Nada foi importado.",
     "noEvents": "O arquivo {{file}} não tem eventos. Nada foi importado.",
     "imported": "Eventos importados para {{kid}}: {{count}}.",
-    "importPartial": "Eventos que entraram: {{count}}. Não deu para salvar: {{titles}}. Tente de novo."
+    "importPartial": "Eventos que entraram: {{count}}. Não deu para salvar: {{titles}}. Tente de novo.",
+    "weekOf": "Semana de {{range}}",
+    "emptyWeekOf": "Nenhum evento na semana de {{range}}",
+    "moreInWeek": "Mostrando 1 de {{count}} na semana de {{range}}.",
+    "backToThisWeek": "Voltar para esta semana",
+    "keptTasksDeleted": "As tarefas de preparação já criadas continuam como estão.",
+    "keptTasksMoved": "As tarefas de preparação já criadas continuam nas datas de antes."
   },
   "family": {
     "title": "Família",

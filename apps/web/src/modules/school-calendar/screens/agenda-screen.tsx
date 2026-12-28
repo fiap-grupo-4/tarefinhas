@@ -7,13 +7,14 @@ import {
   type SchoolEvent,
 } from '@app/domain';
 import { t } from '@app/i18n';
-import { Button, Dialog, EmptyState, Heading, Surface } from '@app/ui-web';
+import { Banner, Button, Dialog, EmptyState, Heading, Surface } from '@app/ui-web';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage, Page, QueryState, sharedStyles, useSimpleMode, useToast } from '@/shared';
 import styles from '../components/agenda.module.css';
 import { EventForm } from '../components/event-form';
 import { ImportPanel } from '../components/import-panel';
+import { KeptTasksNotice } from '../components/kept-tasks-notice';
 import { PreparationPanel } from '../components/preparation-panel';
 import { WeekAgenda } from '../components/week-agenda';
 import { familyToday } from '../dates';
@@ -135,7 +136,7 @@ function Agenda({ childList }: { childList: Child[] }) {
       <Dialog
         open={deleting !== undefined}
         title={t('parents.agenda.deleteTitle', { name: deleting?.title ?? '' })}
-        description={remove.error ? errorMessage(remove.error) : t('parents.agenda.deleteDesc')}
+        description={t('parents.agenda.deleteDesc')}
         onClose={() => setDeleting(undefined)}
         closeLabel={t('common.actions.close')}
         primaryAction={{
@@ -148,7 +149,12 @@ function Agenda({ childList }: { childList: Child[] }) {
           label: t('common.actions.cancel'),
           onPress: () => setDeleting(undefined),
         }}
-      />
+      >
+        {deleting ? (
+          <KeptTasksNotice eventId={deleting.id} message={t('parents.agenda.keptTasksDeleted')} />
+        ) : null}
+        {remove.error ? <Banner tone="danger" message={errorMessage(remove.error)} /> : null}
+      </Dialog>
     </>
   );
 }

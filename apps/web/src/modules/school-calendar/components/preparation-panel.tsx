@@ -76,7 +76,7 @@ export function PreparationPanel({
                             : formatShortDay(day)
                         }
                         checked={titles.includes(title) || !left.includes(title)}
-                        disabled={titles.includes(title)}
+                        disabled={preparation.pending || titles.includes(title)}
                         onToggle={() => toggle(title)}
                       />
                     </li>
@@ -113,6 +113,7 @@ export function PreparationPanel({
                   <Button
                     variant="secondary"
                     label={t('parents.agenda.notNow')}
+                    disabled={preparation.pending}
                     onPress={() => onDone()}
                   />
                 </div>

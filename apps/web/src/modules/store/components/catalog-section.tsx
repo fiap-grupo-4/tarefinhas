@@ -2,7 +2,7 @@
 
 import type { Reward } from '@app/domain';
 import { t } from '@app/i18n';
-import { Button, Dialog, EmptyState, Surface } from '@app/ui-web';
+import { Banner, Button, Dialog, EmptyState, Surface } from '@app/ui-web';
 import { useRef, useState } from 'react';
 import { errorMessage, QueryState, sharedStyles, useToast } from '@/shared';
 import { useArchiveReward, useRewards, useSaveReward } from '../view-models/use-rewards';
@@ -85,7 +85,7 @@ export function CatalogSection() {
       <Dialog
         open={archiving !== undefined}
         title={t('parents.rewards.archiveTitle', { name: archiving?.title ?? '' })}
-        description={archive.error ? errorMessage(archive.error) : t('parents.rewards.archiveNote')}
+        description={t('parents.rewards.archiveNote')}
         onClose={() => setArchiving(undefined)}
         closeLabel={t('common.actions.close')}
         primaryAction={{
@@ -98,7 +98,9 @@ export function CatalogSection() {
           label: t('common.actions.cancel'),
           onPress: () => setArchiving(undefined),
         }}
-      />
+      >
+        {archive.error ? <Banner tone="danger" message={errorMessage(archive.error)} /> : null}
+      </Dialog>
     </FocusableSection>
   );
 }

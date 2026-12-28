@@ -1,4 +1,5 @@
-import { defaultFamilyTimezone, localDateIn, type IsoDate } from '@app/domain';
+import { addDays, defaultFamilyTimezone, localDateIn, type IsoDate } from '@app/domain';
+import { t } from '@app/i18n';
 
 /** The families have no setting for their timezone yet, so all of them use the default. */
 export const familyTimezone = defaultFamilyTimezone;
@@ -14,3 +15,9 @@ const format = (options: Intl.DateTimeFormatOptions) => {
 const abbreviatedDay = format({ weekday: 'short', day: 'numeric', month: 'short' });
 export const formatDayHeading = (day: IsoDate) => abbreviatedDay(day).replaceAll('.', '');
 export const formatShortDay = format({ day: 'numeric', month: 'long' });
+
+export const formatWeek = (weekStart: IsoDate) =>
+  t('parents.agenda.weekRange', {
+    from: formatShortDay(weekStart),
+    to: formatShortDay(addDays(weekStart, 6)),
+  });

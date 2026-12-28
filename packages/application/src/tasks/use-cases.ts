@@ -36,6 +36,21 @@ export type TaskInput = Omit<Task, 'id' | 'familyId' | 'archived' | 'supportLeve
   supportLevel?: SupportLevel | undefined;
 };
 
+export interface SavedTask {
+  task: Task;
+  /** The task is stored but its occurrences are stale: offer SyncTaskOccurrences. */
+  occurrencesPending: boolean;
+}
+
+export type OccurrenceSync = { created: number; updated: number; removed: number };
+
+// The save already happened, so a failed sync must not read as a failed save: that invites a
+// retry of the whole command and, on creation, a duplicate.
+async function syncAfterSave(commands: OccurrenceCommandGateway, task: Task) {
+  const synced = await commands.syncTaskOccurrences(task.id);
+  return ok<SavedTask>({ task, occurrencesPending: !synced.success });
+}
+
 function requireChildren(childIds: string[]) {
   return childIds.length > 0
     ? ok(undefined)
@@ -44,7 +59,7 @@ function requireChildren(childIds: string[]) {
 
 export class CreateTask implements UseCase<
   { familyId: string; task: TaskInput; childIds: string[] },
-  Task
+  SavedTask
 > {
   constructor(
     private readonly deps: {
@@ -68,14 +83,13 @@ export class CreateTask implements UseCase<
     if (!task.success) return task;
     const saved = await this.deps.tasks.save(task.data, input.childIds);
     if (!saved.success) return saved;
-    const synced = await this.deps.commands.syncTaskOccurrences(task.data.id);
-    return synced.success ? task : synced;
+    return syncAfterSave(this.deps.commands, task.data);
   }
 }
 
 export class UpdateTask implements UseCase<
   { taskId: string; changes: Partial<TaskInput>; childIds?: string[] },
-  Task
+  SavedTask
 > {
   constructor(
     private readonly deps: { tasks: TaskRepository; commands: OccurrenceCommandGateway },
@@ -93,12 +107,11 @@ export class UpdateTask implements UseCase<
     if (!task.success) return task;
     const saved = await this.deps.tasks.save(task.data, childIds);
     if (!saved.success) return saved;
-    const synced = await this.deps.commands.syncTaskOccurrences(task.data.id);
-    return synced.success ? task : synced;
+    return syncAfterSave(this.deps.commands, task.data);
   }
 }
 
-export class ArchiveTask implements UseCase<{ taskId: string }, Task> {
+export class ArchiveTask implements UseCase<{ taskId: string }, SavedTask> {
   constructor(
     private readonly deps: { tasks: TaskRepository; commands: OccurrenceCommandGateway },
   ) {}
@@ -110,8 +123,15 @@ export class ArchiveTask implements UseCase<{ taskId: string }, Task> {
     const archived = archiveTask(found.data.task);
     const saved = await this.deps.tasks.save(archived, found.data.childIds);
     if (!saved.success) return saved;
-    const synced = await this.deps.commands.syncTaskOccurrences(archived.id);
-    return synced.success ? ok(archived) : synced;
+    return syncAfterSave(this.deps.commands, archived);
+  }
+}
+
+export class SyncTaskOccurrences implements UseCase<{ taskId: string }, OccurrenceSync> {
+  constructor(private readonly commands: OccurrenceCommandGateway) {}
+
+  execute(input: { taskId: string }) {
+    return this.commands.syncTaskOccurrences(input.taskId);
   }
 }
 

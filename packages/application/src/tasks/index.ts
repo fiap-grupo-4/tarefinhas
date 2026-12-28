@@ -22,6 +22,13 @@ export {
   ReorderTasks,
   StartOccurrence,
   SubmitOccurrence,
+  SyncTaskOccurrences,
   UpdateTask,
 } from './use-cases';
-export type { CreateChoiceGroupInput, ReorderInput, TaskInput } from './use-cases';
+export type {
+  CreateChoiceGroupInput,
+  OccurrenceSync,
+  ReorderInput,
+  SavedTask,
+  TaskInput,
+} from './use-cases';

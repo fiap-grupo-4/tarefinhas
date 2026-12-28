@@ -1,6 +1,8 @@
 import type { Points } from '@app/domain';
 import { createUseCases, createSampleFamily } from '../testing';
-import { describe, expect, it } from 'vitest';
+import { fail } from '@app/domain';
+import { describe, expect, it, vi } from 'vitest';
+import { appError } from '../shared';
 
 const clock = { now: () => new Date('2030-01-05T09:00:00') };
 
@@ -43,7 +45,7 @@ describe('CreateTask, UpdateTask and ArchiveTask', () => {
     });
     expect(created.success).toBe(true);
     const occurrences = [...backend.occurrences.values()].filter(
-      (occurrence) => created.success && occurrence.taskId === created.data.id,
+      (occurrence) => created.success && occurrence.taskId === created.data.task.id,
     );
     expect(occurrences.length).toBeGreaterThan(0);
   });
@@ -209,7 +211,7 @@ describe('ReorderTasks', () => {
       task: taskInput({ title: 'Segunda', freeOrder: true }),
       childIds: [children.lia],
     });
-    const ids = [first, second].map((result) => (result.success ? result.data.id : ''));
+    const ids = [first, second].map((result) => (result.success ? result.data.task.id : ''));
     const occurrenceIds = [...backend.occurrences.values()]
       .filter((occurrence) => ids.includes(occurrence.taskId) && occurrence.day === day)
       .map((occurrence) => occurrence.id);
@@ -249,5 +251,49 @@ describe('ListTasks and GetTask', () => {
     expect(single.success && single.data.task.title).toBe('Lição de casa');
     const missing = await useCases.tasks.getTask.execute({ taskId: 'missing' });
     expect(missing.success ? undefined : missing.error.code).toBe('NOT_FOUND');
+  });
+});
+
+describe('Occurrence sync failing after a save', () => {
+  const offline = async () => fail(appError('NETWORK_ERROR', 'offline'));
+
+  it('reports the task as saved, with the occurrences pending', async () => {
+    const { useCases, familyId, children, backend } = setup();
+    const sync = vi.spyOn(backend.commands, 'syncTaskOccurrences').mockImplementation(offline);
+    const before = backend.tasks.size;
+    const created = await useCases.tasks.createTask.execute({
+      familyId,
+      task: taskInput(),
+      childIds: [children.lia],
+    });
+    expect(created).toMatchObject({ success: true, data: { occurrencesPending: true } });
+    expect(backend.tasks.size).toBe(before + 1);
+    const taskId = created.success ? created.data.task.id : '';
+
+    for (const result of [
+      await useCases.tasks.updateTask.execute({ taskId, changes: { title: 'Outra' } }),
+      await useCases.tasks.archiveTask.execute({ taskId }),
+    ]) {
+      expect(result).toMatchObject({ success: true, data: { occurrencesPending: true } });
+    }
+
+    sync.mockRestore();
+  });
+
+  it('can retry only the sync', async () => {
+    const { useCases, familyId, children, backend } = setup();
+    vi.spyOn(backend.commands, 'syncTaskOccurrences').mockImplementationOnce(offline);
+    const created = await useCases.tasks.createTask.execute({
+      familyId,
+      task: taskInput(),
+      childIds: [children.lia],
+    });
+    const taskId = created.success ? created.data.task.id : '';
+    const before = backend.tasks.size;
+
+    const retried = await useCases.tasks.syncTaskOccurrences.execute({ taskId });
+
+    expect(retried.success && retried.data.created).toBeGreaterThan(0);
+    expect(backend.tasks.size).toBe(before);
   });
 });

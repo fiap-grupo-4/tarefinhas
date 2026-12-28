@@ -61,6 +61,7 @@ import {
 } from '../store';
 import {
   ArchiveTask,
+  SyncTaskOccurrences,
   ChooseOption,
   CompleteStep,
   CreateChoiceGroup,
@@ -178,6 +179,7 @@ export function createUseCases(backend: Ports) {
       }),
       updateTask: new UpdateTask({ tasks: backend.taskRepository, commands: backend.commands }),
       archiveTask: new ArchiveTask({ tasks: backend.taskRepository, commands: backend.commands }),
+      syncTaskOccurrences: new SyncTaskOccurrences(backend.commands),
       listTasks: new ListTasks(backend.taskRepository),
       getTask: new GetTask(backend.taskRepository),
       startOccurrence: new StartOccurrence({ commands: backend.commands, keys }),

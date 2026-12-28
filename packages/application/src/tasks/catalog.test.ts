@@ -94,6 +94,6 @@ describe('Task support level', () => {
         freeOrder: false,
       },
     });
-    expect(created.success && created.data.supportLevel).toBe('FULL');
+    expect(created.success && created.data.task.supportLevel).toBe('FULL');
   });
 });

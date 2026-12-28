@@ -21,7 +21,7 @@ export function useItemCommand() {
     setFailures((current) => withoutKey(current, itemId));
     const origin = document.activeElement;
     command()
-      .then(() => focusIfNotTaken(origin, focusHeading))
+      .then(() => focusIfNotTaken(origin, () => focusHeading({ scroll: true })))
       .catch(() => setFailures((current) => new Map(current).set(itemId, failureMessage)))
       .finally(() => {
         sending.current.delete(itemId);

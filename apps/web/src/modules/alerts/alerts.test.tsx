@@ -315,7 +315,7 @@ describe('focus that somebody else took', () => {
     expect(document.activeElement).toBe(sevenHours);
   });
 
-  it('moves the focus to the heading without scrolling when nobody took it', async () => {
+  it('moves the focus to the heading and scrolls to it when nobody took it', async () => {
     const sample = guardianBackend();
     await askForHelp(sample);
     const { release } = heldAnswer(sample.backend);
@@ -327,7 +327,7 @@ describe('focus that somebody else took', () => {
     await settle();
     release();
     await waitFor(() => expect(document.activeElement?.tagName).toBe('H1'));
-    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    expect(focus.mock.calls.at(-1)?.[0]).toBeUndefined();
     focus.mockRestore();
   });
 });

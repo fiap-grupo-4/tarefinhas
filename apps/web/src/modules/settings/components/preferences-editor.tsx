@@ -49,7 +49,7 @@ export function PreferencesEditor({
       const first = fields.current?.querySelector<HTMLElement>(
         'input, select, textarea, [role="radio"], [role="switch"]',
       );
-      first?.focus({ preventScroll: true });
+      first?.focus();
       return first !== undefined && first !== null;
     });
   }

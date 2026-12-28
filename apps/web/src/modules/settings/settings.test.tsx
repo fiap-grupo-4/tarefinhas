@@ -671,6 +671,31 @@ describe('focus while the preferences save', () => {
     expect(document.activeElement).toBe(thirty);
   });
 
+  it('scrolls to the field it moves to, after a save works with the focus on Salvar', async () => {
+    const { user, sample } = setup();
+    const originalSave = sample.backend.preferencesRepository.save;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(sample.backend.preferencesRepository, 'save').mockImplementationOnce(
+      async (profile, prefs) => {
+        await gate;
+        return originalSave(profile, prefs);
+      },
+    );
+    await user.click(await screen.findByRole('radio', { name: '150%' }));
+    const submit = button(t('parents.settings.save'));
+    submit.focus();
+    await user.keyboard('{Enter}');
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    release();
+    await waitFor(() => expect(document.activeElement?.closest('form')).toBeTruthy());
+    expect(document.activeElement).not.toBe(submit);
+    expect(focus.mock.calls.at(-1)?.[0]).toBeUndefined();
+    focus.mockRestore();
+  });
+
   it('moves the focus into the form after Descartar', async () => {
     const { user } = setup();
     await user.click(await screen.findByRole('radio', { name: '150%' }));

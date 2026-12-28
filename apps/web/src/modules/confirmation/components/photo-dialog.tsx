@@ -22,6 +22,8 @@ export function PhotoDialog({
 }) {
   const [autoRetried, setAutoRetried] = useState(false);
   const [failed, setFailed] = useState(false);
+  // A new image element for each attempt: a link that comes back identical still loads, and can fail again.
+  const [attempt, setAttempt] = useState(0);
   const alertRef = useRef<HTMLDivElement>(null);
   const focusImageWhenShown = useRef(false);
   const label = t('parents.queue.evidenceTitle', { task: title });
@@ -37,6 +39,7 @@ export function PhotoDialog({
       return;
     }
     setAutoRetried(true);
+    setAttempt((count) => count + 1);
     void onRefresh();
   }
 
@@ -44,6 +47,7 @@ export function PhotoDialog({
     // The fresh link is read before the failure is cleared, so the image never loads the old one.
     await onRefresh();
     focusImageWhenShown.current = true;
+    setAttempt((count) => count + 1);
     setFailed(false);
   }
 
@@ -66,6 +70,7 @@ export function PhotoDialog({
         // The link is a signed storage URL: next/image cannot optimise it.
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          key={attempt}
           ref={focusImage}
           tabIndex={-1}
           className={styles.image}

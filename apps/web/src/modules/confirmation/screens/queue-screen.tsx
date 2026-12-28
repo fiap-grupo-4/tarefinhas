@@ -46,6 +46,8 @@ export function QueueScreen() {
   const [outcomes, setOutcomes] = useState<Record<string, string>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<Notice>();
+  // Set from the press until the message of a failure is shown: the mutation ends before its reread does.
+  const [settling, setSettling] = useState(false);
   const [index, setIndex] = useState(0);
   const noticeRef = useRef<HTMLDivElement>(null);
 
@@ -59,7 +61,7 @@ export function QueueScreen() {
 
   const current = Math.min(index, Math.max(items.length - 1, 0));
   const shown = simple ? items.slice(current, current + 1) : items;
-  const busy = approve.isPending || returnTask.isPending;
+  const busy = approve.isPending || returnTask.isPending || settling;
   const photo = items.find((item) => item.occurrenceId === photoId);
   // A photo whose row left the queue closes for good, so it does not reopen when the row comes back.
   if (queue.isSuccess && photoId && !photo) setPhotoId(undefined);
@@ -86,8 +88,10 @@ export function QueueScreen() {
     setNotice(undefined);
     setRowErrors({});
     setOutcomes({});
+    setSettling(true);
     approve.mutate(refs, {
       onSuccess: (results) => {
+        setSettling(false);
         const summary = batchSummary(results);
         // An item the server did not answer for failed too: it must not vanish without a word.
         const answered = new Set(results.map((result) => result.occurrenceId));
@@ -111,20 +115,24 @@ export function QueueScreen() {
         setNotice(singleNoticeFor(refs, items, summary) ?? noticeFor(results, items, failed));
       },
       onError: async (cause) => {
-        if (refs.length === 1) {
-          const occurrenceId = refs[0]!.occurrenceId;
-          const refusal = refusalNotice('approve', failureCode(cause), items, occurrenceId);
-          if (refusal) {
-            setNotice(refusal);
-            return;
+        try {
+          if (refs.length === 1) {
+            const occurrenceId = refs[0]!.occurrenceId;
+            const refusal = refusalNotice('approve', failureCode(cause), items, occurrenceId);
+            if (refusal) {
+              setNotice(refusal);
+              return;
+            }
+            if (await leftTheQueue(occurrenceId)) {
+              setNotice(leftQueueNotice(cause, items, occurrenceId));
+              return;
+            }
+            setRowErrors({ [occurrenceId]: errorMessage(cause) });
+          } else {
+            setNotice({ text: errorMessage(cause), warning: true });
           }
-          if (await leftTheQueue(occurrenceId)) {
-            setNotice(leftQueueNotice(cause, items, occurrenceId));
-            return;
-          }
-          setRowErrors({ [occurrenceId]: errorMessage(cause) });
-        } else {
-          setNotice({ text: errorMessage(cause), warning: true });
+        } finally {
+          setSettling(false);
         }
       },
     });
@@ -132,11 +140,14 @@ export function QueueScreen() {
 
   function returnItem(item: ConfirmationQueueItem, message: string) {
     if (busy) return;
+    setNotice(undefined);
     setRowErrors({});
+    setSettling(true);
     returnTask.mutate(
       { occurrenceId: item.occurrenceId, submittedAt: item.submittedAt, message },
       {
         onSuccess: () => {
+          setSettling(false);
           setReturning(undefined);
           setSelected((list) => list.filter((key) => key !== queueRefKey(refOf(item))));
           setNotice({
@@ -145,20 +156,24 @@ export function QueueScreen() {
           });
         },
         onError: async (cause) => {
-          const refusal = refusalNotice('return', failureCode(cause), items, item.occurrenceId);
-          if (refusal) {
-            setReturning(undefined);
-            setRowErrors({});
-            setNotice(refusal);
-            return;
+          try {
+            const refusal = refusalNotice('return', failureCode(cause), items, item.occurrenceId);
+            if (refusal) {
+              setReturning(undefined);
+              setRowErrors({});
+              setNotice(refusal);
+              return;
+            }
+            if (await leftTheQueue(item.occurrenceId)) {
+              setReturning(undefined);
+              setRowErrors({});
+              setNotice(leftQueueNotice(cause, items, item.occurrenceId));
+              return;
+            }
+            setRowErrors({ [item.occurrenceId]: errorMessage(cause) });
+          } finally {
+            setSettling(false);
           }
-          if (await leftTheQueue(item.occurrenceId)) {
-            setReturning(undefined);
-            setRowErrors({});
-            setNotice(leftQueueNotice(cause, items, item.occurrenceId));
-            return;
-          }
-          setRowErrors({ [item.occurrenceId]: errorMessage(cause) });
         },
       },
     );

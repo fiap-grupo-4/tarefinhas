@@ -31,6 +31,33 @@ function familyWithSubmissions(): SampleFamily & { liaId: string; theoId: string
 
 const rowOf = (title: string) => screen.getByText(title).closest('li') as HTMLElement;
 
+/**
+ * Holds the queue reads after the first `passes` ones, until the test releases them. The refresh that
+ * follows a failure is the first read; the reread that tells whether the task left is the next.
+ */
+function holdQueueReads(backend: InMemoryBackend) {
+  let gate: Promise<void> | undefined;
+  let open = () => undefined as void;
+  let passes = 0;
+  const read = backend.confirmations.queue;
+  backend.confirmations.queue = async (options) => {
+    if (gate && passes > 0) passes -= 1;
+    else if (gate) await gate;
+    return read(options);
+  };
+  return {
+    hold(allowed = 0) {
+      passes = allowed;
+      gate = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+    },
+    release: () => open(),
+  };
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 describe('confirmation queue', () => {
   it('says one point in the singular when the task is worth one', async () => {
     const { backend, tasks, children } = guardianBackend();
@@ -489,6 +516,130 @@ describe('confirmation queue', () => {
     await view.user.click(screen.getByRole('button', { name: t('parents.queue.returnSend') }));
     await waitFor(() => expect(keys).toHaveLength(2));
     expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('keeps an approval row busy until its failure is shown: a press meanwhile sends nothing', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const reads = holdQueueReads(backend);
+    const real = backend.confirmations.decide;
+    let calls = 0;
+    backend.confirmations.decide = async (input, key) => {
+      calls += 1;
+      if (calls === 1) return fail(appError('NETWORK_ERROR', 'offline'));
+      return real(input, key);
+    };
+    const lia = await screen.findByRole('button', {
+      name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+    });
+    const theo = screen.getByRole('button', {
+      name: t('parents.queue.approveItem', { task: 'Desenhar', kid: 'Theo' }),
+    });
+    reads.hold(1);
+    lia.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(calls).toBe(1));
+    await view.user.keyboard('{Enter}');
+    theo.focus();
+    await view.user.keyboard('{Enter}');
+    await pause(50);
+    expect(calls).toBe(1);
+    reads.release();
+    await screen.findByRole('alert');
+    lia.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(calls).toBe(2));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.getByRole('status').textContent).toContain('Lia');
+  });
+
+  it('never lets an approval failure that was read late overwrite the next approval', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const reads = holdQueueReads(backend);
+    const real = backend.confirmations.decide;
+    let calls = 0;
+    backend.confirmations.decide = async (input, key) => {
+      calls += 1;
+      if (calls === 1) return fail(appError('NETWORK_ERROR', 'offline'));
+      return real(input, key);
+    };
+    const lia = await screen.findByRole('button', {
+      name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+    });
+    const theo = screen.getByRole('button', {
+      name: t('parents.queue.approveItem', { task: 'Desenhar', kid: 'Theo' }),
+    });
+    reads.hold(1);
+    lia.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(calls).toBe(1));
+    theo.focus();
+    await view.user.keyboard('{Enter}');
+    await pause(50);
+    expect(calls).toBe(1);
+    reads.release();
+    await screen.findByRole('alert');
+    theo.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(theo.isConnected).toBe(false));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('Desenhar');
+  });
+
+  it('keeps a return row busy until its failure is shown: a second send meanwhile sends nothing', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const reads = holdQueueReads(backend);
+    const real = backend.confirmations.decide;
+    let calls = 0;
+    backend.confirmations.decide = async (input, key) => {
+      calls += 1;
+      if (calls === 1) return fail(appError('NETWORK_ERROR', 'offline'));
+      return real(input, key);
+    };
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.returnItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    await view.user.type(screen.getByLabelText(t('parents.queue.returnLabel')), 'Guarde o lápis');
+    reads.hold(1);
+    const send = screen.getByRole('button', { name: t('parents.queue.returnSend') });
+    send.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(calls).toBe(1));
+    await view.user.keyboard('{Enter}');
+    await pause(50);
+    expect(calls).toBe(1);
+    reads.release();
+    await screen.findByRole('alert');
+    send.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(calls).toBe(2));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.getByRole('status').textContent).toContain('Lia');
+  });
+
+  it('clears the success notice of an earlier approval when a return fails', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    await screen.findByText(/aprovada\./);
+    backend.confirmations.decide = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.returnItem', { task: 'Desenhar', kid: 'Theo' }),
+      }),
+    );
+    await view.user.type(screen.getByLabelText(t('parents.queue.returnLabel')), 'Guarde o lápis');
+    await view.user.click(screen.getByRole('button', { name: t('parents.queue.returnSend') }));
+    await screen.findByRole('alert');
+    expect(screen.queryByText(/aprovada\./)).toBeNull();
   });
 
   it('says the outcome is unknown when the server failed after the task left the queue', async () => {

@@ -4,7 +4,14 @@ import { t } from '@app/i18n';
 import { Button, Dialog, SideNav, TabBar } from '@app/ui-web';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import { BrandMark, sharedStyles, useFamilyRealtime, useLeaveGuard, useSession, useSignOut } from '@/shared';
+import {
+  BrandMark,
+  sharedStyles,
+  useFamilyRealtime,
+  useLeaveGuard,
+  useSession,
+  useSignOut,
+} from '@/shared';
 import { OwnPreferencesSync } from '@/modules/settings';
 import styles from './family-shell.module.css';
 import {

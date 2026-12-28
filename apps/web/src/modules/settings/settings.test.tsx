@@ -9,6 +9,7 @@ import { OwnPreferencesSync, SettingsScreen } from '.';
 import { queryKeys, SIGN_OUT_KEY, useFamilyRealtime, useSignedOutByChoice } from '@/shared';
 import { useDeleteFamily } from './view-models/use-account';
 import { LookFollowsSession } from '@/composition/look-follows-session';
+import { SessionGate } from '@/composition/session-gate';
 
 const button = (name: string) => screen.getByRole('button', { name });
 const radio = (name: string) => screen.getByRole('radio', { name });
@@ -527,5 +528,35 @@ describe('the sign-out mark after a refused deletion', () => {
           ),
       ).toHaveLength(0),
     );
+  });
+});
+
+describe('deleting the family behind the session gate', () => {
+  it('lands on the sign in page with no return path', async () => {
+    const sample = guardianBackend();
+    const { backend } = sample;
+    const view = renderApp(
+      <SessionGate>
+        <RealtimeFor familyId={backend.familyId} />
+        <OwnPreferencesSync guardianId={backend.guardianId} />
+        <SettingsScreen />
+      </SessionGate>,
+      { backend, path: '/configuracoes' },
+    );
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.settings.deleteFamily') }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await view.user.type(within(dialog).getByLabelText(t('parents.settings.deletePin')), '1234');
+    await view.user.type(
+      within(dialog).getByLabelText(t('parents.settings.deleteConfirmLabel')),
+      'EXCLUIR',
+    );
+    await view.user.click(
+      within(dialog).getByRole('button', { name: t('parents.settings.deleteAction') }),
+    );
+    await waitFor(() => expect(view.router.path).toBe('/entrar'));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(view.router.path).toBe('/entrar');
   });
 });

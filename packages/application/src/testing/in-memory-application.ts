@@ -17,6 +17,7 @@ import {
   SetGuardianPin,
   SignIn,
   SignOut,
+  SignOutOnThisDevice,
   UpdatePassword,
 } from '../account';
 import {
@@ -148,6 +149,11 @@ export function createUseCases(backend: Ports) {
     account: {
       createFamily: new CreateFamily({ auth: backend.auth, families: backend.families }),
       signIn: new SignIn({ auth: backend.auth, recovery: backend.recovery }),
+      signOutOnThisDevice: new SignOutOnThisDevice({
+        auth: backend.auth,
+        recovery: backend.recovery,
+        preferences: backend.preferencesCache,
+      }),
       signOut: new SignOut({
         auth: backend.auth,
         recovery: backend.recovery,

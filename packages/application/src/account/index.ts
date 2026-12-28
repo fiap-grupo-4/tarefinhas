@@ -32,6 +32,7 @@ export {
   SetGuardianPin,
   SignIn,
   SignOut,
+  SignOutOnThisDevice,
   UpdatePassword,
 } from './use-cases';
 export type { CreateFamilyInput } from './use-cases';

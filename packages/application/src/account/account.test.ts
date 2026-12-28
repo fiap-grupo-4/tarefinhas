@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { InMemoryBackend, createUseCases, createSampleFamily } from '../testing';
 
 const clock = { now: () => new Date('2030-01-05T09:00:00') };
@@ -170,6 +170,18 @@ describe('Invites', () => {
     const useCases = createUseCases(backend);
     const result = await useCases.account.acceptInvite.execute({ token: 'x', displayName: ' ' });
     expect(result.success ? undefined : result.error.code).toBe('INVALID_GUARDIAN');
+  });
+});
+
+describe('SignOutOnThisDevice', () => {
+  it('signs out only this device and clears what it kept', async () => {
+    const { backend } = createSampleFamily({ clock });
+    backend.cachedPreferences.set('CHILD:child-1', { theme: 'dark' } as never);
+    const useCases = createUseCases(backend);
+    const signOut = vi.spyOn(backend.auth, 'signOut');
+    expect((await useCases.account.signOutOnThisDevice.execute()).success).toBe(true);
+    expect(signOut).toHaveBeenCalledWith({ localOnly: true });
+    expect(backend.cachedPreferences.size).toBe(0);
   });
 });
 

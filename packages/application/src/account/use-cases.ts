@@ -114,6 +114,25 @@ export class SignOut implements UseCase<void, void> {
   }
 }
 
+/** Leaves this device only: the server session is left as it is, and what the device kept is cleared. */
+export class SignOutOnThisDevice implements UseCase<void, void> {
+  constructor(
+    private readonly deps: {
+      auth: AuthGateway;
+      recovery: RecoverySessionStore;
+      preferences: PreferencesCache;
+    },
+  ) {}
+
+  async execute() {
+    const signedOut = await this.deps.auth.signOut({ localOnly: true });
+    if (!signedOut.success) return signedOut;
+    await bestEffort(() => this.deps.recovery.set(undefined));
+    await bestEffort(() => this.deps.preferences.clear());
+    return signedOut;
+  }
+}
+
 export class RequestPasswordReset implements UseCase<
   { email: string; redirectTo?: string | undefined },
   void

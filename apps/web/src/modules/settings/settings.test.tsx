@@ -517,6 +517,19 @@ describe('the preview', () => {
   });
 });
 
+describe('the preview shows the clock and read-aloud choices', () => {
+  it('follows the switches before saving', async () => {
+    const { user } = setup();
+    const preview = await screen.findByTestId('settings-preview');
+    expect(within(preview).getByText(t('parents.settings.previewClockShown'))).toBeTruthy();
+    expect(within(preview).getByText(t('parents.settings.previewReadAloudOff'))).toBeTruthy();
+    await user.click(screen.getByRole('switch', { name: t('parents.settings.hideClock') }));
+    expect(within(preview).getByText(t('parents.settings.previewClockHidden'))).toBeTruthy();
+    await user.click(screen.getByRole('switch', { name: t('parents.settings.readAloud') }));
+    expect(within(preview).getByText(t('parents.settings.previewReadAloudOn'))).toBeTruthy();
+  });
+});
+
 describe('what the guardian can change', () => {
   it('hides the default task support from the guardian own profile, which has no tasks', async () => {
     const { user, sample } = setup();

@@ -73,6 +73,16 @@ export function PreferencesPreview({
               </Surface>
             </div>
           )}
+          <p className={sharedStyles.muted}>
+            {preferences.hideClock
+              ? t('parents.settings.previewClockHidden')
+              : t('parents.settings.previewClockShown')}
+          </p>
+          <p className={sharedStyles.muted}>
+            {preferences.readAloud
+              ? t('parents.settings.previewReadAloudOn')
+              : t('parents.settings.previewReadAloudOff')}
+          </p>
           <p className={sharedStyles.muted}>{t('parents.settings.previewNote')}</p>
         </div>
       </Surface>

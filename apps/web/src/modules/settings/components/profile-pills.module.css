@@ -31,7 +31,7 @@
 .pill[data-checked='true'] {
   border-color: var(--color-action-primary);
   background: var(--color-action-primary);
-  color: var(--color-action-on);
+  color: var(--color-action-onPrimary);
 }
 
 .pill:has(input:focus-visible) {

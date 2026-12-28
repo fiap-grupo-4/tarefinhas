@@ -277,9 +277,9 @@ describe('RewardsScreen, a refusal that takes the request away', () => {
     let answer = () => {};
     const held = new Promise<void>((resolve) => (answer = resolve));
     const deliver = backend.redemptionGateway.deliver;
-    backend.redemptionGateway.deliver = async (id) => {
+    backend.redemptionGateway.deliver = async (...input) => {
       await held;
-      return deliver(id);
+      return deliver(...input);
     };
     const view = renderApp(<RewardsScreen />, { backend });
     await waitFor(() =>

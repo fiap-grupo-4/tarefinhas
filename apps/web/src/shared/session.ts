@@ -12,12 +12,15 @@ import { useRouter } from 'next/navigation';
 import { useCallback } from 'react';
 import { errorMessage } from './errors';
 import { queryKeys } from './query-keys';
-import { AppFailure, unwrap } from './result';
+import { AppFailure, sendNow, unwrap } from './result';
 import { useUseCases } from './services';
 import { useToast } from './toast';
 
 const SIGN_OUT = ['sign-out'];
-/** A check that takes longer than this counts as failed, and the screens are put out of reach. */
+/**
+ * How long one try of the check may take. A screen already shown gets no second try, so this is also
+ * how long it stays in reach; the first load tries twice.
+ */
 const CHECK_LIMIT_MS = 10_000;
 
 function withinLimit<T>(check: Promise<T>) {
@@ -60,6 +63,7 @@ export function useSession() {
     staleTime: 0,
     // Paused while offline, the last answer would stay on screen without limit.
     networkMode: 'always',
+    ...(queryClient.getQueryData(queryKeys.session) ? { retry: false } : {}),
     queryFn: async ({ signal }) => {
       const session = await withinLimit(unwrap(useCases.account.getCurrentSession.execute()));
       // A cancelled check still arrives: it is old news and must not empty what came after.
@@ -95,7 +99,8 @@ export function useSignOut(destination = '/entrar') {
   const { show } = useToast();
   const signOut = useMutation({
     mutationKey: SIGN_OUT,
-    mutationFn: () => unwrap(useCases.account.signOut.execute()),
+    mutationFn: () => sendNow(() => useCases.account.signOut.execute()),
+    onError: (cause) => show(errorMessage(cause), 'danger'),
     onSuccess: async () => {
       router.replace(destination);
       forgetPreviousAccount(queryClient);
@@ -105,6 +110,6 @@ export function useSignOut(destination = '/entrar') {
   });
   return () => {
     if (signOut.isPending) return;
-    signOut.mutate(undefined, { onError: (cause) => show(errorMessage(cause), 'danger') });
+    signOut.mutate();
   };
 }

@@ -3,7 +3,7 @@
 import type { AppResult } from '@app/application';
 import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { unwrap } from './result';
+import { sendNow, unwrap } from './result';
 
 export function useAppQuery<T>(
   queryKey: QueryKey,
@@ -17,7 +17,10 @@ export function useAppMutation<Input, Output>(
   run: (input: Input) => Promise<AppResult<Output>>,
   options: { onSuccess?: (output: Output, input: Input) => unknown } = {},
 ) {
-  return useMutation({ mutationFn: (input: Input) => unwrap(run(input)), ...options });
+  return useMutation({
+    mutationFn: (input: Input) => sendNow(() => run(input)),
+    ...options,
+  });
 }
 
 /**
@@ -33,7 +36,7 @@ export function useSecretMutation<Input, Output>(
     mutationFn: () => {
       const input = secret.current as Input;
       secret.current = undefined;
-      return unwrap(run(input));
+      return sendNow(() => run(input));
     },
     ...options,
   });

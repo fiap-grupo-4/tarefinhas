@@ -8,6 +8,7 @@ import {
   errorMessage,
   Failure,
   Form,
+  KeepOnFailure,
   Loading,
   sharedStyles,
   StandalonePage,
@@ -28,7 +29,7 @@ export function PinScreen() {
   const useCases = useUseCases();
   const refreshSession = useRefreshSession();
   const simple = useSimpleMode();
-  const { step, failure, retry } = useSignUpStep();
+  const { step, lastStep, failure, retry } = useSignUpStep();
   const [chosen, setChosen] = useState<string>();
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<string>();
@@ -90,35 +91,38 @@ export function PinScreen() {
   );
 
   function content() {
-    if (failure) return <Failure cause={failure} onRetry={retry} />;
-    if (step !== 'pin') return <Loading />;
+    if (lastStep !== 'pin') {
+      return failure ? <Failure cause={failure} onRetry={retry} /> : <Loading />;
+    }
     return (
-      <Form onSubmit={submit}>
-        <div ref={entry} className={sharedStyles.stack}>
-          <PinDots value={typed} />
-          <PinInput
-            key={confirming ? 'confirmation' : 'pin'}
-            label={confirming ? t('parents.pin.confirmLabel') : t('parents.pin.label')}
-            value={typed}
-            onChangeText={type}
-            error={error}
-          />
-          <PinKeypad value={typed} onChange={type} />
-        </div>
-        {save.error ? <Banner tone="danger" message={errorMessage(save.error)} /> : null}
-        <Button
-          submit
-          label={confirming ? t('parents.auth.pinNext') : t('common.actions.continue')}
-          loading={save.isPending}
-        />
-        {confirming ? (
+      <KeepOnFailure failure={failure} onRetry={retry}>
+        <Form onSubmit={submit}>
+          <div ref={entry} className={sharedStyles.stack}>
+            <PinDots value={typed} />
+            <PinInput
+              key={confirming ? 'confirmation' : 'pin'}
+              label={confirming ? t('parents.pin.confirmLabel') : t('parents.pin.label')}
+              value={typed}
+              onChangeText={type}
+              error={error}
+            />
+            <PinKeypad value={typed} onChange={type} />
+          </div>
+          {save.error ? <Banner tone="danger" message={errorMessage(save.error)} /> : null}
           <Button
-            variant="quiet"
-            label={t('parents.pin.startOver')}
-            onPress={() => goTo(undefined)}
+            submit
+            label={confirming ? t('parents.auth.pinNext') : t('common.actions.continue')}
+            loading={save.isPending}
           />
-        ) : null}
-      </Form>
+          {confirming ? (
+            <Button
+              variant="quiet"
+              label={t('parents.pin.startOver')}
+              onPress={() => goTo(undefined)}
+            />
+          ) : null}
+        </Form>
+      </KeepOnFailure>
     );
   }
 

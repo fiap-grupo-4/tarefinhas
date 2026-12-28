@@ -333,3 +333,18 @@ describe('an invite e-mail the server refused', () => {
     expect(document.activeElement).toBe(field(t('parents.family.inviteEmail')));
   });
 });
+
+describe('the join form of another account', () => {
+  it('starts empty', async () => {
+    const { backend } = guardianBackend();
+    const { token } = await inviteFrom(backend);
+    await backend.auth.signUp({ email: 'bruno@demo.dev', password: 'senha-muito-boa' });
+    const view = renderApp(<AcceptInviteScreen token={token} />, { backend });
+    await view.user.type(await findField(t('parents.auth.name')), 'Bruno');
+
+    backend.users.set('bia-user', { id: 'bia-user', isAnonymous: false });
+    backend.currentUserId = 'bia-user';
+    await act(() => view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+    await waitFor(() => expect((field(t('parents.auth.name')) as HTMLInputElement).value).toBe(''));
+  });
+});

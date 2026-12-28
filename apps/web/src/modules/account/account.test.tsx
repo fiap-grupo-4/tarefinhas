@@ -2,9 +2,10 @@
 import { appError } from '@app/application';
 import { fail } from '@app/domain';
 import { t } from '@app/i18n';
+import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { queryKeys } from '@/shared';
 import {
   cached,
@@ -14,7 +15,14 @@ import {
   renderApp,
   signedOutBackend,
 } from '@/testing/render';
-import { NewPasswordScreen, PinScreen, RecoveryRequestScreen, SignInScreen, SignUpScreen } from '.';
+import {
+  NewPasswordScreen,
+  PinScreen,
+  RecoveryRequestScreen,
+  SignInScreen,
+  SignUpScreen,
+  SignUpStepGate,
+} from '.';
 
 const field = (label: string) => screen.getByLabelText(new RegExp(`^${escape(label)}`));
 const findField = (label: string) => screen.findByLabelText(new RegExp(`^${escape(label)}`));
@@ -475,5 +483,117 @@ describe('secrets stay out of the command cache', () => {
     await findField(t('parents.pin.label'));
     expect(document.body.textContent).toContain(t('parents.pin.whyChild'));
     expect(document.body.textContent).not.toContain(t('parents.nav.settings'));
+  });
+});
+
+const offline = async () => fail(appError('NETWORK_ERROR', 'offline'));
+const outOfReach = (element: Element) => element.closest('[hidden][inert]') !== null;
+const recheck = (view: ReturnType<typeof renderApp>, queryKey: readonly string[]) =>
+  act(() => view.queryClient.invalidateQueries({ queryKey }));
+
+function withoutPin() {
+  const family = guardianBackend();
+  family.backend.guardianPin = undefined;
+  family.backend.children.clear();
+  return family.backend;
+}
+
+describe('a failed re-check keeps what is on screen', () => {
+  it.each(['session', 'children'] as const)('after the PIN, when %s fails', async (query) => {
+    const view = renderApp(
+      <SignUpStepGate>
+        <input aria-label="kept" />
+      </SignUpStepGate>,
+      { path: '/cadastro/crianca' },
+    );
+    const kept = await screen.findByLabelText('kept');
+    if (query === 'session') view.backend.auth.currentUser = offline;
+    else view.backend.childRepository.list = offline;
+    await recheck(view, queryKeys[query]);
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(kept.isConnected).toBe(true);
+    expect(outOfReach(kept)).toBe(true);
+  });
+
+  it('on the PIN', async () => {
+    const backend = withoutPin();
+    const view = renderApp(<PinScreen />, { backend, path: '/cadastro/pin' });
+    const pin = (await findField(t('parents.pin.label'))) as HTMLInputElement;
+    await view.user.type(pin, '73');
+    backend.auth.currentUser = offline;
+    await recheck(view, queryKeys.session);
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(outOfReach(pin)).toBe(true);
+    expect(pin.value).toBe('73');
+  });
+
+  it('on the new password', async () => {
+    const backend = signedOutBackend().backend;
+    await backend.auth.requestPasswordReset('ana@exemplo.com', 'http://localhost:3000/nova-senha');
+    const link = new URL(backend.lastRecoveryUrl as string);
+    const view = renderApp(<NewPasswordScreen />, { backend, path: link.pathname + link.search });
+    const password = (await findField(t('parents.recovery.newPassword'))) as HTMLInputElement;
+    await view.user.type(password, 'meia');
+    backend.auth.currentUser = offline;
+    await recheck(view, queryKeys.session);
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(outOfReach(password)).toBe(true);
+    expect(password.value).toBe('meia');
+  });
+});
+
+describe('a command sent offline', () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  it('fails at once and is not sent when the network returns', async () => {
+    const backend = withoutPin();
+    const save = vi.spyOn(backend.account, 'setGuardianPin');
+    const view = renderApp(<PinScreen />, { backend, path: '/cadastro/pin' });
+    await view.user.type(await findField(t('parents.pin.label')), '7391{Enter}');
+    onlineManager.setOnline(false);
+    await view.user.type(await findField(t('parents.pin.confirmLabel')), '7391{Enter}');
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    await act(async () => onlineManager.setOnline(true));
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('says that signing out did not happen', async () => {
+    const backend = signedOutBackend().backend;
+    await backend.auth.requestPasswordReset('ana@exemplo.com', 'http://localhost:3000/nova-senha');
+    const link = new URL(backend.lastRecoveryUrl as string);
+    const signOut = vi.spyOn(backend.auth, 'signOut');
+    const view = renderApp(<NewPasswordScreen />, { backend, path: link.pathname + link.search });
+    await findField(t('parents.recovery.newPassword'));
+    onlineManager.setOnline(false);
+    await view.user.click(button(t('parents.auth.useOtherAccount')));
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    await act(async () => onlineManager.setOnline(true));
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('is refused for a screen command too', async () => {
+    const backend = signedOutBackend().backend;
+    const send = vi.spyOn(backend.auth, 'requestPasswordReset');
+    const view = renderApp(<RecoveryRequestScreen />, { backend });
+    await view.user.type(await findField(t('parents.auth.email')), 'ana@exemplo.com');
+    onlineManager.setOnline(false);
+    await view.user.click(button(t('parents.recovery.send')));
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    await act(async () => onlineManager.setOnline(true));
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('the family step of another account', () => {
+  it('starts empty', async () => {
+    const backend = emptyBackend();
+    await backend.auth.signUp({ email: 'carla@demo.dev', password: 'senha-muito-boa' });
+    const view = renderApp(<SignUpScreen />, { backend, path: '/cadastro' });
+    await view.user.type(await findField(t('parents.auth.name')), 'Carla');
+
+    backend.users.set('bia-user', { id: 'bia-user', isAnonymous: false });
+    backend.currentUserId = 'bia-user';
+    await recheck(view, queryKeys.session);
+    await waitFor(() => expect((field(t('parents.auth.name')) as HTMLInputElement).value).toBe(''));
   });
 });

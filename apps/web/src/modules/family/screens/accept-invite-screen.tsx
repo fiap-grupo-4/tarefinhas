@@ -17,6 +17,7 @@ import {
   useFieldErrors,
   useSecretMutation,
   KeepOnFailure,
+  sessionIdentity,
   useRefreshSession,
   useServices,
   useSession,
@@ -147,6 +148,7 @@ export function AcceptInviteScreen({ token }: { token: string }) {
         }
         return (
           <JoinForm
+            key={sessionIdentity(data)}
             pending={join.isPending}
             onUseOtherAccount={switchAccount}
             onJoin={(displayName) => {

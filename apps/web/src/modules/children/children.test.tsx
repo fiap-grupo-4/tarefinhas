@@ -46,6 +46,7 @@ describe('children list', () => {
     await view.user.click(confirm);
     expect(confirm.disabled).toBe(false);
     expect(save).toHaveBeenCalledOnce();
+    await waitFor(() => expect(confirm.getAttribute('aria-busy')).toBe('true'));
   });
 
   it('announces inside the dialog that archiving did not work', async () => {

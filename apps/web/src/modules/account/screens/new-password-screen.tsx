@@ -9,6 +9,7 @@ import {
   errorMessage,
   Failure,
   Form,
+  KeepOnFailure,
   Loading,
   sharedStyles,
   StandalonePage,
@@ -79,7 +80,17 @@ export function NewPasswordScreen() {
         </>
       );
     }
-    if (session.isError) return <Failure cause={session.error} onRetry={session.refetch} />;
+    if (session.isError && !session.data) {
+      return <Failure cause={session.error} onRetry={session.refetch} />;
+    }
+    return (
+      <KeepOnFailure failure={session.error} onRetry={session.refetch}>
+        {passwordStep()}
+      </KeepOnFailure>
+    );
+  }
+
+  function passwordStep() {
     if (!session.data || save.isSuccess) return <Loading />;
     // Only a recovery link leads here: a signed-in guardian cannot change the password without one.
     if (session.data.status !== 'PASSWORD_RECOVERY') {

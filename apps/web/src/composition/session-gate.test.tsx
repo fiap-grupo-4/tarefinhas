@@ -297,3 +297,67 @@ describe('a session check that cannot answer', () => {
     expect(field.value).toBe('half a form');
   });
 });
+
+describe('typing while the PIN is being checked', () => {
+  it('keeps the check in progress', async () => {
+    const { backend, children } = guardianBackend();
+    await backend.activeChild.set(backend.familyId, children.lia);
+    backend.account.verifyGuardianPin = () => new Promise<never>(() => {});
+    const view = renderApp(gated, { backend, path: '/painel' });
+    const pin = await screen.findByLabelText(new RegExp(t('parents.childMode.pinLabel')));
+    await view.user.type(pin, '1234{Enter}');
+    const leave = screen.getByRole('button', { name: t('parents.childMode.leave') });
+    await waitFor(() => expect(leave.getAttribute('aria-busy')).toBe('true'));
+    await view.user.type(pin, '{Backspace}');
+    expect(leave.getAttribute('aria-busy')).toBe('true');
+  });
+});
+
+describe('how long a failing check takes', () => {
+  it('asks once when there is already a screen to protect', async () => {
+    const view = renderApp(gated, { path: '/painel', retries: true });
+    await screen.findByText(secret);
+    const currentUser = vi.fn(async () => fail(appError('NETWORK_ERROR', 'offline')));
+    view.backend.auth.currentUser = currentUser;
+    act(() => void view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+    await screen.findByText(t('errors.NETWORK_ERROR'), {}, { timeout: 3000 });
+    expect(currentUser).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the focus around a failed check', () => {
+  const screenWith = (
+    <SessionGate>
+      <h1>Title</h1>
+      <input aria-label={secret} />
+    </SessionGate>
+  );
+
+  async function failAndRecover(view: ReturnType<typeof renderApp>) {
+    const { currentUser } = view.backend.auth;
+    view.backend.auth.currentUser = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    await act(() => view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+    await screen.findByText(t('errors.NETWORK_ERROR'));
+    const whileFailed = document.activeElement;
+    view.backend.auth.currentUser = currentUser;
+    await view.user.click(screen.getByRole('button', { name: t('common.actions.tryAgain') }));
+    await waitFor(() => expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull());
+    return whileFailed;
+  }
+
+  it('goes to the failure and back to the field that had it', async () => {
+    const view = renderApp(screenWith, { path: '/familia' });
+    const field = await screen.findByLabelText(secret);
+    await view.user.click(field);
+    const whileFailed = await failAndRecover(view);
+    expect(whileFailed?.textContent).toContain(t('errors.NETWORK_ERROR'));
+    await waitFor(() => expect(document.activeElement).toBe(field));
+  });
+
+  it('goes to the heading when nothing on the screen had it', async () => {
+    const view = renderApp(screenWith, { path: '/familia' });
+    await screen.findByLabelText(secret);
+    await failAndRecover(view);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading')));
+  });
+});

@@ -690,8 +690,8 @@ describe('focus while the preferences save', () => {
     await user.keyboard('{Enter}');
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     release();
-    await waitFor(() => expect(document.activeElement?.closest('form')).toBeTruthy());
-    expect(document.activeElement).not.toBe(submit);
+    await waitFor(() => expect(document.activeElement).not.toBe(submit));
+    expect(document.activeElement?.closest('form')).toBeTruthy();
     expect(focus.mock.calls.at(-1)?.[0]).toBeUndefined();
     focus.mockRestore();
   });
@@ -702,8 +702,8 @@ describe('focus while the preferences save', () => {
     const discard = button(t('parents.settings.discard'));
     discard.focus();
     await user.keyboard('{Enter}');
+    await waitFor(() => expect(document.activeElement).not.toBe(discard));
     expect(document.activeElement).not.toBe(document.body);
-    expect(document.activeElement).not.toBe(discard);
     expect(document.activeElement?.closest('form')).toBeTruthy();
   });
 });

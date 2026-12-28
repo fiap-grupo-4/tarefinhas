@@ -45,13 +45,16 @@ export function PreferencesEditor({
   // Read before the redraw, so two presses in the same tick send one save.
   /** Saving or discarding can take the button away, so the focus moves to the first field. */
   function focusFirstField(origin: Element | null) {
-    focusIfNotTaken(origin, () => {
-      const first = fields.current?.querySelector<HTMLElement>(
-        'input, select, textarea, [role="radio"], [role="switch"]',
-      );
-      first?.focus();
-      return first !== undefined && first !== null;
-    });
+    // The look of the saved preferences lays the page out again: the field is focused once that is done.
+    requestAnimationFrame(() =>
+      focusIfNotTaken(origin, () => {
+        const first = fields.current?.querySelector<HTMLElement>(
+          'input, select, textarea, [role="radio"], [role="switch"]',
+        );
+        first?.focus();
+        return first !== undefined && first !== null;
+      }),
+    );
   }
   const save = useSavePreferences(
     profile,

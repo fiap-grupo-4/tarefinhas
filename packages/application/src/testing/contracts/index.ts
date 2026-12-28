@@ -74,7 +74,7 @@ export function describeTaskRepositoryContract(name: string, factory: Factory<Ta
     it('stores tasks with steps and assignments', async () => {
       const { repository, familyId, childIds, categoryId } = await factory();
       const task: Task = {
-        id: randomUUID(),
+        id: uniqueId(),
         familyId,
         categoryId,
         title: 'Tarefa de contrato',
@@ -89,8 +89,8 @@ export function describeTaskRepositoryContract(name: string, factory: Factory<Ta
         archived: false,
         supportLevel: 'MILESTONES',
         steps: [
-          { id: randomUUID(), position: 1, text: 'Primeira' },
-          { id: randomUUID(), position: 2, text: 'Segunda' },
+          { id: uniqueId(), position: 1, text: 'Primeira' },
+          { id: uniqueId(), position: 2, text: 'Segunda' },
         ],
       };
       await unwrap(repository.save(task, childIds));
@@ -111,6 +111,7 @@ export function describeTaskRepositoryContract(name: string, factory: Factory<Ta
         repository.save(
           { ...task, title: 'Editada', steps: [], archived: true, supportLevel: 'TASK_ONLY' },
           childIds.slice(0, 1),
+          stored!.updatedAt,
         ),
       );
       const edited = await unwrap(repository.get(task.id));
@@ -144,20 +145,23 @@ export function describeTaskAtomicityContract(name: string, factory: Factory<Tas
         supportLevel: 'FULL',
         steps: [{ id: uniqueId(), position: 1, text: 'Original' }],
       };
-      await unwrap(repository.save(task, childIds));
+      const version = await unwrap(repository.save(task, childIds));
 
       // The unknown child is only rejected after the task and the steps are written.
       const failed = await repository.save(
         { ...task, title: 'Depois', steps: [{ id: uniqueId(), position: 1, text: 'Nova' }] },
         [uniqueId()],
+        version,
       );
+      // Rejected for the child, not for the version.
+      expect(failed).not.toMatchObject({ error: { code: 'CONFLICT' } });
       expect(failed.success).toBe(false);
 
       const stored = await unwrap(repository.get(task.id));
       expect(stored?.task.title).toBe('Antes');
       expect(stored?.task.steps?.map((step) => step.text)).toEqual(['Original']);
       expect([...(stored?.childIds ?? [])].sort()).toEqual([...childIds].sort());
-      await unwrap(repository.save({ ...task, archived: true }, childIds));
+      await unwrap(repository.save({ ...task, archived: true }, childIds, version));
     });
   });
 }
@@ -296,6 +300,41 @@ export function describeCategoryRepositoryContract(
   });
 }
 
+export function describeTaskVersionContract(
+  name: string,
+  factory: () => Promise<ContractContext<TaskRepository>>,
+) {
+  describe(`${name} satisfies TaskRepository versioning`, () => {
+    it('saves over the version that was read, and only over it', async () => {
+      const { repository, familyId, childIds, categoryId } = await factory();
+      const task = {
+        id: uniqueId(),
+        familyId,
+        categoryId,
+        title: 'Versão de contrato',
+        icon: 'gift',
+        recurrence: { type: 'DAILY' as const },
+        period: 'NIGHT' as const,
+        confirmationLevel: 'TRUST' as const,
+        points: 5 as Points,
+        freeOrder: false,
+        archived: false,
+        supportLevel: 'FULL' as const,
+      };
+      const conflict = { success: false, error: { code: 'CONFLICT' } };
+      const created = await unwrap(repository.save(task, childIds));
+      expect(await unwrap(repository.get(task.id))).toMatchObject({ updatedAt: created });
+      // Creating the same id again is not an update.
+      expect(await repository.save(task, childIds)).toMatchObject(conflict);
+
+      const updated = await unwrap(repository.save(task, childIds, created));
+      expect(updated).not.toBe(created);
+      expect(await repository.save(task, childIds, created)).toMatchObject(conflict);
+      expect((await repository.save(task, childIds, updated)).success).toBe(true);
+    });
+  });
+}
+
 export function describeChoiceGroupRepositoryContract(
   name: string,
   factory: () => Promise<ContractContext<ChoiceGroupRepository> & { tasks: TaskRepository }>,
@@ -334,8 +373,14 @@ export function describeChoiceGroupRepositoryContract(
       });
       const groupOf = async (id: string) => (await unwrap(tasks.get(id)))?.task.choiceGroupId;
 
+      const beforeGroup = await unwrap(tasks.get(first));
       const created = group([first, second]);
       expect((await repository.create(created)).success).toBe(true);
+      // A save based on what was read before the group must not erase it.
+      expect(await tasks.save(beforeGroup!.task, childIds, beforeGroup!.updatedAt)).toMatchObject({
+        success: false,
+        error: { code: 'CONFLICT' },
+      });
       expect(await groupOf(first)).toBe(created.id);
       expect(await groupOf(second)).toBe(created.id);
 

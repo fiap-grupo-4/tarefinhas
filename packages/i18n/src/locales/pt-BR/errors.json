@@ -3,6 +3,7 @@
   "VALIDATION_ERROR": "Revise os dados informados e tente novamente.",
   "INTERNAL_ERROR": "Algo não saiu como esperado. Tente novamente.",
   "UNAUTHORIZED": "Sua sessão terminou. Entre novamente para continuar.",
+  "CONFLICT": "Outra pessoa alterou isto. Atualize a tela e tente novamente.",
   "FORBIDDEN": "Esta área não está disponível para este perfil.",
   "RATE_LIMITED": "Muitas tentativas seguidas. Aguarde um pouco e tente de novo.",
   "IDEMPOTENCY_CONFLICT": "Esta ação já foi enviada com outros dados. Atualize a tela e tente novamente.",

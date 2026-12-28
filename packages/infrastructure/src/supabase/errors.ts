@@ -8,6 +8,8 @@ interface RemoteErrorLike {
 }
 
 const authErrorCodes: Record<string, string> = {
+  // Raised by save_task on a version mismatch.
+  PT409: 'CONFLICT',
   invalid_credentials: 'INVALID_CREDENTIALS',
   invalid_login_credentials: 'INVALID_CREDENTIALS',
   email_not_confirmed: 'INVALID_CREDENTIALS',

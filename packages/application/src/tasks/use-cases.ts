@@ -38,6 +38,8 @@ export type TaskInput = Omit<Task, 'id' | 'familyId' | 'archived' | 'supportLeve
 
 export interface SavedTask {
   task: Task;
+  /** Version to send back on the next update. */
+  updatedAt: string;
   /** The task is stored but its occurrences are stale: offer SyncTaskOccurrences. */
   occurrencesPending: boolean;
 }
@@ -46,9 +48,9 @@ export type OccurrenceSync = { created: number; updated: number; removed: number
 
 // The save already happened, so a failed sync must not read as a failed save: that invites a
 // retry of the whole command and, on creation, a duplicate.
-async function syncAfterSave(commands: OccurrenceCommandGateway, task: Task) {
+async function syncAfterSave(commands: OccurrenceCommandGateway, task: Task, updatedAt: string) {
   const synced = await commands.syncTaskOccurrences(task.id);
-  return ok<SavedTask>({ task, occurrencesPending: !synced.success });
+  return ok<SavedTask>({ task, updatedAt, occurrencesPending: !synced.success });
 }
 
 function requireChildren(childIds: string[]) {
@@ -83,19 +85,24 @@ export class CreateTask implements UseCase<
     if (!task.success) return task;
     const saved = await this.deps.tasks.save(task.data, input.childIds);
     if (!saved.success) return saved;
-    return syncAfterSave(this.deps.commands, task.data);
+    return syncAfterSave(this.deps.commands, task.data, saved.data);
   }
 }
 
-export class UpdateTask implements UseCase<
-  { taskId: string; changes: Partial<TaskInput>; childIds?: string[] },
-  SavedTask
-> {
+export interface UpdateTaskInput {
+  taskId: string;
+  /** `updatedAt` of the task the changes were made on. */
+  expectedUpdatedAt: string;
+  changes: Partial<TaskInput>;
+  childIds?: string[];
+}
+
+export class UpdateTask implements UseCase<UpdateTaskInput, SavedTask> {
   constructor(
     private readonly deps: { tasks: TaskRepository; commands: OccurrenceCommandGateway },
   ) {}
 
-  async execute(input: { taskId: string; changes: Partial<TaskInput>; childIds?: string[] }) {
+  async execute(input: UpdateTaskInput) {
     const found = await this.deps.tasks.get(input.taskId);
     if (!found.success) return found;
     const current = found.data;
@@ -105,9 +112,9 @@ export class UpdateTask implements UseCase<
     if (!children.success) return children;
     const task = fromDomain(updateTask(current.task, input.changes));
     if (!task.success) return task;
-    const saved = await this.deps.tasks.save(task.data, childIds);
+    const saved = await this.deps.tasks.save(task.data, childIds, input.expectedUpdatedAt);
     if (!saved.success) return saved;
-    return syncAfterSave(this.deps.commands, task.data);
+    return syncAfterSave(this.deps.commands, task.data, saved.data);
   }
 }
 
@@ -121,9 +128,9 @@ export class ArchiveTask implements UseCase<{ taskId: string }, SavedTask> {
     if (!found.success) return found;
     if (!found.data) return fail(appError('NOT_FOUND', 'Task not found'));
     const archived = archiveTask(found.data.task);
-    const saved = await this.deps.tasks.save(archived, found.data.childIds);
+    const saved = await this.deps.tasks.save(archived, found.data.childIds, found.data.updatedAt);
     if (!saved.success) return saved;
-    return syncAfterSave(this.deps.commands, archived);
+    return syncAfterSave(this.deps.commands, archived, saved.data);
   }
 }
 

@@ -82,7 +82,6 @@ import type {
   EvidenceUploader,
   OccurrenceCommandGateway,
   TaskRepository,
-  TaskWithAssignments,
 } from '../tasks';
 
 const defaultCategories: Category[] = (
@@ -414,20 +413,43 @@ export class InMemoryBackend {
     },
   };
 
+  private readonly taskVersions = new Map<string, number>();
+
+  /** Entries put straight into `tasks` are at version 0. */
+  taskVersion(taskId: string) {
+    return String(this.taskVersions.get(taskId) ?? 0);
+  }
+
+  private bumpTaskVersion(taskId: string) {
+    this.taskVersions.set(taskId, (this.taskVersions.get(taskId) ?? 0) + 1);
+    return this.taskVersion(taskId);
+  }
+
+  private withVersion(entry: { task: Task; childIds: string[] }) {
+    return { ...entry, updatedAt: this.taskVersion(entry.task.id) };
+  }
+
   readonly taskRepository: TaskRepository = {
     list: async (options) =>
       ok(
-        [...this.tasks.values()].filter(
-          (entry) => options?.includeArchived || !entry.task.archived,
-        ),
+        [...this.tasks.values()]
+          .filter((entry) => options?.includeArchived || !entry.task.archived)
+          .map((entry) => this.withVersion(entry)),
       ),
-    get: async (id) => ok(this.tasks.get(id)),
-    save: async (task, childIds) => {
+    get: async (id) => {
+      const entry = this.tasks.get(id);
+      return ok(entry && this.withVersion(entry));
+    },
+    save: async (task, childIds, expectedUpdatedAt) => {
       if (childIds.some((childId) => this.children.get(childId)?.familyId !== task.familyId)) {
         return fail(appError('FORBIDDEN', 'Every child must belong to the family'));
       }
+      const current = this.tasks.has(task.id) ? this.taskVersion(task.id) : undefined;
+      if (current !== expectedUpdatedAt) {
+        return fail(appError('CONFLICT', 'The task changed since it was read'));
+      }
       this.tasks.set(task.id, { task, childIds: [...childIds] });
-      return ok(undefined);
+      return ok(this.bumpTaskVersion(task.id));
     },
   };
 
@@ -995,7 +1017,8 @@ export class InMemoryBackend {
         return fail(appError('INVALID_CHOICE_GROUP', 'Every task must be active and ungrouped'));
       }
       this.choiceGroups.set(group.id, group);
-      for (const entry of entries as TaskWithAssignments[]) {
+      for (const entry of entries as { task: Task; childIds: string[] }[]) {
+        this.bumpTaskVersion(entry.task.id);
         this.tasks.set(entry.task.id, {
           ...entry,
           task: { ...entry.task, choiceGroupId: group.id },

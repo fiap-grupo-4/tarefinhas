@@ -31,4 +31,5 @@ export type {
   ReorderInput,
   SavedTask,
   TaskInput,
+  UpdateTaskInput,
 } from './use-cases';

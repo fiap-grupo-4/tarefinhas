@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(90);
+select plan(93);
 
 -- Fixture: two families, a guardian each, a paired device for child A1 and an outsider account.
 
@@ -345,19 +345,37 @@ select lives_ok(
   $$select public.save_task(
     (select task from saved_task),
     '[{"id":"aaaaaaaa-8888-0000-0000-000000000001","position":1,"text":"First"}]'::jsonb,
-    array['aaaaaaaa-2222-0000-0000-000000000001']::uuid[])$$,
+    array['aaaaaaaa-2222-0000-0000-000000000001']::uuid[],
+    (select updated_at from public.task where id = 'aaaaaaaa-4444-0000-0000-000000000001'))$$,
   'guardian saves a task with steps and assignments'
 );
 select throws_ok(
   $$select public.save_task(
     (select task || '{"title":"Broken"}'::jsonb from saved_task), '[]'::jsonb,
-    array['bbbbbbbb-2222-0000-0000-000000000001']::uuid[])$$,
+    array['bbbbbbbb-2222-0000-0000-000000000001']::uuid[],
+    (select updated_at from public.task where id = 'aaaaaaaa-4444-0000-0000-000000000001'))$$,
   '42501', null, 'a child of another family cannot be assigned'
 );
 select is(
   (select title || ':' || (select count(*) from public.task_step s where s.task_id = t.id)
    from public.task t where t.id = 'aaaaaaaa-4444-0000-0000-000000000001'),
   'Saved:1', 'a rejected save keeps the task and its steps'
+);
+select throws_ok(
+  $$select public.save_task((select task from saved_task), '[]'::jsonb,
+    array['aaaaaaaa-2222-0000-0000-000000000001']::uuid[])$$,
+  'PT409', null, 'saving an existing id without its version is a conflict'
+);
+select throws_ok(
+  $$select public.save_task((select task from saved_task), '[]'::jsonb,
+    array['aaaaaaaa-2222-0000-0000-000000000001']::uuid[], '2000-01-01T00:00:00Z')$$,
+  'PT409', null, 'saving over an outdated version is a conflict'
+);
+select lives_ok(
+  $$select public.save_task((select task from saved_task), '[{"id":"aaaaaaaa-8888-0000-0000-000000000001","position":1,"text":"First"}]'::jsonb,
+    array['aaaaaaaa-2222-0000-0000-000000000001']::uuid[],
+    (select updated_at from public.task where id = 'aaaaaaaa-4444-0000-0000-000000000001'))$$,
+  'saving over the current version succeeds'
 );
 
 set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';

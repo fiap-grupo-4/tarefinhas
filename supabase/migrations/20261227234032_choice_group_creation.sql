@@ -20,7 +20,7 @@ begin
 
   -- A concurrent call on the same task waits here and then no longer matches.
   update public.task
-  set choice_group_id = p_id, updated_at = now()
+  set choice_group_id = p_id, updated_at = clock_timestamp()
   where id = any (p_task_ids)
     and family_id = public.current_family_id()
     and choice_group_id is null

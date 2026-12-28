@@ -70,6 +70,7 @@ describe('Task support level', () => {
     const useCases = createUseCases(backend);
     await useCases.tasks.updateTask.execute({
       taskId: tasks.homework,
+      expectedUpdatedAt: backend.taskVersion(tasks.homework),
       changes: { supportLevel: 'MILESTONES' },
     });
     const items = await backend.myDay.items(children.lia, backend.today());

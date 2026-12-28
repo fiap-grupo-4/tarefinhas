@@ -8,6 +8,7 @@ import {
   describePreferencesRepositoryContract,
   describeRewardRepositoryContract,
   describeTaskAtomicityContract,
+  describeTaskVersionContract,
   describeSchoolEventRepositoryContract,
   describeTaskRepositoryContract,
 } from '@app/application/testing/contracts';
@@ -125,6 +126,11 @@ describeCategoryRepositoryContract('SupabaseCategoryRepository', async () => ({
 describeChoiceGroupRepositoryContract('SupabaseChoiceGroupRepository', async () => ({
   repository: new SupabaseChoiceGroupRepository(fixture.supabase),
   tasks: new SupabaseTaskRepository(fixture.supabase),
+  ...(await context()),
+}));
+
+describeTaskVersionContract('SupabaseTaskRepository', async () => ({
+  repository: new SupabaseTaskRepository(fixture.supabase),
   ...(await context()),
 }));
 

@@ -9,6 +9,7 @@ import {
   describePreferencesRepositoryContract,
   describeRewardRepositoryContract,
   describeTaskAtomicityContract,
+  describeTaskVersionContract,
   describeSchoolEventRepositoryContract,
   describeTaskRepositoryContract,
 } from './contracts';
@@ -86,6 +87,11 @@ describeHelpHistoryContract('InMemoryBackend', async () => {
 });
 
 describeTaskAtomicityContract('InMemoryBackend', async () => {
+  const ctx = context();
+  return { repository: ctx.backend.taskRepository, ...ctx };
+});
+
+describeTaskVersionContract('InMemoryBackend', async () => {
   const ctx = context();
   return { repository: ctx.backend.taskRepository, ...ctx };
 });

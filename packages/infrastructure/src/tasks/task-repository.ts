@@ -22,6 +22,7 @@ type TaskRow = {
   support_level: string;
   choice_group_id: string | null;
   school_event_id: string | null;
+  updated_at: string;
   task_step?: { id: string; position: number; text: string; image: string | null }[] | null;
   task_assignment?: { child_id: string }[] | null;
 };
@@ -55,7 +56,12 @@ function toTask(row: TaskRow): TaskWithAssignments {
     schoolEventId: row.school_event_id ?? undefined,
     steps,
   });
-  return { task, childIds: (row.task_assignment ?? []).map((entry) => entry.child_id) };
+  return {
+    task,
+    childIds: (row.task_assignment ?? []).map((entry) => entry.child_id),
+    // Kept as the database sent it: a Date would drop the microseconds.
+    updatedAt: row.updated_at,
+  };
 }
 
 export class SupabaseTaskRepository implements TaskRepository {
@@ -78,8 +84,8 @@ export class SupabaseTaskRepository implements TaskRepository {
     return ok(data ? toTask(data as TaskRow) : undefined);
   }
 
-  async save(task: Task, childIds: string[]) {
-    const { error } = await this.supabase.rpc('save_task', {
+  async save(task: Task, childIds: string[], expectedUpdatedAt?: string) {
+    const { data, error } = await this.supabase.rpc('save_task', {
       p_task: {
         id: task.id,
         family_id: task.familyId,
@@ -105,7 +111,8 @@ export class SupabaseTaskRepository implements TaskRepository {
         image: step.image ?? null,
       })),
       p_child_ids: childIds,
+      ...(expectedUpdatedAt === undefined ? {} : { p_expected_updated_at: expectedUpdatedAt }),
     });
-    return error ? fail(remoteError(error)) : ok(undefined);
+    return error ? fail(remoteError(error)) : ok(data);
   }
 }

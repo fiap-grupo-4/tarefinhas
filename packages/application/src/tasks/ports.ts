@@ -4,12 +4,18 @@ import type { AppResult } from '../shared';
 export interface TaskWithAssignments {
   task: Task;
   childIds: string[];
+  /** Version of the stored task. Opaque: hand it back unchanged when saving over it. */
+  updatedAt: string;
 }
 
 export interface TaskRepository {
   list(options?: { includeArchived?: boolean }): Promise<AppResult<TaskWithAssignments[]>>;
   get(id: string): Promise<AppResult<TaskWithAssignments | undefined>>;
-  save(task: Task, childIds: string[]): Promise<AppResult<void>>;
+  /**
+   * Creates the task, or with `expectedUpdatedAt` replaces that version of it. Fails with CONFLICT
+   * when the task was written since. Returns the new version.
+   */
+  save(task: Task, childIds: string[], expectedUpdatedAt?: string): Promise<AppResult<string>>;
 }
 
 export interface OccurrenceState {

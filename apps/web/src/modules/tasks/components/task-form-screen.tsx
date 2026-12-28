@@ -5,7 +5,13 @@ import { Banner } from '@app/ui-web';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { errorMessage, Failure, failureCode, Loading, Page, useToast } from '@/shared';
-import { emptyTaskForm, taskFormFromTask, todayIso, type TaskFormValues } from '../task-form';
+import {
+  emptyTaskForm,
+  taskFormFromTask,
+  todayIso,
+  toGroupRequest,
+  type TaskFormValues,
+} from '../task-form';
 import {
   isUnknownOutcome,
   type SaveTaskOutcome,
@@ -60,6 +66,11 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   const [draftId] = useState(() => crypto.randomUUID());
   // A save whose answer was lost, and not confirmed since: a refusal after it must not blame others.
   const [unknownBefore, setUnknownBefore] = useState(false);
+  // The group of a create whose answer was lost was never asked for: opening the task leaves it pending.
+  const [groupUnconfirmed, setGroupUnconfirmed] = useState(false);
+  // The URL tells a fresh visit what is pending; after that, this screen's own sync results do.
+  const [occurrencesPending, setOccurrencesPending] = useState(pending.includes('occurrences'));
+  const [occurrencesGenerated, setOccurrencesGenerated] = useState(false);
   if (
     taskId !== undefined &&
     baseline === undefined &&
@@ -131,7 +142,10 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
           : { mode: 'create', draftId, form },
       );
     } catch (error) {
-      if (isUnknownOutcome(error)) setUnknownBefore(true);
+      if (isUnknownOutcome(error)) {
+        setUnknownBefore(true);
+        setGroupUnconfirmed(!savedTask && Boolean(toGroupRequest(form, { groupLocked: false })));
+      }
       return;
     }
     setUnknownBefore(false);
@@ -141,8 +155,11 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   /** Opens the task stored under the draft; the sync runs there, so a lost answer is made good. */
   async function openSaved() {
     const opened = await actions.openSaved.mutateAsync(draftId).catch(() => undefined);
-    if (opened === 'synced') router.push(`/tarefas/${draftId}`);
-    if (opened === 'pending') router.replace(`/tarefas/${draftId}?pendencias=occurrences`);
+    const kinds: TaskPending[] = groupUnconfirmed ? ['group'] : [];
+    if (opened === 'pending') kinds.push('occurrences');
+    if (opened === undefined || opened === 'archived') return;
+    if (kinds.length === 0) router.push(`/tarefas/${draftId}`);
+    else router.replace(`/tarefas/${draftId}?pendencias=${kinds.join(',')}`);
   }
 
   /** What a refused save says, and the way out it offers. Other refusals show their own message. */
@@ -183,25 +200,27 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
       () => true,
       () => false,
     );
+    setOccurrencesPending(!synced);
     if (!synced) router.replace(`/tarefas/${fresh.data.task.id}?pendencias=occurrences`);
   }
 
+  /** Generates the occurrences of the saved task. It saves nothing, so the screen stays as it is. */
   function retrySync() {
     if (!savedTask) return;
     actions.syncOccurrences.mutate(savedTask.task.id, {
-      onSuccess: () =>
-        finish({
-          taskId: savedTask.task.id,
-          task: savedTask.task,
-          updatedAt: savedTask.updatedAt,
-          pending: pending.filter((kind) => kind !== 'occurrences'),
-        }),
+      onSuccess: () => {
+        setOccurrencesPending(false);
+        setOccurrencesGenerated(true);
+      },
     });
   }
 
   return (
     <Page title={title} backTo={backTo}>
-      {pending.includes('occurrences') ? (
+      {occurrencesGenerated ? (
+        <Banner tone="success" message={t('parents.tasks.occurrencesGenerated')} />
+      ) : null}
+      {occurrencesPending ? (
         <Banner
           tone="warning"
           message={t('parents.tasks.pendingSync')}

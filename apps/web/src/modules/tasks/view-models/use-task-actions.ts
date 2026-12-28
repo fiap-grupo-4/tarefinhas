@@ -116,7 +116,7 @@ export type OpenedTask = 'synced' | 'pending' | 'archived';
 async function openSavedTask(useCases: UseCases, taskId: string): Promise<OpenedTask> {
   const read = await useCases.tasks.getTask.execute({ taskId });
   if (!read.success) throw new AppFailure(read.error);
-  if (!read.data || read.data.task.archived) return 'archived';
+  if (read.data.task.archived) return 'archived';
   const synced = await useCases.tasks.syncTaskOccurrences.execute({ taskId });
   return synced.success ? 'synced' : 'pending';
 }

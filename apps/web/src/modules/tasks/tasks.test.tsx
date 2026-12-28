@@ -511,6 +511,81 @@ describe('retries and stored versions', () => {
     await waitFor(() => expect(backend.tasks.get(tasks.homework)?.task.title).toBe('Segunda'));
     expect(screen.queryByText(t('parents.tasks.conflictHint'))).toBeNull();
   });
+
+  it('keeps what was typed when the sync fails after reloading, and again when it is retried', async () => {
+    const { backend, tasks } = guardianBackend();
+    await lostEdit(backend);
+    const view = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    const title = (await nameField()) as HTMLInputElement;
+    await view.user.clear(title);
+    await view.user.type(title, 'Edit lost');
+    await view.user.click(await saveButton());
+    await screen.findByText(t('parents.tasks.unknownOutcome'));
+    await view.user.click(await saveButton());
+    await screen.findByText(t('parents.tasks.conflictAfterUnknown'));
+    vi.spyOn(backend.commands, 'syncTaskOccurrences').mockResolvedValueOnce(
+      fail(appError('REMOTE_ERROR', 'down')),
+    );
+
+    await view.user.click(button(t('parents.tasks.reloadCurrent')));
+
+    expect(await screen.findByText(t('parents.tasks.pendingSync'))).toBeTruthy();
+    await waitFor(() => expect(view.router.url.searchParams.get('pendencias')).toBe('occurrences'));
+    // The reload remounts the form, so the field is read again from the screen.
+    const reloaded = (await nameField()) as HTMLInputElement;
+    await view.user.clear(reloaded);
+    await view.user.type(reloaded, 'Depois do reload');
+
+    await view.user.click(button(t('parents.tasks.retrySync')));
+
+    expect(await screen.findByText(t('parents.tasks.occurrencesGenerated'))).toBeTruthy();
+    expect(reloaded.value).toBe('Depois do reload');
+    expect(screen.queryByText(t('parents.tasks.saved'))).toBeNull();
+    expect(view.router.url.pathname).toBe(`/tarefas/${tasks.homework}`);
+  });
+  it('says the saved task cannot be opened now, and keeps the draft', async () => {
+    const { user, backend, router } = await lostCreateDraft();
+    await user.click(await saveButton());
+    await screen.findByText(t('parents.tasks.createConflictHint'));
+    vi.spyOn(backend.taskRepository, 'get').mockResolvedValue(
+      fail(appError('NETWORK_ERROR', 'offline')),
+    );
+
+    await user.click(screen.getByRole('button', { name: t('parents.tasks.openSaved') }));
+
+    expect(await screen.findByText(t('parents.tasks.storedUnavailable'))).toBeTruthy();
+    expect(((await nameField()) as HTMLInputElement).value).toBe('Guardar o caderno');
+    expect(router.url.pathname).toBe('/tarefas/nova');
+  });
+  it('opens the created task still pending its group, and says the group was not made', async () => {
+    const { backend } = guardianBackend();
+    await lostCreate(backend);
+    const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
+    await view.user.type(await nameField(), 'Guardar o caderno');
+    await view.user.click(radio('Mochila'));
+    await view.user.click(button('Lia'));
+    await view.user.click(radio(t('parents.tasks.choiceGroupShort')));
+    await view.user.type(field(t('parents.tasks.groupTitleLabel')), 'Noite');
+    await view.user.click(button('Arrumar o quarto'));
+    await view.user.click(button('Escovar os dentes'));
+    const formGroup = vi.spyOn(backend.choiceGroupRepository, 'create');
+    await view.user.click(await saveButton());
+    await screen.findByText(t('parents.tasks.unknownOutcome'));
+    await view.user.click(await saveButton());
+    await screen.findByText(t('parents.tasks.createConflictHint'));
+
+    await view.user.click(button(t('parents.tasks.openSaved')));
+
+    const draftId = [...backend.tasks.values()].find(
+      (entry) => entry.task.title === 'Guardar o caderno',
+    )?.task.id;
+    await waitFor(() => expect(view.router.url.pathname).toBe(`/tarefas/${draftId}`));
+    expect(view.router.url.searchParams.get('pendencias')).toBe('group');
+    expect(formGroup).not.toHaveBeenCalled();
+  });
 });
 
 describe('new task', () => {
@@ -615,7 +690,7 @@ describe('new task', () => {
     expect(created?.task.icon).toBe('book-open');
   });
 
-  it('retries only the sync from the task page while occurrences are pending', async () => {
+  it('retries only the sync from the task page and keeps what is on screen', async () => {
     const { backend, tasks } = guardianBackend();
     const save = vi.spyOn(backend.taskRepository, 'save');
     const sync = vi.spyOn(backend.commands, 'syncTaskOccurrences');
@@ -624,10 +699,17 @@ describe('new task', () => {
       path: `/tarefas/${tasks.homework}?pendencias=occurrences`,
     });
     expect(await screen.findByText(t('parents.tasks.pendingSync'))).toBeTruthy();
-    expect(screen.queryByText(/falhou/i)).toBeNull();
+    const title = (await nameField()) as HTMLInputElement;
+    await view.user.clear(title);
+    await view.user.type(title, 'Mudança ainda não salva');
 
     await view.user.click(button(t('parents.tasks.retrySync')));
-    await waitFor(() => expect(view.router.url.pathname).toBe('/tarefas'));
+
+    expect(await screen.findByText(t('parents.tasks.occurrencesGenerated'))).toBeTruthy();
+    expect(screen.queryByText(t('parents.tasks.pendingSync'))).toBeNull();
+    expect(screen.queryByText(t('parents.tasks.saved'))).toBeNull();
+    expect(title.value).toBe('Mudança ainda não salva');
+    expect(view.router.url.pathname).toBe(`/tarefas/${tasks.homework}`);
     expect(sync).toHaveBeenCalledWith(tasks.homework);
     expect(save).not.toHaveBeenCalled();
   });

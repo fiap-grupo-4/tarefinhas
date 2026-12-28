@@ -79,6 +79,8 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   // only tells a fresh visit what is pending: Next keeps this instance when the query changes.
   const [groupPending, setGroupPending] = useState<TaskPending | undefined>(groupKindOf(pending));
   const [occurrencesPending, setOccurrencesPending] = useState(pending.includes('occurrences'));
+  // Each finished save is a new notice: a second pending sync moves the focus to its banner too.
+  const [savesFinished, setSavesFinished] = useState(0);
   const [occurrencesGenerated, setOccurrencesGenerated] = useState(false);
   const [archivedWhileEditing, setArchivedWhileEditing] = useState(false);
   // A group asked by a save whose answer was lost: the screen does not know whether it was formed.
@@ -146,6 +148,7 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
 
   function finish(outcome: SaveTaskOutcome) {
     // Each save says what its own sync and group left undone, so no earlier notice outlives it.
+    setSavesFinished((count) => count + 1);
     setOccurrencesPending(outcome.pending.includes('occurrences'));
     setOccurrencesGenerated(false);
     setGroupPending(groupKindOf(outcome.pending));
@@ -315,12 +318,17 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
       ) : null}
       <div ref={retryArea}>
         {occurrencesPending ? (
-          <Banner
-            tone="warning"
-            message={t('parents.tasks.pendingSync')}
-            actionLabel={t('parents.tasks.retrySync')}
-            onAction={retrySync}
-          />
+          <ResultNotice
+            cause={savesFinished > 0 ? savesFinished : undefined}
+            ownArea={retryArea}
+          >
+            <Banner
+              tone="warning"
+              message={t('parents.tasks.pendingSync')}
+              actionLabel={t('parents.tasks.retrySync')}
+              onAction={retrySync}
+            />
+          </ResultNotice>
         ) : null}
       </div>
       {actions.syncOccurrences.error ? (

@@ -11,6 +11,7 @@ import {
   unwrap,
   useAppMutation,
   useSession,
+  useSessionSignal,
   useUseCases,
 } from '@/shared';
 import { toGroupRequest, toTaskInput, type TaskFormValues } from '../task-form';
@@ -55,7 +56,12 @@ interface SavedTask {
   occurrencesPending: boolean;
 }
 
-async function writeTask(useCases: UseCases, familyId: string, input: SaveTaskInput) {
+async function writeTask(
+  useCases: UseCases,
+  familyId: string,
+  input: SaveTaskInput,
+  signal: AbortSignal,
+) {
   const { input: changes, childIds } = toTaskInput(input.form);
   if (input.mode === 'create') {
     return unwrap(
@@ -63,6 +69,7 @@ async function writeTask(useCases: UseCases, familyId: string, input: SaveTaskIn
         familyId,
         task: { ...changes, id: input.draftId },
         childIds,
+        signal,
       }),
     );
   }
@@ -72,6 +79,7 @@ async function writeTask(useCases: UseCases, familyId: string, input: SaveTaskIn
       expectedUpdatedAt: input.expectedUpdatedAt,
       changes,
       childIds,
+      signal,
     }),
   );
 }
@@ -93,8 +101,9 @@ async function saveTask(
   useCases: UseCases,
   familyId: string,
   input: SaveTaskInput,
+  signal: AbortSignal,
 ): Promise<SaveTaskOutcome> {
-  const saved = await writeTask(useCases, familyId, input);
+  const saved = await writeTask(useCases, familyId, input, signal);
   const pending: TaskPending[] = [];
   let current: TaskVersion = saved;
   const group = toGroupRequest(input.form, {
@@ -116,6 +125,21 @@ async function saveTask(
   return { taskId: saved.task.id, task: current.task, updatedAt: current.updatedAt, pending };
 }
 
+function isSignal(signal: AbortSignal | undefined): signal is AbortSignal {
+  return signal !== undefined;
+}
+
+/** Aborted as soon as any of the given signals is: the session ended, or the screen was left. */
+function anySignal(signals: Array<AbortSignal | undefined>): AbortSignal {
+  const present = signals.filter(isSignal);
+  const controller = new AbortController();
+  for (const signal of present) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener('abort', () => controller.abort(), { once: true });
+  }
+  return controller.signal;
+}
+
 export type OpenedTask = 'synced' | 'pending' | 'archived';
 
 /**
@@ -129,12 +153,15 @@ export interface Cancellable {
 
 async function openSavedTask(
   useCases: UseCases,
-  { taskId, signal }: { taskId: string } & Cancellable,
+  taskId: string,
+  signal: AbortSignal,
 ): Promise<OpenedTask> {
   const read = await useCases.tasks.getTask.execute({ taskId });
   if (!read.success) throw new AppFailure(read.error);
   if (read.data.task.archived) return 'archived';
-  if (signal?.aborted) throw new AppFailure(appError('CANCELLED', 'The screen was left'));
+  if (signal.aborted) {
+    throw new AppFailure(appError('CANCELLED', 'The screen was left'));
+  }
   const synced = await useCases.tasks.syncTaskOccurrences.execute({ taskId });
   return synced.success ? 'synced' : 'pending';
 }
@@ -144,6 +171,8 @@ export function useTaskActions() {
   const queryClient = useQueryClient();
   const session = useSession().data;
   const familyId = session?.status === 'GUARDIAN' ? session.familyId : '';
+  // Ends when the person or family changes: a save or an open not sent yet is then not sent.
+  const sessionSignal = useSessionSignal();
 
   // Occurrences of the home screens change with any task write. It is not awaited: a screen that
   // waits for the refetches looks stuck while the answer is already here.
@@ -157,17 +186,21 @@ export function useTaskActions() {
   // later, when the network comes back, for a screen the guardian has already left.
   return {
     save: useAppMutation(
-      async (input: SaveTaskInput) => ok(await saveTask(useCases, familyId, input)),
+      async (input: SaveTaskInput) =>
+        ok(await saveTask(useCases, familyId, input, sessionSignal)),
       { onSettled: refresh },
     ),
     openSaved: useAppMutation(
-      async (command: { taskId: string } & Cancellable) =>
-        ok(await openSavedTask(useCases, command)),
+      async ({ taskId, signal }: { taskId: string } & Cancellable) =>
+        ok(await openSavedTask(useCases, taskId, anySignal([sessionSignal, signal]))),
       { onSettled: refresh },
     ),
     archive: useAppMutation(
       ({ taskId, signal }: { taskId: string } & Cancellable) =>
-        useCases.tasks.archiveTask.execute({ taskId, signal }),
+        useCases.tasks.archiveTask.execute({
+          taskId,
+          signal: anySignal([sessionSignal, signal]),
+        }),
       { onSettled: refresh },
     ),
     syncOccurrences: useAppMutation(

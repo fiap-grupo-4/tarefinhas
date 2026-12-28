@@ -5,7 +5,15 @@ import { t } from '@app/i18n';
 import { Banner, Button, Dialog, EmptyState, Heading } from '@app/ui-web';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { errorMessage, failureCode, focusHeading, Page, QueryState, useToast } from '@/shared';
+import {
+  errorMessage,
+  failureCode,
+  focusHeading,
+  isFocusLost,
+  Page,
+  QueryState,
+  useToast,
+} from '@/shared';
 import { TaskRow } from '../components/task-row';
 import styles from '../components/tasks.module.css';
 import { useTaskActions } from '../view-models/use-task-actions';
@@ -50,6 +58,7 @@ export function TasksScreen() {
   const syncInFlight = useRef(new Set<string>());
   // The archived row leaves the list, and the dialog gives back the focus to it: the heading takes it.
   const headingFocus = useRef(false);
+  const headingIfLost = useRef(false);
   // Answers that come after the guardian left the list cannot change it: they go to a toast.
   const listed = useRef(true);
 
@@ -59,6 +68,12 @@ export function TasksScreen() {
       listed.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!headingIfLost.current) return;
+    headingIfLost.current = false;
+    if (isFocusLost()) focusHeading();
+  }, [tasks.dataUpdatedAt]);
 
   useEffect(() => {
     if (archiving || !headingFocus.current) return;
@@ -106,16 +121,24 @@ export function TasksScreen() {
         taskId: task.id,
         signal: controller.signal,
       });
-      toast.show(t('parents.tasks.archivedToast'));
+      const stillOpen = openTask.current?.id === task.id;
+      toast.show(
+        stillOpen
+          ? t('parents.tasks.archivedToast')
+          : t('parents.tasks.archivedToastNamed', { title: task.title }),
+      );
       setFailures((current) => current.filter((failure) => failure.taskId !== task.id));
       if (saved.occurrencesPending && listed.current) {
         setSyncPending((current) => [...current, { taskId: task.id, title: task.title }]);
       } else if (saved.occurrencesPending) {
         toast.show(t('parents.tasks.pendingSyncArchive', { title: task.title }));
       }
-      if (openTask.current?.id === task.id) {
+      if (stillOpen) {
         showDialog(undefined);
         headingFocus.current = true;
+      } else if (listed.current) {
+        // The row leaves with the list refetch, which is when a lost focus shows.
+        headingIfLost.current = true;
       }
     } catch (error) {
       // Cancelled by closing the dialog before the save: nothing was sent, so nothing is said.

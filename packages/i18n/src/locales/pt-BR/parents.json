@@ -400,6 +400,7 @@
     "groupAlreadyPart": "Esta tarefa já faz parte de um grupo de escolha.",
     "saved": "Tarefa salva.",
     "archivedToast": "Tarefa arquivada.",
+    "archivedToastNamed": "Tarefa {{title}} arquivada.",
     "failedFor": "{{title}}: {{reason}}",
     "archivedOnOpen": "Esta tarefa já está arquivada, então não dá para salvar. Ela não aparece mais na lista.",
     "saveFailedAfterLeaving": "Não foi possível salvar {{title}}: {{reason}}",

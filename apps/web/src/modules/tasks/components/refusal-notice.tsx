@@ -1,6 +1,7 @@
 'use client';
 
 import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
+import { isFocusLost } from '@/shared/focus-heading';
 
 /**
  * A refused save is announced where the guardian is working: the notice takes the focus and comes
@@ -30,9 +31,9 @@ export function RefusalNotice({ cause, children }: { cause: unknown; children: R
  * asked for the result (a retry that is still on screen).
  */
 export function isFocusFree(ownArea?: RefObject<HTMLElement | null>): boolean {
+  if (isFocusLost()) return true;
   const active = document.activeElement;
-  if (!active || active === document.body) return true;
-  return active.matches('button[type="submit"]') || Boolean(ownArea?.current?.contains(active));
+  return active?.matches('button[type="submit"]') || Boolean(ownArea?.current?.contains(active));
 }
 
 /** A result that arrives later (a sync) moves the focus only when it is free, so typing is not lost. */

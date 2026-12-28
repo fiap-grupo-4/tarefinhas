@@ -1,12 +1,13 @@
 import type { Recurrence, Task } from '@app/domain';
 import { t, type MessageKey } from '@app/i18n';
+import { formatBrDate } from './task-form';
 
 const dayName = (day: number) => t(`parents.tasks.weekdayShort.${day}` as MessageKey);
 
 function recurrenceText(recurrence: Recurrence): string {
   switch (recurrence.type) {
     case 'ONCE':
-      return `${t('parents.tasks.once')}: ${recurrence.date}`;
+      return `${t('parents.tasks.once')}: ${formatBrDate(recurrence.date)}`;
     case 'DAILY':
       return t('parents.tasks.weekly');
     case 'WEEKDAYS':
@@ -16,12 +17,8 @@ function recurrenceText(recurrence: Recurrence): string {
   }
 }
 
-/** The line under a task title: when it happens, how it repeats and what it is worth. */
+/** The line under a task title: when it happens and how it repeats. Points have their own badge. */
 export function summarizeTask(task: Task): string {
   const when = task.scheduledTime ?? t(`parents.tasks.periods.${task.period}` as MessageKey);
-  return [
-    recurrenceText(task.recurrence),
-    when,
-    t('parents.tasks.pointsCount', { count: task.points }),
-  ].join(' · ');
+  return [recurrenceText(task.recurrence), when].join(' · ');
 }

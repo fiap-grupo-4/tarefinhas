@@ -47,5 +47,7 @@
   "INVALID_REDIRECT_URL": "Não foi possível montar o link de recuperação.",
   "INVALID_DATE_RANGE": "Revise o período escolhido.",
   "REMOTE_ERROR": "Não foi possível falar com o servidor. Tente novamente.",
-  "NETWORK_ERROR": "Sem conexão com o servidor. Verifique a internet e tente novamente."
+  "NETWORK_ERROR": "Sem conexão com o servidor. Verifique a internet e tente novamente.",
+  "RECOVERY_LINK_EXPIRED": "Este link venceu ou já foi usado. Peça um novo.",
+  "RECOVERY_LINK_INVALID": "Este link não é válido. Peça um novo link de recuperação."
 }

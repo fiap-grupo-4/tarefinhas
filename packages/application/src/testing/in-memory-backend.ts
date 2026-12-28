@@ -154,6 +154,9 @@ export class InMemoryBackend {
   readonly devices = new Map<string, string>();
   readonly listeners = new Set<(event: FamilyEvent) => void>();
   currentUserId: string | undefined;
+  /** Where the last recovery email would have landed, for tests and mocks. */
+  lastRecoveryUrl: string | undefined;
+  private readonly recoveryTokens = new Map<string, string>();
   activeChildId: string | undefined;
   guardianPin: string | undefined;
   private sequence = 0;
@@ -247,7 +250,28 @@ export class InMemoryBackend {
       this.currentUserId = undefined;
       return ok(undefined);
     },
-    requestPasswordReset: async () => ok(undefined),
+    requestPasswordReset: async (email, redirectTo) => {
+      const user = [...this.users.values()].find((entry) => entry.email === email);
+      // Unknown addresses succeed too, so that accounts cannot be probed.
+      if (user) {
+        const token = this.uuid();
+        this.recoveryTokens.set(token, user.id);
+        this.lastRecoveryUrl = `${redirectTo ?? 'http://localhost:3000'}#access_token=${token}&type=recovery`;
+      }
+      return ok(undefined);
+    },
+    sessionFromRecoveryUrl: async (url) => {
+      const token = /[#&]access_token=([^&]+)&type=recovery/.exec(url)?.[1] ?? '';
+      const user = this.users.get(this.recoveryTokens.get(token) ?? '');
+      if (!user) {
+        return url.includes('error_code=otp_expired')
+          ? fail(appError('RECOVERY_LINK_EXPIRED', 'The recovery link has expired'))
+          : fail(appError('RECOVERY_LINK_INVALID', 'This is not a valid recovery link'));
+      }
+      this.recoveryTokens.delete(token);
+      this.currentUserId = user.id;
+      return ok({ id: user.id, email: user.email, isAnonymous: false });
+    },
     updatePassword: async (password) => {
       const user = this.currentUserId ? this.users.get(this.currentUserId) : undefined;
       if (!user) return fail(appError('UNAUTHORIZED', 'Authentication is required'));

@@ -97,3 +97,40 @@ describe('Password recovery', () => {
     }
   });
 });
+
+describe('OpenRecoverySession', () => {
+  const redirectTo = 'http://localhost:3000/reset-password';
+
+  async function setup() {
+    const { backend } = createSampleFamily();
+    const useCases = createUseCases(backend);
+    await backend.auth.signOut();
+    await useCases.account.requestPasswordReset.execute({ email: 'ana@exemplo.com', redirectTo });
+    return { backend, useCases, url: backend.lastRecoveryUrl ?? '' };
+  }
+
+  it('signs in from the link, so the password can be changed', async () => {
+    const { useCases, url } = await setup();
+    expect(url.startsWith(redirectTo)).toBe(true);
+    const session = await useCases.account.openRecoverySession.execute({ url });
+    expect(session.success && session.data.email).toBe('ana@exemplo.com');
+    const updated = await useCases.account.updatePassword.execute({ password: 'brand-new-pass' });
+    expect(updated.success).toBe(true);
+  });
+
+  it('refuses a used link and anything that is not a recovery link', async () => {
+    const { useCases, url } = await setup();
+    await useCases.account.openRecoverySession.execute({ url });
+    for (const link of [url, redirectTo, '']) {
+      expect(await useCases.account.openRecoverySession.execute({ url: link })).toMatchObject({
+        success: false,
+        error: { code: 'RECOVERY_LINK_INVALID' },
+      });
+    }
+    expect(
+      await useCases.account.openRecoverySession.execute({
+        url: `${redirectTo}#error=access_denied&error_code=otp_expired`,
+      }),
+    ).toMatchObject({ success: false, error: { code: 'RECOVERY_LINK_EXPIRED' } });
+  });
+});

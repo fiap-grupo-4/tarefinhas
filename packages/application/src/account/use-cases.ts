@@ -110,6 +110,14 @@ export class UpdatePassword implements UseCase<{ password: string }, void> {
   }
 }
 
+export class OpenRecoverySession implements UseCase<{ url: string }, AuthUser> {
+  constructor(private readonly auth: AuthGateway) {}
+
+  execute(input: { url: string }) {
+    return this.auth.sessionFromRecoveryUrl(input.url);
+  }
+}
+
 export class GetCurrentSession implements UseCase<void, CurrentSession> {
   constructor(private readonly deps: { auth: AuthGateway; families: FamilyGateway }) {}
 

@@ -13,6 +13,11 @@ export interface AuthGateway {
   signOut(): Promise<AppResult<void>>;
   requestPasswordReset(email: string, redirectTo?: string): Promise<AppResult<void>>;
   updatePassword(password: string): Promise<AppResult<void>>;
+  /**
+   * Signs in with the URL the recovery link landed on. Fails with RECOVERY_LINK_EXPIRED for an
+   * expired or used link and RECOVERY_LINK_INVALID for anything else that is not one.
+   */
+  sessionFromRecoveryUrl(url: string): Promise<AppResult<AuthUser>>;
   /** `undefined` when signed out; a failure when that cannot be told. */
   currentUser(): Promise<AppResult<AuthUser | undefined>>;
 }

@@ -1,6 +1,7 @@
 import { appError, type AuthGateway, type AuthUser } from '@app/application';
 import { ok } from '@app/domain';
 import { remoteError } from '../supabase';
+import { invalidRecoveryLink, readRecoveryUrl } from './recovery-url';
 import { isSignedOut } from './session-errors';
 import type { DbClient } from '../supabase';
 import { fail } from '@app/domain';
@@ -52,6 +53,15 @@ export class SupabaseAuthGateway implements AuthGateway {
         ? appError('UNAUTHORIZED', error.message)
         : remoteError(error),
     );
+  }
+
+  async sessionFromRecoveryUrl(url: string) {
+    const tokens = readRecoveryUrl(url);
+    if (!tokens.success) return tokens;
+    const { data, error } = await this.supabase.auth.setSession(tokens.data);
+    if (error?.name === 'AuthRetryableFetchError') return fail(remoteError(error));
+    if (error || !data.user) return invalidRecoveryLink();
+    return ok(toAuthUser(data.user));
   }
 
   async currentUser() {

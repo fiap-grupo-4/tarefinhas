@@ -23,6 +23,7 @@ export {
   ListGuardians,
   ListInvites,
   OpenChildMode,
+  OpenRecoverySession,
   PairDevice,
   RequestPasswordReset,
   RevokeDevice,

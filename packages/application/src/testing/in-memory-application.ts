@@ -10,6 +10,7 @@ import {
   ListGuardians,
   ListInvites,
   OpenChildMode,
+  OpenRecoverySession,
   PairDevice,
   RequestPasswordReset,
   RevokeDevice,
@@ -160,6 +161,7 @@ export function createUseCases(backend: Ports) {
       listGuardians: new ListGuardians(backend.families),
       getCurrentSession: new GetCurrentSession({ auth: backend.auth, families: backend.families }),
       updatePassword: new UpdatePassword(backend.auth),
+      openRecoverySession: new OpenRecoverySession(backend.auth),
       deleteFamily: new DeleteFamily({ account: backend.account, auth: backend.auth }),
     },
     children: {

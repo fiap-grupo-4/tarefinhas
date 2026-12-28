@@ -8,7 +8,7 @@ import { type KeyboardEvent, type MouseEvent, useState } from 'react';
 import { iconFor } from '../catalog';
 import { RefusalNotice } from './refusal-notice';
 import styles from './tasks.module.css';
-import { errorMessage, failureCode, Form, sharedStyles, useSimpleMode } from '@/shared';
+import { errorMessage, Form, sharedStyles, useSimpleMode } from '@/shared';
 import {
   validateTaskForm,
   type TaskFormErrors,
@@ -35,10 +35,10 @@ export interface TaskFormOptions {
 
 type SectionKey = 'what' | 'whoWhen' | 'steps' | 'confirm';
 
-/** A conflict's way out, named for the guardian. */
-export interface ConflictRecovery {
-  label: string;
-  run: () => unknown;
+/** What a refused save says, and the way out it offers, if any. */
+export interface Refusal {
+  message: string;
+  recovery?: { label: string; run: () => unknown } | undefined;
 }
 
 // Each simple-mode step asks only for the fields in it, so an error never hides behind a later step.
@@ -72,11 +72,10 @@ interface TaskFormProps {
   groupLocked: boolean;
   submitLabel: string;
   pending: boolean;
+  /** The refusal itself: its identity moves the focus to the notice once per refusal. */
   failure: unknown;
+  refusal?: Refusal | undefined;
   onSubmit: (values: TaskFormValues) => Promise<unknown>;
-  /** What a conflict offers: the current saved values, or the task the create made. */
-  conflictRecovery?: ConflictRecovery | undefined;
-  conflictHint: string;
 }
 
 function previewHeading(values: TaskFormValues, familyChildren: Child[]) {
@@ -121,9 +120,8 @@ export function TaskForm({
   submitLabel,
   pending,
   failure,
+  refusal,
   onSubmit,
-  conflictRecovery,
-  conflictHint,
 }: TaskFormProps) {
   const simple = useSimpleMode();
   const validation = { groupLocked, today: options.today, savedDate: options.savedDate };
@@ -167,9 +165,9 @@ export function TaskForm({
           <RefusalNotice cause={failure}>
             <Banner
               tone="danger"
-              message={failureCode(failure) === 'CONFLICT' ? conflictHint : errorMessage(failure)}
-              {...(failureCode(failure) === 'CONFLICT' && conflictRecovery
-                ? { actionLabel: conflictRecovery.label, onAction: conflictRecovery.run }
+              message={refusal?.message ?? errorMessage(failure)}
+              {...(refusal?.recovery
+                ? { actionLabel: refusal.recovery.label, onAction: refusal.recovery.run }
                 : {})}
             />
           </RefusalNotice>

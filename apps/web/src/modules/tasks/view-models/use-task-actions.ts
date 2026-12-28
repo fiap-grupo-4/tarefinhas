@@ -3,25 +3,21 @@
 import type { UseCases } from '@app/application/testing';
 import type { Task } from '@app/domain';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AppFailure, queryKeys, unwrap, useSession, useUseCases } from '@/shared';
-import { taskFormFromTask, toGroupRequest, toTaskInput, type TaskFormValues } from '../task-form';
+import { AppFailure, failureCode, queryKeys, unwrap, useSession, useUseCases } from '@/shared';
+import { toGroupRequest, toTaskInput, type TaskFormValues } from '../task-form';
 
 /** What a save left undone. The task itself is always saved when these are listed. */
 export type TaskPending = 'group' | 'occurrences';
 
-/**
- * `attempts` is every draft the guardian has sent for this task, the current one last. A lost
- * response can leave any of them stored, and a retry must recognise it.
- */
 export type SaveTaskInput =
-  | { mode: 'create'; draftId: string; form: TaskFormValues; attempts: TaskFormValues[] }
+  /** `draftId` is stable for the whole draft, so a save sent again can never store a second task. */
+  | { mode: 'create'; draftId: string; form: TaskFormValues }
   | {
       mode: 'edit';
       taskId: string;
       expectedUpdatedAt: string;
       form: TaskFormValues;
       groupLocked: boolean;
-      attempts: TaskFormValues[];
     };
 
 export interface SaveTaskOutcome {
@@ -32,81 +28,55 @@ export interface SaveTaskOutcome {
   pending: TaskPending[];
 }
 
-type CreateInput = Extract<SaveTaskInput, { mode: 'create' }>;
-type EditInput = Extract<SaveTaskInput, { mode: 'edit' }>;
-type StoredTask = { task: Task; childIds: string[]; updatedAt: string };
+/** Refusals that leave it unknown whether the server stored the task. */
+const UNKNOWN_OUTCOME_CODES = ['NETWORK_ERROR', 'REMOTE_ERROR', 'INTERNAL_ERROR'];
 
-/** The stored task is one of ours when it is not archived and equals a draft this guardian sent. */
-function isOneOfAttempts(stored: { task: Task; childIds: string[] }, attempts: TaskFormValues[]) {
-  if (stored.task.archived) return false;
-  return attempts.some((attempt) => sameContent(stored, attempt));
+export function isUnknownOutcome(error: unknown): boolean {
+  const code = failureCode(error);
+  return code !== undefined && UNKNOWN_OUTCOME_CODES.includes(code);
 }
 
-function sameContent(stored: { task: Task; childIds: string[] }, form: TaskFormValues): boolean {
-  const written = toTaskInput(form);
-  const current = toTaskInput(taskFormFromTask(stored.task, stored.childIds));
-  return (
-    JSON.stringify(written.input) === JSON.stringify(current.input) &&
-    [...written.childIds].sort().join() === [...current.childIds].sort().join()
-  );
+/** What a write stores: the task, its version, and whether its occurrences still need a sync. */
+interface SavedTask {
+  task: Task;
+  updatedAt: string;
+  occurrencesPending: boolean;
 }
 
-/**
- * A save refused as a conflict may be our own lost response. When the stored task is one of the
- * drafts sent, it is ours: the save finishes against its version, or is reported as saved when it
- * already holds this draft. A failed read is a network error, not a conflict. Anything else is a
- * real conflict, and the caller reports it.
- */
-async function resumeOwnSave(
-  useCases: UseCases,
-  taskId: string,
-  form: TaskFormValues,
-  attempts: TaskFormValues[],
-): Promise<SaveResult | undefined> {
-  const fetched = await useCases.tasks.getTask.execute({ taskId });
-  if (!fetched.success) throw new AppFailure(fetched.error);
-  const stored: StoredTask | undefined = fetched.data;
-  if (!stored || !isOneOfAttempts(stored, attempts)) return undefined;
-  if (sameContent(stored, form)) {
-    return { task: stored.task, updatedAt: stored.updatedAt, occurrencesPending: false };
+async function writeTask(useCases: UseCases, familyId: string, input: SaveTaskInput) {
+  const { input: changes, childIds } = toTaskInput(input.form);
+  if (input.mode === 'create') {
+    return unwrap(
+      useCases.tasks.createTask.execute({
+        familyId,
+        task: { ...changes, id: input.draftId },
+        childIds,
+      }),
+    );
   }
-  const { input: changes, childIds } = toTaskInput(form);
   return unwrap(
     useCases.tasks.updateTask.execute({
-      taskId,
-      expectedUpdatedAt: stored.updatedAt,
+      taskId: input.taskId,
+      expectedUpdatedAt: input.expectedUpdatedAt,
       changes,
       childIds,
     }),
   );
 }
 
-type SaveResult = { task: Task; updatedAt: string; occurrencesPending: boolean };
-
-async function createOrResume(useCases: UseCases, familyId: string, input: CreateInput) {
-  const { input: changes, childIds } = toTaskInput(input.form);
-  const request = { familyId, task: { ...changes, id: input.draftId }, childIds };
-  const created = await useCases.tasks.createTask.execute(request);
-  if (created.success) return created.data;
-  if (created.error.code !== 'CONFLICT') throw new AppFailure(created.error);
-  const resumed = await resumeOwnSave(useCases, input.draftId, input.form, input.attempts);
-  if (resumed) return resumed;
-  throw new AppFailure(created.error);
-}
-
-async function editTask(useCases: UseCases, input: EditInput): Promise<SaveResult> {
-  const { input: changes, childIds } = toTaskInput(input.form);
-  const updated = await useCases.tasks.updateTask.execute({
-    taskId: input.taskId,
-    expectedUpdatedAt: input.expectedUpdatedAt,
-    changes,
-    childIds,
-  });
-  if (updated.success) return updated.data;
-  if (updated.error.code !== 'CONFLICT') throw new AppFailure(updated.error);
-  const resumed = await resumeOwnSave(useCases, input.taskId, input.form, input.attempts);
-  if (resumed) return resumed;
-  throw new AppFailure(updated.error);
+/**
+ * Forming the group writes the task again. When that read fails the save has already happened, so
+ * the last known version stands and the save is not reported as failed.
+ */
+async function versionAfterGroup(
+  useCases: UseCases,
+  taskId: string,
+  known: Pick<SavedTask, 'task' | 'updatedAt'>,
+): Promise<Pick<SavedTask, 'task' | 'updatedAt'>> {
+  const read = await useCases.tasks.getTask.execute({ taskId });
+  return read.success && read.data
+    ? { task: read.data.task, updatedAt: read.data.updatedAt }
+    : known;
 }
 
 /**
@@ -118,12 +88,9 @@ async function saveTask(
   familyId: string,
   input: SaveTaskInput,
 ): Promise<SaveTaskOutcome> {
-  const saved =
-    input.mode === 'create'
-      ? await createOrResume(useCases, familyId, input)
-      : await editTask(useCases, input);
+  const saved = await writeTask(useCases, familyId, input);
   const pending: TaskPending[] = [];
-  let updatedAt = saved.updatedAt;
+  let current: Pick<SavedTask, 'task' | 'updatedAt'> = saved;
   const group = toGroupRequest(input.form, {
     groupLocked: input.mode === 'edit' && input.groupLocked,
   });
@@ -133,17 +100,25 @@ async function saveTask(
       title: group.title,
       taskIds: [saved.task.id, ...group.taskIds],
     });
-    if (formed.success) {
-      // Forming the group writes the task again: the next save must carry the version it left.
-      const current = await useCases.tasks.getTask.execute({ taskId: saved.task.id });
-      if (!current.success) throw new AppFailure(current.error);
-      updatedAt = current.data.updatedAt;
-    } else {
-      pending.push('group');
-    }
+    if (formed.success) current = await versionAfterGroup(useCases, saved.task.id, saved);
+    else pending.push('group');
   }
   if (saved.occurrencesPending) pending.push('occurrences');
-  return { taskId: saved.task.id, task: saved.task, updatedAt, pending };
+  return { taskId: saved.task.id, task: current.task, updatedAt: current.updatedAt, pending };
+}
+
+export type OpenedTask = 'synced' | 'pending' | 'archived';
+
+/**
+ * Opens a saved task. A lost answer leaves its occurrences ungenerated, so the sync runs here too;
+ * it is idempotent. An archived task is not generated for, and an unreadable one is an error.
+ */
+async function openSavedTask(useCases: UseCases, taskId: string): Promise<OpenedTask> {
+  const read = await useCases.tasks.getTask.execute({ taskId });
+  if (!read.success) throw new AppFailure(read.error);
+  if (!read.data || read.data.task.archived) return 'archived';
+  const synced = await useCases.tasks.syncTaskOccurrences.execute({ taskId });
+  return synced.success ? 'synced' : 'pending';
 }
 
 export function useTaskActions() {
@@ -163,6 +138,10 @@ export function useTaskActions() {
   return {
     save: useMutation({
       mutationFn: (input: SaveTaskInput) => saveTask(useCases, familyId, input),
+      onSettled: refresh,
+    }),
+    openSaved: useMutation({
+      mutationFn: (taskId: string) => openSavedTask(useCases, taskId),
       onSettled: refresh,
     }),
     archive: useMutation({

@@ -225,77 +225,199 @@ describe('retries and stored versions', () => {
     );
   }
 
-  it('saves the edited title when the guardian retries after a lost response', async () => {
-    const { backend } = guardianBackend();
+  async function lostEdit(backend: ReturnType<typeof guardianBackend>['backend']) {
+    const stored = backend.taskRepository.save.bind(backend.taskRepository);
+    vi.spyOn(backend.taskRepository, 'save').mockImplementationOnce(
+      async (task, childIds, expected) => {
+        await stored(task, childIds, expected);
+        return fail(appError('NETWORK_ERROR', 'The response was lost'));
+      },
+    );
+  }
+
+  function occurrencesOf(backend: ReturnType<typeof guardianBackend>['backend'], taskId: string) {
+    return [...backend.occurrences.values()].filter((occurrence) => occurrence.taskId === taskId);
+  }
+
+  /** A create whose response was lost: the task is stored, the screen still shows the draft. */
+  async function lostCreateDraft() {
+    const guardian = guardianBackend();
+    const { backend } = guardian;
     await lostCreate(backend);
     const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
     await view.user.type(await nameField(), 'Guardar o caderno');
     await view.user.click(radio('Mochila'));
     await view.user.click(button('Lia'));
     await view.user.click(await saveButton());
-    await screen.findByText(t('errors.NETWORK_ERROR'));
+    expect(await screen.findByText(t('parents.tasks.unknownOutcome'))).toBeTruthy();
+    const draftId = [...backend.tasks.values()].find(
+      (entry) => entry.task.title === 'Guardar o caderno',
+    )?.task.id;
+    if (!draftId) throw new Error('The first attempt should have been stored');
+    return { ...view, backend, draftId, guardian };
+  }
 
-    const title = await nameField();
-    await view.user.clear(title);
-    await view.user.type(title, 'Guardar o caderno azul');
-    await view.user.click(await saveButton());
+  it('says the task was already saved when a save finds it stored, and keeps the draft', async () => {
+    const { user, backend, router } = await lostCreateDraft();
 
-    await waitFor(() => expect(view.router.url.pathname).toBe('/tarefas'));
-    const stored = [...backend.tasks.values()].find((entry) =>
-      entry.task.title.startsWith('Guardar'),
-    );
-    expect(stored?.task.title).toBe('Guardar o caderno azul');
-  });
-
-  it('does not overwrite a task the other guardian changed after the lost response', async () => {
-    const { backend } = guardianBackend();
-    await lostCreate(backend);
-    const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
-    await view.user.type(await nameField(), 'Guardar o caderno');
-    await view.user.click(radio('Mochila'));
-    await view.user.click(button('Lia'));
-    await view.user.click(await saveButton());
-    await screen.findByText(t('errors.NETWORK_ERROR'));
-    const entry = [...backend.tasks.values()].find(
-      (item) => item.task.title === 'Guardar o caderno',
-    );
-    if (!entry) throw new Error('The first attempt should have been stored');
-    await backend.taskRepository.save(
-      { ...entry.task, title: 'Mudança da outra pessoa' },
-      entry.childIds,
-      backend.taskVersion(entry.task.id),
-    );
-
-    await view.user.click(await saveButton());
+    await user.click(await saveButton());
 
     expect(await screen.findByText(t('parents.tasks.createConflictHint'))).toBeTruthy();
-    expect(backend.tasks.get(entry.task.id)?.task.title).toBe('Mudança da outra pessoa');
+    expect(router.url.pathname).toBe('/tarefas/nova');
+    expect(((await nameField()) as HTMLInputElement).value).toBe('Guardar o caderno');
+    expect(
+      [...backend.tasks.values()].filter((entry) => entry.task.title === 'Guardar o caderno'),
+    ).toHaveLength(1);
+  });
+
+  it('shows an unknown outcome as unconfirmed, not as a refusal, and keeps the draft', async () => {
+    const { backend } = guardianBackend();
+    await lostCreate(backend);
+    const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
+    await view.user.type(await nameField(), 'Guardar o caderno');
+    await view.user.click(radio('Mochila'));
+    await view.user.click(button('Lia'));
+
+    await view.user.click(await saveButton());
+
+    expect(await screen.findByText(t('parents.tasks.unknownOutcome'))).toBeTruthy();
+    expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull();
+    expect(((await nameField()) as HTMLInputElement).value).toBe('Guardar o caderno');
     expect(view.router.url.pathname).toBe('/tarefas/nova');
   });
 
-  it('does not treat an archived copy of the retried task as saved', async () => {
-    const { backend } = guardianBackend();
-    await lostCreate(backend);
-    const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
-    await view.user.type(await nameField(), 'Guardar o caderno');
-    await view.user.click(radio('Mochila'));
-    await view.user.click(button('Lia'));
-    await view.user.click(await saveButton());
-    await screen.findByText(t('errors.NETWORK_ERROR'));
-    const entry = [...backend.tasks.values()].find(
-      (item) => item.task.title === 'Guardar o caderno',
-    );
-    if (!entry) throw new Error('The first attempt should have been stored');
+  it('opens the saved task and generates its occurrences, which the lost answer never did', async () => {
+    const { user, backend, router, draftId } = await lostCreateDraft();
+    await user.click(await saveButton());
+    await screen.findByText(t('parents.tasks.createConflictHint'));
+    expect(occurrencesOf(backend, draftId)).toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: t('parents.tasks.openSaved') }));
+
+    await waitFor(() => expect(router.url.pathname).toBe(`/tarefas/${draftId}`));
+    expect(occurrencesOf(backend, draftId).length).toBeGreaterThan(0);
+  });
+
+  it('keeps the draft and says so when the saved task was archived before it was opened', async () => {
+    const { user, backend, draftId, router } = await lostCreateDraft();
+    await user.click(await saveButton());
+    await screen.findByText(t('parents.tasks.createConflictHint'));
+    const entry = backend.tasks.get(draftId);
+    if (!entry) throw new Error('The saved task is missing');
     await backend.taskRepository.save(
       { ...entry.task, archived: true },
       entry.childIds,
-      backend.taskVersion(entry.task.id),
+      backend.taskVersion(draftId),
     );
+
+    await user.click(screen.getByRole('button', { name: t('parents.tasks.openSaved') }));
+
+    expect(await screen.findByText(t('parents.tasks.storedArchived'))).toBeTruthy();
+    expect(((await nameField()) as HTMLInputElement).value).toBe('Guardar o caderno');
+    expect(router.url.pathname).toBe('/tarefas/nova');
+  });
+
+  it('moves to the task with its pending sync when opening it cannot generate the occurrences', async () => {
+    const { user, backend, draftId, router } = await lostCreateDraft();
+    await user.click(await saveButton());
+    await screen.findByText(t('parents.tasks.createConflictHint'));
+    vi.spyOn(backend.commands, 'syncTaskOccurrences').mockResolvedValue(
+      fail(appError('REMOTE_ERROR', 'down')),
+    );
+
+    await user.click(screen.getByRole('button', { name: t('parents.tasks.openSaved') }));
+
+    await waitFor(() => expect(router.url.pathname).toBe(`/tarefas/${draftId}`));
+    expect(router.url.search).toContain('pendencias=occurrences');
+  });
+
+  it('reloads the stored version after a lost edit and drops the occurrences it no longer produces', async () => {
+    const { backend, tasks, children } = guardianBackend();
+    const entry = backend.tasks.get(tasks.homework);
+    if (!entry) throw new Error('The sample task is missing');
+    await backend.taskRepository.save(
+      entry.task,
+      [children.lia, children.theo],
+      backend.taskVersion(tasks.homework),
+    );
+    await backend.commands.syncTaskOccurrences(tasks.homework);
+    await lostEdit(backend);
+    const view = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    await nameField();
+    await view.user.click(radio('Uma vez'));
+    await view.user.type(field(t('parents.tasks.dateLabel')), '31/12/2099');
+    await view.user.click(screen.getByRole('button', { name: /^Theo/ }));
+    await view.user.click(await saveButton());
+    expect(await screen.findByText(t('parents.tasks.unknownOutcome'))).toBeTruthy();
+
+    await view.user.click(await saveButton());
+    expect(await screen.findByText(t('parents.tasks.conflictAfterUnknown'))).toBeTruthy();
+    await view.user.click(button(t('parents.tasks.reloadCurrent')));
+
+    await waitFor(() =>
+      expect(
+        occurrencesOf(backend, tasks.homework).filter(
+          (occurrence) => occurrence.childId === children.theo || occurrence.day !== '2099-12-31',
+        ),
+      ).toHaveLength(0),
+    );
+  });
+
+  it('does not form the group again after a save that left occurrences pending', async () => {
+    const { backend, tasks } = guardianBackend();
+    const formed = vi.spyOn(backend.choiceGroupRepository, 'create');
+    vi.spyOn(backend.commands, 'syncTaskOccurrences').mockResolvedValue(
+      fail(appError('REMOTE_ERROR', 'down')),
+    );
+    const view = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    await nameField();
+    await view.user.click(radio(t('parents.tasks.choiceGroupShort')));
+    await view.user.type(field(t('parents.tasks.groupTitleLabel')), 'Noite');
+    await view.user.click(button('Arrumar o quarto'));
+    await view.user.click(button('Escovar os dentes'));
+    await view.user.click(await saveButton());
+    await waitFor(() => expect(view.queryClient.isMutating()).toBe(0));
+
+    const title = await nameField();
+    await view.user.clear(title);
+    await view.user.type(title, 'Lição de casa de hoje');
+    await view.user.click(await saveButton());
+
+    await waitFor(() => expect(view.queryClient.isMutating()).toBe(0));
+    expect(formed).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(t('parents.tasks.conflictHint'))).toBeNull();
+    expect(radio(t('parents.tasks.choiceGroupShort')).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('goes on with the last known version when the group is formed but the task cannot be read again', async () => {
+    const { backend, tasks } = guardianBackend();
+    const formGroup = backend.choiceGroupRepository.create.bind(backend.choiceGroupRepository);
+    vi.spyOn(backend.choiceGroupRepository, 'create').mockImplementationOnce(async (group) => {
+      const formed = await formGroup(group);
+      // Only the read that follows the group fails: the save itself has already been stored.
+      backend.taskRepository.get = async () => fail(appError('NETWORK_ERROR', 'offline'));
+      return formed;
+    });
+    const view = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    await nameField();
+    await view.user.click(radio(t('parents.tasks.choiceGroupShort')));
+    await view.user.type(field(t('parents.tasks.groupTitleLabel')), 'Noite');
+    await view.user.click(button('Arrumar o quarto'));
+    await view.user.click(button('Escovar os dentes'));
 
     await view.user.click(await saveButton());
 
-    expect(await screen.findByText(t('parents.tasks.createConflictHint'))).toBeTruthy();
-    expect(view.router.url.pathname).toBe('/tarefas/nova');
+    await waitFor(() => expect(view.router.url.pathname).toBe('/tarefas'));
+    expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull();
   });
 
   it('ignores a held Enter on the wizard so it does not submit a step', async () => {
@@ -451,164 +573,6 @@ describe('new task', () => {
     expect(screen.queryByText(t('parents.tasks.wizardStep', { current: 2, total: 4 }))).toBeNull();
   });
 
-  it('stores one task when the guardian retries a save whose response was lost', async () => {
-    const { backend } = guardianBackend();
-    const tasksBefore = backend.tasks.size;
-    const stored = backend.taskRepository.save.bind(backend.taskRepository);
-    vi.spyOn(backend.taskRepository, 'save').mockImplementationOnce(
-      async (task, childIds, expected) => {
-        await stored(task, childIds, expected);
-        return fail(appError('NETWORK_ERROR', 'The response was lost'));
-      },
-    );
-    const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
-    await view.user.type(await nameField(), 'Guardar o caderno');
-    await view.user.click(radio('Mochila'));
-    await view.user.click(button('Lia'));
-
-    await view.user.click(await saveButton());
-    await screen.findByText(t('errors.NETWORK_ERROR'));
-    await view.user.click(await saveButton());
-
-    await waitFor(() => expect(view.router.url.pathname).toBe('/tarefas'));
-    expect(backend.tasks.size).toBe(tasksBefore + 1);
-  });
-
-  it('resumes a retry whose stored draft is a later attempt, not the first one', async () => {
-    const { backend } = guardianBackend();
-    const tasksBefore = backend.tasks.size;
-    const stored = backend.taskRepository.save.bind(backend.taskRepository);
-    vi.spyOn(backend.taskRepository, 'save')
-      .mockImplementationOnce(async () => fail(appError('NETWORK_ERROR', 'offline')))
-      .mockImplementationOnce(async (task, childIds, expected) => {
-        await stored(task, childIds, expected);
-        return fail(appError('NETWORK_ERROR', 'The response was lost'));
-      });
-    const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
-    await view.user.type(await nameField(), 'Guardar o caderno');
-    await view.user.click(radio('Mochila'));
-    await view.user.click(button('Lia'));
-
-    await view.user.click(await saveButton());
-    await screen.findByText(t('errors.NETWORK_ERROR'));
-    await view.user.type(await nameField(), ' de hoje');
-    await view.user.click(await saveButton());
-    await waitFor(() => expect(view.queryClient.isMutating()).toBe(0));
-    await view.user.click(await saveButton());
-
-    await waitFor(() => expect(view.router.url.pathname).toBe('/tarefas'));
-    expect(backend.tasks.size).toBe(tasksBefore + 1);
-  });
-
-  it('reports a failed read during a retry as a network error, not as a conflict', async () => {
-    const { backend } = guardianBackend();
-    const stored = backend.taskRepository.save.bind(backend.taskRepository);
-    vi.spyOn(backend.taskRepository, 'save').mockImplementationOnce(
-      async (task, childIds, expected) => {
-        await stored(task, childIds, expected);
-        return fail(appError('NETWORK_ERROR', 'The response was lost'));
-      },
-    );
-    const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
-    await view.user.type(await nameField(), 'Guardar o caderno');
-    await view.user.click(radio('Mochila'));
-    await view.user.click(button('Lia'));
-    await view.user.click(await saveButton());
-    await screen.findByText(t('errors.NETWORK_ERROR'));
-    backend.taskRepository.get = async () => fail(appError('NETWORK_ERROR', 'offline'));
-
-    await view.user.click(await saveButton());
-
-    await waitFor(() => expect(view.queryClient.isMutating()).toBe(0));
-    expect(screen.queryByText(t('parents.tasks.createConflictHint'))).toBeNull();
-    expect(screen.getByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
-  });
-
-  it('saves an edit whose response was lost instead of reporting a conflict with itself', async () => {
-    const { backend, tasks } = guardianBackend();
-    const stored = backend.taskRepository.save.bind(backend.taskRepository);
-    vi.spyOn(backend.taskRepository, 'save').mockImplementationOnce(
-      async (task, childIds, expected) => {
-        await stored(task, childIds, expected);
-        return fail(appError('NETWORK_ERROR', 'The response was lost'));
-      },
-    );
-    const view = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
-      backend,
-      path: `/tarefas/${tasks.homework}`,
-    });
-    const title = await nameField();
-    await view.user.clear(title);
-    await view.user.type(title, 'Lição de casa de hoje');
-    await view.user.click(await saveButton());
-    await screen.findByText(t('errors.NETWORK_ERROR'));
-
-    await view.user.click(await saveButton());
-
-    await waitFor(() => expect(view.router.url.pathname).toBe('/tarefas'));
-    expect(screen.queryByText(t('parents.tasks.conflictHint'))).toBeNull();
-  });
-
-  it('does not resume a retry when the other guardian moved the task to other children', async () => {
-    const { backend, children } = guardianBackend();
-    const before = new Set(backend.tasks.keys());
-    const stored = backend.taskRepository.save.bind(backend.taskRepository);
-    vi.spyOn(backend.taskRepository, 'save').mockImplementationOnce(
-      async (task, childIds, expected) => {
-        await stored(task, childIds, expected);
-        return fail(appError('NETWORK_ERROR', 'The response was lost'));
-      },
-    );
-    const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
-    await view.user.type(await nameField(), 'Guardar o caderno');
-    await view.user.click(radio('Mochila'));
-    await view.user.click(button('Lia'));
-    await view.user.click(await saveButton());
-    await screen.findByText(t('errors.NETWORK_ERROR'));
-    const draftId = [...backend.tasks.keys()].find((id) => !before.has(id));
-    const entry = draftId ? backend.tasks.get(draftId) : undefined;
-    if (!draftId || !entry) throw new Error('The draft was not stored');
-    await backend.taskRepository.save(entry.task, [children.theo], backend.taskVersion(draftId));
-
-    await view.user.click(await saveButton());
-
-    await screen.findByText(t('parents.tasks.createConflictHint'));
-    expect(view.router.url.pathname).toBe('/tarefas/nova');
-  });
-
-  it('offers to open the created task when a retry cannot be resumed', async () => {
-    const { backend } = guardianBackend();
-    const before = new Set(backend.tasks.keys());
-    const stored = backend.taskRepository.save.bind(backend.taskRepository);
-    vi.spyOn(backend.taskRepository, 'save').mockImplementationOnce(
-      async (task, childIds, expected) => {
-        await stored(task, childIds, expected);
-        return fail(appError('NETWORK_ERROR', 'The response was lost'));
-      },
-    );
-    const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
-    await view.user.type(await nameField(), 'Guardar o caderno');
-    await view.user.click(radio('Mochila'));
-    await view.user.click(button('Lia'));
-    await view.user.click(await saveButton());
-    await screen.findByText(t('errors.NETWORK_ERROR'));
-    const draftId = [...backend.tasks.keys()].find((id) => !before.has(id));
-    const entry = draftId ? backend.tasks.get(draftId) : undefined;
-    if (!draftId || !entry) throw new Error('The draft was not stored');
-    await backend.taskRepository.save(
-      { ...entry.task, archived: true },
-      entry.childIds,
-      backend.taskVersion(draftId),
-    );
-    await view.user.type(await nameField(), ' de hoje');
-
-    await view.user.click(await saveButton());
-    await screen.findByText(t('parents.tasks.createConflictHint'));
-    await view.user.click(screen.getByRole('button', { name: t('parents.tasks.openCreated') }));
-
-    await waitFor(() => expect(view.router.url.pathname).toBe(`/tarefas/${draftId}`));
-  });
-
   it('does not save when the step-3 button is double clicked, before step 4 is shown', async () => {
     const { backend } = guardianBackend();
     const tasksBefore = backend.tasks.size;
@@ -666,37 +630,6 @@ describe('new task', () => {
     await waitFor(() => expect(view.router.url.pathname).toBe('/tarefas'));
     expect(sync).toHaveBeenCalledWith(tasks.homework);
     expect(save).not.toHaveBeenCalled();
-  });
-
-  it('saves again without a conflict after a group was formed and the sync failed', async () => {
-    const { backend } = guardianBackend();
-    vi.spyOn(backend.commands, 'syncTaskOccurrences').mockResolvedValue(
-      fail(appError('REMOTE_ERROR', 'down')),
-    );
-    const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
-    await view.user.type(await nameField(), 'Ler antes de dormir');
-    await view.user.click(radio('Livro'));
-    await view.user.click(button('Lia'));
-    await view.user.click(radio(t('parents.tasks.choiceGroupShort')));
-    await view.user.type(field(t('parents.tasks.groupTitleLabel')), 'Noite');
-    await view.user.click(button('Arrumar o quarto'));
-    await view.user.click(button('Lição de casa'));
-    await view.user.click(await saveButton());
-    await waitFor(() => expect(view.queryClient.isMutating()).toBe(0));
-
-    const title = await nameField();
-    await view.user.clear(title);
-    await view.user.type(title, 'Ler antes de dormir de novo');
-    await view.user.click(await saveButton());
-
-    await waitFor(() =>
-      expect(
-        [...backend.tasks.values()].some(
-          (entry) => entry.task.title === 'Ler antes de dormir de novo',
-        ),
-      ).toBe(true),
-    );
-    expect(screen.queryByText(t('parents.tasks.conflictHint'))).toBeNull();
   });
 
   it('keeps a group off free order when the arrow keys pass through it on the way', async () => {

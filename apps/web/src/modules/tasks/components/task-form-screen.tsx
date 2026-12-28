@@ -3,10 +3,11 @@
 import { t } from '@app/i18n';
 import { Banner } from '@app/ui-web';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
-import { errorMessage, Failure, Loading, Page, useToast } from '@/shared';
+import { useState } from 'react';
+import { errorMessage, Failure, failureCode, Loading, Page, useToast } from '@/shared';
 import { emptyTaskForm, taskFormFromTask, todayIso, type TaskFormValues } from '../task-form';
 import {
+  isUnknownOutcome,
   type SaveTaskOutcome,
   type TaskPending,
   useTaskActions,
@@ -18,7 +19,7 @@ import {
   useTaskList,
 } from '../view-models/use-task-queries';
 import { RefusalNotice } from './refusal-notice';
-import { TaskForm } from './task-form';
+import { type Refusal, TaskForm } from './task-form';
 
 const PENDING_KINDS: TaskPending[] = ['group', 'occurrences'];
 
@@ -57,8 +58,8 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   const [reloadFailure, setReloadFailure] = useState<unknown>(undefined);
   // Created once per draft: a retried create reuses it, so a lost response cannot save twice.
   const [draftId] = useState(() => crypto.randomUUID());
-  // Every draft sent for this task, so a lost response can be recognised whichever one it was.
-  const attempts = useRef<TaskFormValues[]>([]);
+  // A save whose answer was lost, and not confirmed since: a refusal after it must not blame others.
+  const [unknownBefore, setUnknownBefore] = useState(false);
   if (
     taskId !== undefined &&
     baseline === undefined &&
@@ -116,20 +117,53 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   }
 
   async function submit(form: TaskFormValues) {
-    attempts.current = [...attempts.current, form];
-    const outcome = await actions.save.mutateAsync(
-      savedTask
-        ? {
-            mode: 'edit',
-            taskId: savedTask.task.id,
-            expectedUpdatedAt: savedTask.updatedAt,
-            groupLocked,
-            form,
-            attempts: attempts.current,
-          }
-        : { mode: 'create', draftId, form, attempts: attempts.current },
-    );
+    let outcome: SaveTaskOutcome;
+    try {
+      outcome = await actions.save.mutateAsync(
+        savedTask
+          ? {
+              mode: 'edit',
+              taskId: savedTask.task.id,
+              expectedUpdatedAt: savedTask.updatedAt,
+              groupLocked,
+              form,
+            }
+          : { mode: 'create', draftId, form },
+      );
+    } catch (error) {
+      if (isUnknownOutcome(error)) setUnknownBefore(true);
+      return;
+    }
+    setUnknownBefore(false);
     finish(outcome);
+  }
+
+  /** Opens the task stored under the draft; the sync runs there, so a lost answer is made good. */
+  async function openSaved() {
+    const opened = await actions.openSaved.mutateAsync(draftId).catch(() => undefined);
+    if (opened === 'synced') router.push(`/tarefas/${draftId}`);
+    if (opened === 'pending') router.replace(`/tarefas/${draftId}?pendencias=occurrences`);
+  }
+
+  /** What a refused save says, and the way out it offers. Other refusals show their own message. */
+  function refusalOf(): Refusal | undefined {
+    if (failureCode(actions.save.error) !== 'CONFLICT') {
+      return isUnknownOutcome(actions.save.error)
+        ? { message: t('parents.tasks.unknownOutcome') }
+        : undefined;
+    }
+    if (taskId === undefined) {
+      return {
+        message: t('parents.tasks.createConflictHint'),
+        recovery: { label: t('parents.tasks.openSaved'), run: openSaved },
+      };
+    }
+    return {
+      message: t(
+        unknownBefore ? 'parents.tasks.conflictAfterUnknown' : 'parents.tasks.conflictHint',
+      ),
+      recovery: { label: t('parents.tasks.reloadCurrent'), run: reloadCurrent },
+    };
   }
 
   async function reloadCurrent() {
@@ -141,8 +175,15 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
     if (fresh.data === undefined) return;
     actions.save.reset();
     setReloadFailure(undefined);
+    setUnknownBefore(false);
     setBaseline(fresh.data);
     setRevision((current) => current + 1);
+    // The reload may have been the answer to a lost save: the occurrences follow the stored task.
+    const synced = await actions.syncOccurrences.mutateAsync(fresh.data.task.id).then(
+      () => true,
+      () => false,
+    );
+    if (!synced) router.replace(`/tarefas/${fresh.data.task.id}?pendencias=occurrences`);
   }
 
   function retrySync() {
@@ -181,6 +222,16 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
           <Banner tone="danger" message={errorMessage(reloadFailure)} />
         </RefusalNotice>
       ) : null}
+      {actions.openSaved.error ? (
+        <RefusalNotice cause={actions.openSaved.error}>
+          <Banner tone="danger" message={t('parents.tasks.storedUnavailable')} />
+        </RefusalNotice>
+      ) : null}
+      {actions.openSaved.data === 'archived' ? (
+        <RefusalNotice cause={actions.openSaved.data}>
+          <Banner tone="danger" message={t('parents.tasks.storedArchived')} />
+        </RefusalNotice>
+      ) : null}
       <TaskForm
         key={revision}
         initial={initial}
@@ -198,20 +249,8 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
         submitLabel={t('parents.tasks.save')}
         pending={actions.save.isPending}
         failure={actions.save.error}
-        conflictHint={
-          taskId === undefined
-            ? t('parents.tasks.createConflictHint')
-            : t('parents.tasks.conflictHint')
-        }
+        refusal={refusalOf()}
         onSubmit={submit}
-        conflictRecovery={
-          taskId === undefined
-            ? {
-                label: t('parents.tasks.openCreated'),
-                run: () => router.push(`/tarefas/${draftId}`),
-              }
-            : { label: t('parents.tasks.reloadCurrent'), run: reloadCurrent }
-        }
       />
     </Page>
   );

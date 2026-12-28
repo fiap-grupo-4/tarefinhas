@@ -24,7 +24,11 @@ const UNKNOWN = '–';
 export function PanelScreen() {
   const now = useNow();
   const today = localDay(now);
-  const [weekOf, setWeekOf] = useState(() => startOfWeek(today));
+  const chooseWeek = (week: string) =>
+    week === startOfWeek(today) ? undefined : week;
+  // Undefined while the current week is on screen, so the page follows the turn of the week.
+  const [chosenWeek, setChosenWeek] = useState<string>();
+  const weekOf = chosenWeek ?? startOfWeek(today);
   const [shownIndex, setShownIndex] = useState(0);
   const simple = useSimpleMode();
   const children = useFamilyChildren();
@@ -72,8 +76,8 @@ export function PanelScreen() {
             weekOf={weekOf}
             weekEnd={weekEnd}
             isCurrentWeek={isCurrentWeek}
-            onChange={(days) => setWeekOf((current) => addDays(current, days))}
-            onCurrent={() => setWeekOf(startOfWeek(today))}
+            onChange={(days) => setChosenWeek(chooseWeek(addDays(weekOf, days)))}
+            onCurrent={() => setChosenWeek(undefined)}
           />
           <Link className={styles.primaryLink} href="/tarefas/nova">
             <Icon name="plus" size={20} />

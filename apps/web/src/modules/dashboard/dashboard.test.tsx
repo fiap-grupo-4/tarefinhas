@@ -3,7 +3,7 @@ import { createUseCases, type InMemoryBackend, type SampleFamily } from '@app/ap
 import { appError } from '@app/application';
 import { fail } from '@app/domain';
 import { t } from '@app/i18n';
-import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { useFamilyRealtime } from '@/shared';
@@ -239,6 +239,41 @@ describe('panel of the week', () => {
         vi.advanceTimersByTime(60_000);
       });
       expect(document.querySelector('[aria-current="date"]')).not.toBe(todayBefore);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('follows the turn of the week when the week on screen was the current one', async () => {
+    const { backend } = familyWithProgress();
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date(2030, 0, 5, 23, 59, 30));
+    try {
+      renderApp(<PanelScreen />, { backend, path: '/painel' });
+      await screen.findByRole('region', { name: 'Semana de Lia' });
+      expect(screen.getByText('30 dez a 5 jan')).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(screen.getByText('6 jan a 12 jan')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stays on the week the person chose when the turn of the week comes', async () => {
+    const { backend } = familyWithProgress();
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date(2030, 0, 5, 23, 59, 30));
+    try {
+      renderApp(<PanelScreen />, { backend, path: '/painel' });
+      await screen.findByRole('region', { name: 'Semana de Lia' });
+      fireEvent.click(screen.getByRole('button', { name: t('parents.panel.nextWeek') }));
+      expect(screen.getByText('6 jan a 12 jan')).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(screen.getByText('6 jan a 12 jan')).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }

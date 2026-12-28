@@ -729,7 +729,11 @@ describe('deleting the family cannot be taken back', () => {
   it('does not sign out, nor claim the deletion, when the check finds another account', async () => {
     const sample = guardianBackend();
     const { backend } = sample;
-    backend.users.set('outra-conta', { id: 'outra-conta', email: 'outra@exemplo.test', isAnonymous: false } as never);
+    backend.users.set('outra-conta', {
+      id: 'outra-conta',
+      email: 'outra@exemplo.test',
+      isAnonymous: false,
+    } as never);
     const original = backend.account.deleteFamily;
     vi.spyOn(backend.account, 'deleteFamily').mockImplementationOnce(async (pin) => {
       await original(pin);
@@ -751,7 +755,9 @@ describe('deleting the family cannot be taken back', () => {
       await original(pin);
       return fail(appError('NETWORK_ERROR', 'The answer was lost'));
     });
-    vi.spyOn(backend.auth, 'signOut').mockResolvedValueOnce(fail(appError('NETWORK_ERROR', 'Offline')));
+    vi.spyOn(backend.auth, 'signOut').mockResolvedValueOnce(
+      fail(appError('NETWORK_ERROR', 'Offline')),
+    );
     const view = renderApp(
       <SessionGate>
         <OwnPreferencesSync guardianId={backend.guardianId} />

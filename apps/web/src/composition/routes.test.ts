@@ -50,3 +50,15 @@ describe('routes', () => {
     );
   });
 });
+
+describe('pages whose address may carry a secret', () => {
+  it.each([
+    [
+      'sign-in, which keeps the invite to come back to',
+      () => import('../app/(public)/entrar/page'),
+    ],
+    ['the invite', () => import('../app/(public)/convite/[token]/page')],
+  ])('send no referrer from %s', async (_, page) => {
+    expect((await page()).metadata.referrer).toBe('no-referrer');
+  });
+});

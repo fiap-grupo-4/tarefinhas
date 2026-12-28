@@ -21,4 +21,18 @@ describe('safeReturnPath', () => {
   ])('refuses %j', (value) => {
     expect(safeReturnPath(value)).toBeUndefined();
   });
+
+  // Each of these normalises to "//evil.example", which a browser reads as another site.
+  it.each([
+    '/.//evil.example/x',
+    '/..//evil.example',
+    '/%2e//evil.example',
+    '/convite/..//evil.example',
+  ])('refuses %s', (value) => {
+    expect(safeReturnPath(value)).toBeUndefined();
+  });
+
+  it('answers the path as the browser will read it', () => {
+    expect(safeReturnPath('/convite/../tarefas?a=1#b')).toBe('/tarefas?a=1#b');
+  });
 });

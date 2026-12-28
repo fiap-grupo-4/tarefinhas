@@ -13,6 +13,22 @@ function parsed(text: string) {
 }
 
 describe('parseIcs', () => {
+  it.each([
+    'DTSTART:00010101T100000Z',
+    'DTSTART;VALUE=DATE:00010101',
+    'DTSTART:18991231',
+    'DTSTART:21010101T100000',
+  ])('leaves out only the event with a year out of range: %s', (start) => {
+    const { events, skipped } = parsed(
+      calendar(
+        ...event(start, 'SUMMARY:Ano estranho'),
+        ...event('DTSTART:20261223', 'SUMMARY:Boa'),
+      ),
+    );
+    expect(events.map(({ title }) => title)).toEqual(['Boa']);
+    expect(skipped).toEqual([{ title: 'Ano estranho', reason: 'DATE' }]);
+  });
+
   it('reads an all-day event as the same calendar day', () => {
     const { events } = parsed(
       calendar(...event('UID:1', 'DTSTART;VALUE=DATE:20261223', 'SUMMARY:Prova de Inglês')),

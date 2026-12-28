@@ -177,7 +177,8 @@ function readMoment({ value, params }: Property, familyZone: string): Moment | '
   if (!match) return 'DATE';
   const [, year, month, date, hour, minute, utc] = match;
   const day = `${year}-${month}-${date}`;
-  if (!isRealDay(day)) return 'DATE';
+  // Far off years are typing mistakes, and the first ones break the time zone arithmetic.
+  if (Number(year) < 1900 || Number(year) > 2100 || !isRealDay(day)) return 'DATE';
   if (hour === undefined) return { day };
   if (Number(hour) > 23 || Number(minute) > 59) return 'DATE';
   const time = `${hour}:${minute}`;

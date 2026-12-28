@@ -15,8 +15,6 @@ export interface QueueRowProps {
   full: boolean;
   selected: boolean;
   returning: boolean;
-  /** This row's own approval is running: only its button shows the spinner. */
-  approving: boolean;
   /** The result of the last batch this row was part of. */
   outcome?: string | undefined;
   /** The last action on this row failed; the message stays here until the next try. */
@@ -31,7 +29,7 @@ export interface QueueRowProps {
 }
 
 export function QueueRow(props: QueueRowProps) {
-  const { item, full, selected, returning, approving, outcome, error, pending } = props;
+  const { item, full, selected, returning, outcome, error, pending } = props;
   const name = item.childNickname;
   const label = { task: item.title, kid: name };
   const icon = taskIconName(item.icon, iconNames) as IconName;
@@ -78,7 +76,7 @@ export function QueueRow(props: QueueRowProps) {
             <Button
               label={t('parents.queue.approve')}
               accessibilityLabel={t('parents.queue.approveItem', label)}
-              busy={approving}
+              busy={pending}
               onPress={props.onApprove}
             />
           </div>

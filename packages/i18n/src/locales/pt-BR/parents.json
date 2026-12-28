@@ -214,6 +214,7 @@
     "selectAll": "Selecionar todas",
     "approveSelected": "Aprovar selecionadas ({{count}})",
     "batchLimit": "Para aprovar em lote, selecione até {{count}} de cada vez.",
+    "batchLimitReached": "Chegou a {{count}} selecionadas. Para escolher mais, aprove antes.",
     "loading": "Carregando as confirmações",
     "selectItem": "Selecionar {{task}} de {{kid}}",
     "approve": "Aprovar",

@@ -336,7 +336,7 @@ describe('confirmation queue', () => {
     expect(
       screen.getByRole('button', { name: t('parents.queue.approveSelected', { count: 100 }) }),
     ).toBeTruthy();
-    expect(screen.getByText(t('parents.queue.batchLimit', { count: 100 }))).toBeTruthy();
+    expect(screen.getByText(t('parents.queue.batchLimitReached', { count: 100 }))).toBeTruthy();
     const unchecked = screen
       .getAllByRole('checkbox')
       .find((box) => !(box as HTMLInputElement).checked);
@@ -362,7 +362,87 @@ describe('confirmation queue', () => {
         }),
       ).toBeNull(),
     );
-    expect(document.activeElement).not.toBe(document.body);
+    await waitFor(() => expect(document.activeElement?.getAttribute('role')).toBe('status'));
+  });
+
+  it('shows the other Approve buttons as unavailable while one approval runs, and sends nothing from them', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    let calls = 0;
+    let release = () => undefined as void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    backend.confirmations.decide = async () => {
+      calls += 1;
+      await gate;
+      return fail(appError('NETWORK_ERROR', 'offline'));
+    };
+    const lia = await screen.findByRole('button', {
+      name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+    });
+    const theo = screen.getByRole('button', {
+      name: t('parents.queue.approveItem', { task: 'Desenhar', kid: 'Theo' }),
+    });
+    lia.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(calls).toBe(1));
+    expect(theo.getAttribute('aria-disabled')).toBe('true');
+    theo.focus();
+    await view.user.keyboard('{Enter}');
+    expect(calls).toBe(1);
+    release();
+    await waitFor(() => expect(theo.getAttribute('aria-disabled')).toBeNull());
+  });
+
+  it('counts only the selected tasks still in the queue toward the 100 limit', async () => {
+    const { backend } = familyWithSubmissions();
+    const sample = [...backend.occurrences.values()].find((entry) => entry.status === 'SUBMITTED')!;
+    for (let index = 0; index < 100; index += 1) {
+      backend.occurrences.set(`extra-${index}`, { ...sample, id: `extra-${index}` });
+    }
+    function Realtime() {
+      useFamilyRealtime(backend.familyId);
+      return null;
+    }
+    const view = renderApp(
+      <>
+        <Realtime />
+        <QueueScreen />
+      </>,
+      { backend, path: '/confirmacoes' },
+    );
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.queue.selectAll') }),
+    );
+    // A selected task leaves the queue by another device: it no longer counts toward the limit.
+    backend.occurrences.set('extra-0', {
+      ...backend.occurrences.get('extra-0')!,
+      status: 'APPROVED',
+    });
+    backend.emit({ topic: 'occurrence', type: 'UPDATE' });
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(101));
+    const unchecked = screen
+      .getAllByRole('checkbox')
+      .find((box) => !(box as HTMLInputElement).checked);
+    await view.user.click(unchecked!);
+    expect(
+      screen.getByRole('button', { name: t('parents.queue.approveSelected', { count: 100 }) }),
+    ).toBeTruthy();
+  });
+
+  it('announces the limit in a live note once 100 tasks are selected', async () => {
+    const { backend } = familyWithSubmissions();
+    const sample = [...backend.occurrences.values()].find((entry) => entry.status === 'SUBMITTED')!;
+    for (let index = 0; index < 100; index += 1) {
+      backend.occurrences.set(`extra-${index}`, { ...sample, id: `extra-${index}` });
+    }
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.queue.selectAll') }),
+    );
+    const note = screen.getByText(t('parents.queue.batchLimitReached', { count: 100 }));
+    expect(note.getAttribute('aria-live')).toBe('polite');
   });
 
   it('says the outcome is unknown when the server failed after the task left the queue', async () => {

@@ -63,9 +63,6 @@ export function QueueScreen() {
   const photo = items.find((item) => item.occurrenceId === photoId);
   // A photo whose row left the queue closes for good, so it does not reopen when the row comes back.
   if (queue.isSuccess && photoId && !photo) setPhotoId(undefined);
-  const approvingIds = new Set(
-    approve.isPending ? (approve.variables ?? []).map((ref) => ref.occurrenceId) : [],
-  );
 
   /** A failed row that left the queue cannot show its error, so the queue is read again to find out. */
   async function leftTheQueue(occurrenceId: string) {
@@ -167,14 +164,16 @@ export function QueueScreen() {
     );
   }
 
+  const selectedRefs = selectedItems.map(refOf);
+
   const toggle = (item: ConfirmationQueueItem) => {
     const key = queueRefKey(refOf(item));
-    setSelected((list) => {
-      if (list.includes(key)) return list.filter((entry) => entry !== key);
-      return list.length < BATCH_LIMIT ? [...list, key] : list;
-    });
+    if (selected.includes(key)) {
+      setSelected((list) => list.filter((entry) => entry !== key));
+    } else if (selectedItems.length < BATCH_LIMIT) {
+      setSelected((list) => [...list, key]);
+    }
   };
-  const selectedRefs = selectedItems.map(refOf);
 
   return (
     <Page title={t('parents.titles.queue')}>
@@ -184,8 +183,10 @@ export function QueueScreen() {
             {queue.data ? countNote(items.length) : t('parents.queue.loading')}
           </p>
           {!simple && items.length > BATCH_LIMIT ? (
-            <p className={sharedStyles.muted}>
-              {t('parents.queue.batchLimit', { count: BATCH_LIMIT })}
+            <p className={sharedStyles.muted} aria-live="polite">
+              {selectedItems.length >= BATCH_LIMIT
+                ? t('parents.queue.batchLimitReached', { count: BATCH_LIMIT })
+                : t('parents.queue.batchLimit', { count: BATCH_LIMIT })}
             </p>
           ) : null}
           {simple || items.length === 0 ? null : (
@@ -239,7 +240,6 @@ export function QueueScreen() {
               full={!simple}
               selected={selected.includes(queueRefKey(refOf(item)))}
               returning={returning === item.occurrenceId}
-              approving={approvingIds.has(item.occurrenceId)}
               outcome={outcomes[item.occurrenceId]}
               error={rowErrors[item.occurrenceId]}
               pending={busy}

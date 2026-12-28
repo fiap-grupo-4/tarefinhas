@@ -84,10 +84,12 @@ export class SupabaseMyDayQuery implements MyDayQuery {
 export class SupabaseWeeklyPanelQuery implements WeeklyPanelQuery {
   constructor(private readonly supabase: DbClient) {}
 
+  // my_day leaves out the alternatives the child did not choose, and keeps every past day and archived task.
   async occurrences(childId: string, from: string, to: string) {
     const { data, error } = await this.supabase
-      .from('occurrence')
+      .from('my_day')
       .select('day, status')
+      .eq('item_type', 'OCCURRENCE')
       .eq('child_id', childId)
       .gte('day', from)
       .lte('day', to);

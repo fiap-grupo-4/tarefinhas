@@ -132,6 +132,20 @@ export class InMemoryBackend {
   readonly children = new Map<string, Child>();
   readonly tasks = new Map<string, { task: Task; childIds: string[] }>();
   readonly occurrences = new Map<string, Occurrence>();
+
+  /** As is_hidden_by_choice in the database: an alternative is hidden only once the child has chosen. */
+  private isHiddenAlternative(occurrence: Occurrence): boolean {
+    const groupId = this.tasks.get(occurrence.taskId)?.task.choiceGroupId;
+    if (!groupId) return false;
+    const chosen = this.dailyChoices.some(
+      (choice) =>
+        choice.choiceGroupId === groupId &&
+        choice.childId === occurrence.childId &&
+        choice.day === occurrence.day,
+    );
+    const groups = [...this.choiceGroups.values()];
+    return chosen && isHiddenByChoice(occurrence, groups, this.dailyChoices);
+  }
   /** When each occurrence was last submitted, as the queue reports it. */
   readonly submittedAtOf = new Map<string, string>();
   readonly choiceGroups = new Map<string, ChoiceGroup>();
@@ -782,18 +796,9 @@ export class InMemoryBackend {
 
   readonly myDay: MyDayQuery = {
     items: async (childId, day) => {
-      const groups = [...this.choiceGroups.values()];
       const occurrences = [...this.occurrences.values()]
         .filter((occurrence) => occurrence.childId === childId && occurrence.day === day)
-        .filter((occurrence) => {
-          const groupId = this.tasks.get(occurrence.taskId)?.task.choiceGroupId;
-          if (!groupId) return true;
-          const chosen = this.dailyChoices.some(
-            (choice) =>
-              choice.choiceGroupId === groupId && choice.childId === childId && choice.day === day,
-          );
-          return !chosen || !isHiddenByChoice(occurrence, groups, this.dailyChoices);
-        });
+        .filter((occurrence) => !this.isHiddenAlternative(occurrence));
       const entries: MyDayEntry[] = occurrences.map((occurrence) => {
         const task = this.tasks.get(occurrence.taskId)?.task;
         return {
@@ -842,7 +847,10 @@ export class InMemoryBackend {
         [...this.occurrences.values()]
           .filter(
             (occurrence) =>
-              occurrence.childId === childId && occurrence.day >= from && occurrence.day <= to,
+              occurrence.childId === childId &&
+              occurrence.day >= from &&
+              occurrence.day <= to &&
+              !this.isHiddenAlternative(occurrence),
           )
           .map(({ day, status }) => ({ day, status })),
       ),

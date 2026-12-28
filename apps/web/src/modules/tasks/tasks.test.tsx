@@ -561,6 +561,11 @@ describe('retries and stored versions', () => {
     await view.user.click(button(t('parents.tasks.retrySync')));
     expect(await screen.findByText(t('parents.tasks.occurrencesGenerated'))).toBeTruthy();
     expect(screen.queryByText(t('parents.tasks.pendingSync'))).toBeNull();
+    // The retry button leaves the page with its notice: the focus goes to the notice, not the body.
+    expect(document.activeElement).not.toBe(document.body);
+    expect(
+      screen.getByText(t('parents.tasks.occurrencesGenerated')).closest('[tabindex="-1"]'),
+    ).toBe(document.activeElement);
 
     sync.mockResolvedValueOnce(fail(appError('REMOTE_ERROR', 'down')));
     await view.user.clear(await nameField());

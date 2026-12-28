@@ -221,7 +221,10 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   return (
     <Page title={title} backTo={backTo}>
       {occurrencesGenerated ? (
-        <Banner tone="success" message={t('parents.tasks.occurrencesGenerated')} />
+        // The retry button leaves with the pending notice: the focus moves to this one.
+        <RefusalNotice cause={occurrencesGenerated}>
+          <Banner tone="success" message={t('parents.tasks.occurrencesGenerated')} />
+        </RefusalNotice>
       ) : null}
       {occurrencesPending ? (
         <Banner

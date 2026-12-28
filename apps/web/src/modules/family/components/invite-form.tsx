@@ -70,7 +70,10 @@ export function InviteForm() {
         <TextField
           label={`${t('parents.family.inviteEmail')} ${t('common.form.optional')}`}
           value={email}
-          onChangeText={setEmail}
+          onChangeText={(typed) => {
+            if (invite.error) invite.reset();
+            setEmail(typed);
+          }}
           keyboardType="email"
           autoComplete="off"
           helperText={t('parents.family.inviteReason')}

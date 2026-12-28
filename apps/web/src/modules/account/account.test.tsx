@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
+import { appError } from '@app/application';
+import { fail } from '@app/domain';
 import { t } from '@app/i18n';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { queryKeys } from '@/shared';
 import {
+  cached,
   emptyBackend,
   expectNoAxeViolations,
   guardianBackend,
@@ -224,6 +228,29 @@ describe('recovery request', () => {
   });
 });
 
+/**
+ * Next keeps its own copy of the address and updates it on `replaceState`, unless the state carries
+ * its mark: then it takes the call for its own and keeps the old copy.
+ */
+function routerCopy() {
+  let known: string | undefined;
+  const state = vi.spyOn(window.history, 'state', 'get').mockReturnValue({ __NA: true });
+  const native = window.history.replaceState.bind(window.history);
+  const replaceState = vi
+    .spyOn(window.history, 'replaceState')
+    .mockImplementation((data: { __NA?: boolean } | null, unused, url) => {
+      known = data?.__NA ? known : String(url);
+      native(data, unused, url);
+    });
+  return {
+    address: () => known,
+    restore: () => {
+      state.mockRestore();
+      replaceState.mockRestore();
+    },
+  };
+}
+
 describe('new password', () => {
   async function linkFor() {
     const { backend } = signedOutBackend();
@@ -235,6 +262,7 @@ describe('new password', () => {
   it('spends the link once under strict mode, clears it from the address and saves', async () => {
     const { backend, path } = await linkFor();
     const exchange = vi.spyOn(backend.auth, 'sessionFromRecoveryUrl');
+    const router = routerCopy();
     const view = renderApp(
       <StrictMode>
         <NewPasswordScreen />
@@ -244,6 +272,8 @@ describe('new password', () => {
     const password = await findField(t('parents.recovery.newPassword'));
     expect(exchange).toHaveBeenCalledOnce();
     expect(window.location.search).toBe('');
+    expect(router.address()).not.toContain('code=');
+    router.restore();
     await expectNoAxeViolations(view.container);
 
     await view.user.type(password, 'outra-senha-boa');
@@ -275,16 +305,12 @@ describe('new password', () => {
     expect(screen.queryByText(t('parents.recovery.noLink'))).toBeNull();
   });
 
-  it('takes the code out of the address the router knows, not only the address bar', async () => {
-    const { backend, path } = await linkFor();
-    // Next keeps its own copy of the URL, and skips the sync for a state that carries its mark.
-    const state = vi.spyOn(window.history, 'state', 'get').mockReturnValue({ __NA: true });
-    const replaceState = vi.spyOn(window.history, 'replaceState');
-    renderApp(<NewPasswordScreen />, { backend, path });
-    await findField(t('parents.recovery.newPassword'));
-    expect(replaceState).toHaveBeenCalledWith(null, '', window.location.pathname);
-    replaceState.mockRestore();
-    state.mockRestore();
+  it('takes tokens of the fragment out of the address too', async () => {
+    renderApp(<NewPasswordScreen />, {
+      backend: signedOutBackend().backend,
+      path: '/nova-senha#access_token=abc&refresh_token=def',
+    });
+    await waitFor(() => expect(window.location.hash).toBe(''));
   });
 
   it.each([
@@ -304,5 +330,150 @@ describe('new password', () => {
     renderApp(<NewPasswordScreen />, { path: '/nova-senha' });
     expect(await screen.findByText(t('parents.recovery.noLink'))).toBeTruthy();
     expect(screen.queryByLabelText(new RegExp(t('parents.recovery.newPassword')))).toBeNull();
+  });
+});
+
+describe('a failed session check while signing up', () => {
+  it('keeps what was typed, out of reach, until a check answers', async () => {
+    const backend = emptyBackend();
+    const view = renderApp(<SignUpScreen />, { backend, path: '/cadastro' });
+    const name = (await findField(t('parents.auth.name'))) as HTMLInputElement;
+    await view.user.type(name, 'Carla');
+
+    const { currentUser } = backend.auth;
+    backend.auth.currentUser = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    await act(() => view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(name.isConnected).toBe(true);
+    expect(name.closest('[hidden][inert]')).not.toBeNull();
+
+    backend.auth.currentUser = currentUser;
+    await view.user.click(button(t('common.actions.tryAgain')));
+    await waitFor(() => expect(name.closest('[hidden]')).toBeNull());
+    expect(name.value).toBe('Carla');
+  });
+});
+
+describe('an error leaves as its field is corrected', () => {
+  const gone = (key: Parameters<typeof t>[0]) => expect(screen.queryByText(t(key))).toBeNull();
+
+  it('on sign up, one field at a time and without moving the focus', async () => {
+    const view = renderApp(<SignUpScreen />, { backend: emptyBackend(), path: '/cadastro' });
+    await findField(t('parents.auth.name'));
+    await view.user.click(button(t('parents.auth.signUpCta')));
+    expect(screen.getByText(t('parents.auth.nameMissing'))).toBeTruthy();
+
+    await view.user.type(field(t('parents.auth.email')), 'c');
+    gone('parents.auth.emailMissing');
+    expect(screen.getByText(t('parents.auth.nameMissing'))).toBeTruthy();
+    expect(document.activeElement).toBe(field(t('parents.auth.email')));
+
+    await view.user.type(field(t('parents.auth.name')), 'C');
+    gone('parents.auth.nameMissing');
+    await view.user.type(field(t('parents.auth.password')), 'x');
+    gone('parents.auth.weakPassword');
+    await view.user.click(field(t('parents.auth.consent')));
+    gone('parents.auth.consentMissing');
+  });
+
+  it('on an e-mail the server said is taken', async () => {
+    const view = renderApp(<SignUpScreen />, {
+      backend: signedOutBackend().backend,
+      path: '/cadastro',
+    });
+    await view.user.type(await findField(t('parents.auth.name')), 'Carla');
+    await view.user.type(field(t('parents.auth.email')), 'ana@exemplo.com');
+    await view.user.type(field(t('parents.auth.password')), 'senha-muito-boa');
+    await view.user.click(field(t('parents.auth.consent')));
+    await view.user.click(button(t('parents.auth.signUpCta')));
+    expect(await screen.findByText(t('parents.auth.emailUsed'))).toBeTruthy();
+    await view.user.type(field(t('parents.auth.email')), 'x');
+    gone('parents.auth.emailUsed');
+  });
+
+  it('on sign in', async () => {
+    const view = renderApp(<SignInScreen />, { backend: signedOutBackend().backend });
+    await findField(t('parents.auth.email'));
+    await view.user.click(button(t('parents.auth.signIn')));
+    await view.user.type(field(t('parents.auth.email')), 'a');
+    gone('parents.auth.emailMissing');
+    await view.user.type(field(t('parents.auth.password')), 'a');
+    gone('parents.auth.passwordMissing');
+  });
+
+  it('on recovery and on the PIN', async () => {
+    const recovery = renderApp(<RecoveryRequestScreen />, {
+      backend: signedOutBackend().backend,
+    });
+    await findField(t('parents.auth.email'));
+    await recovery.user.click(button(t('parents.recovery.send')));
+    await recovery.user.type(field(t('parents.auth.email')), 'a');
+    gone('parents.auth.emailMissing');
+    recovery.unmount();
+
+    const family = guardianBackend();
+    family.backend.guardianPin = undefined;
+    family.backend.children.clear();
+    const pin = renderApp(<PinScreen />, { backend: family.backend, path: '/cadastro/pin' });
+    await pin.user.type(await findField(t('parents.pin.label')), '1{Enter}');
+    expect(screen.getByText(t('parents.pin.fourDigits'))).toBeTruthy();
+    await pin.user.click(screen.getByRole('button', { name: '2' }));
+    gone('parents.pin.fourDigits');
+  });
+});
+
+describe('secrets stay out of the command cache', () => {
+  it('after a sign in', async () => {
+    const view = renderApp(<SignInScreen />, { backend: signedOutBackend().backend });
+    await view.user.type(await findField(t('parents.auth.email')), 'ana@demo.dev');
+    await view.user.type(field(t('parents.auth.password')), 'senha-secreta{Enter}');
+    await screen.findByRole('alert');
+    expect(cached(view.queryClient)).not.toContain('senha-secreta');
+  });
+
+  it('after a sign up', async () => {
+    const view = renderApp(<SignUpScreen />, { backend: emptyBackend(), path: '/cadastro' });
+    await view.user.type(await findField(t('parents.auth.name')), 'Carla');
+    await view.user.type(field(t('parents.auth.email')), 'carla@demo.dev');
+    await view.user.type(field(t('parents.auth.password')), 'senha-secreta');
+    await view.user.click(field(t('parents.auth.consent')));
+    await view.user.click(button(t('parents.auth.signUpCta')));
+    await waitFor(() => expect(view.router.path).toBe('/cadastro/pin'));
+    expect(cached(view.queryClient)).not.toContain('senha-secreta');
+  });
+
+  it('after a PIN and the refusal of a new password', async () => {
+    const family = guardianBackend();
+    family.backend.guardianPin = undefined;
+    family.backend.children.clear();
+    const view = renderApp(<PinScreen />, { backend: family.backend, path: '/cadastro/pin' });
+    await view.user.type(await findField(t('parents.pin.label')), '7391{Enter}');
+    await view.user.type(await findField(t('parents.pin.confirmLabel')), '7391{Enter}');
+    await waitFor(() => expect(view.router.path).toBe('/cadastro/crianca'));
+    expect(cached(view.queryClient)).not.toContain('7391');
+  });
+
+  it('forgets a refused PIN when starting over', async () => {
+    const family = guardianBackend();
+    family.backend.guardianPin = undefined;
+    family.backend.children.clear();
+    family.backend.account.setGuardianPin = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const view = renderApp(<PinScreen />, { backend: family.backend, path: '/cadastro/pin' });
+    await view.user.type(await findField(t('parents.pin.label')), '7391{Enter}');
+    await view.user.type(await findField(t('parents.pin.confirmLabel')), '7391{Enter}');
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(cached(view.queryClient)).not.toContain('7391');
+    await view.user.click(button(t('parents.pin.startOver')));
+    expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull();
+  });
+
+  it('promises no setting that does not exist', async () => {
+    const family = guardianBackend();
+    family.backend.guardianPin = undefined;
+    family.backend.children.clear();
+    renderApp(<PinScreen />, { backend: family.backend, path: '/cadastro/pin' });
+    await findField(t('parents.pin.label'));
+    expect(document.body.textContent).toContain(t('parents.pin.whyChild'));
+    expect(document.body.textContent).not.toContain(t('parents.nav.settings'));
   });
 });

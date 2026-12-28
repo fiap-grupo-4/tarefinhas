@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { appError } from '@app/application';
-import { fail } from '@app/domain';
+import { fail, ok } from '@app/domain';
 import { t } from '@app/i18n';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -185,5 +185,29 @@ describe('pairing', () => {
     await view.user.click(button(t('parents.pairing.newCode')));
     expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
     expect(screen.getByText(spoken(first))).toBeTruthy();
+  });
+});
+
+describe('child form and pairing details', () => {
+  it('says once that the nickname is required, and drops its error as it is typed', async () => {
+    const view = renderApp(<FirstChildScreen />, { path: '/cadastro/crianca' });
+    await screen.findByRole('button', { name: t('parents.children.save') });
+    const label = (nickname() as HTMLInputElement).labels?.[0]?.textContent ?? '';
+    expect(label.split(t('common.form.required'))).toHaveLength(2);
+
+    await view.user.click(button(t('parents.children.save')));
+    expect(screen.getByText(t('parents.children.nicknameMissing'))).toBeTruthy();
+    await view.user.type(nickname(), 'N');
+    expect(screen.queryByText(t('parents.children.nicknameMissing'))).toBeNull();
+  });
+
+  it('never shows more time than a code is valid for', async () => {
+    const view = renderApp(<PairingScreen />, { path: '/criancas/parear' });
+    view.backend.account.createPairingCode = async () =>
+      ok({ code: '123456', expiresAt: new Date(Date.now() + 601_500).toISOString() });
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.pairing.generate') }),
+    );
+    expect(await screen.findByText(t('parents.pairing.validFor', { time: '10:00' }))).toBeTruthy();
   });
 });

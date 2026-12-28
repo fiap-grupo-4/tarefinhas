@@ -2,7 +2,6 @@
 
 import { t } from '@app/i18n';
 import { Banner, Button, TextField } from '@app/ui-web';
-import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -15,7 +14,9 @@ import {
   Loading,
   sharedStyles,
   StandalonePage,
-  unwrap,
+  useFieldErrors,
+  useSecretMutation,
+  KeepOnFailure,
   useRefreshSession,
   useServices,
   useSession,
@@ -39,14 +40,15 @@ function JoinForm({
   onJoin: (displayName: string) => Promise<unknown>;
 }) {
   const [displayName, setDisplayName] = useState('');
-  const [error, setError] = useState<string>();
   const [accepted, setAccepted] = useState(false);
-  const [consentError, setConsentError] = useState<string>();
+  const { errors, setErrors, correcting } = useFieldErrors<'displayName' | 'consent'>();
 
   function submit() {
     const message = nameError(displayName);
-    setError(message);
-    setConsentError(accepted ? undefined : t('parents.auth.consentMissing'));
+    setErrors({
+      displayName: message,
+      consent: accepted ? undefined : t('parents.auth.consentMissing'),
+    });
     if (!message && accepted) return onJoin(displayName.trim());
   }
 
@@ -55,13 +57,17 @@ function JoinForm({
       <TextField
         label={t('parents.auth.name')}
         value={displayName}
-        onChangeText={setDisplayName}
+        onChangeText={correcting(setDisplayName, 'displayName')}
         autoComplete="name"
         required
         requiredMark={t('common.form.required')}
-        {...(error ? { error } : {})}
+        {...(errors.displayName ? { error: errors.displayName } : {})}
       />
-      <ConsentField checked={accepted} onCheckedChange={setAccepted} error={consentError} />
+      <ConsentField
+        checked={accepted}
+        onCheckedChange={correcting(setAccepted, 'consent')}
+        error={errors.consent}
+      />
       <Button submit label={t('parents.family.join')} loading={pending} />
       <Button
         variant="quiet"
@@ -78,16 +84,21 @@ export function AcceptInviteScreen({ token }: { token: string }) {
   const refreshSession = useRefreshSession();
   const router = useRouter();
   const { show } = useToast();
-  const join = useMutation({
-    mutationFn: async ({ displayName, account }: { displayName: string; account?: NewAccount }) => {
+  const [withNewAccount, setWithNewAccount] = useState(false);
+  const join = useSecretMutation(
+    async ({ displayName, account }: { displayName: string; account?: NewAccount }) => {
       if (account) {
-        await unwrap(registerAccount({ email: account.email, password: account.password }));
+        const registered = await registerAccount({
+          email: account.email,
+          password: account.password,
+        });
+        if (!registered.success) return registered;
       }
-      return unwrap(useCases.account.acceptInvite.execute({ token, displayName }));
+      return useCases.account.acceptInvite.execute({ token, displayName });
     },
     // Also after a refusal: the account may have been created before it.
-    onSettled: refreshSession,
-  });
+    { onSettled: refreshSession },
+  );
 
   useEffect(() => {
     if (!join.isSuccess) return;
@@ -103,13 +114,12 @@ export function AcceptInviteScreen({ token }: { token: string }) {
   const refusal = join.error && !emailTaken ? inviteFailure(join.error) : undefined;
 
   function content() {
-    if (session.isError) return <Failure cause={session.error} onRetry={session.refetch} />;
     if (!session.data || join.isSuccess) return <Loading />;
     const { data } = session;
 
     // While a new account joins, the session passes through states that must not swap the form
     // away: what was typed stays if the server refuses it.
-    const creatingAccount = join.isPending && join.variables.account !== undefined;
+    const creatingAccount = join.isPending && withNewAccount;
     if (data.status === 'SIGNED_OUT' || creatingAccount) {
       return (
         <>
@@ -122,9 +132,10 @@ export function AcceptInviteScreen({ token }: { token: string }) {
             pending={join.isPending}
             failure={join.error}
             signInHref={signInHref}
-            onSubmit={(account) =>
-              join.mutateAsync({ displayName: account.displayName.trim(), account })
-            }
+            onSubmit={(account) => {
+              setWithNewAccount(true);
+              return join.mutateAsync({ displayName: account.displayName.trim(), account });
+            }}
           />
         </>
       );
@@ -138,7 +149,10 @@ export function AcceptInviteScreen({ token }: { token: string }) {
           <JoinForm
             pending={join.isPending}
             onUseOtherAccount={switchAccount}
-            onJoin={(displayName) => join.mutateAsync({ displayName })}
+            onJoin={(displayName) => {
+              setWithNewAccount(false);
+              return join.mutateAsync({ displayName });
+            }}
           />
         );
       case 'GUARDIAN':
@@ -172,7 +186,13 @@ export function AcceptInviteScreen({ token }: { token: string }) {
         <p className={sharedStyles.muted}>{t('parents.family.acceptGenericDesc')}</p>
       )}
       {refusal ? <Banner tone="danger" message={refusal} /> : null}
-      {content()}
+      {session.isError && !session.data ? (
+        <Failure cause={session.error} onRetry={session.refetch} />
+      ) : (
+        <KeepOnFailure failure={session.error} onRetry={session.refetch}>
+          {content()}
+        </KeepOnFailure>
+      )}
     </StandalonePage>
   );
 }

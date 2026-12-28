@@ -4,7 +4,7 @@ import { t } from '@app/i18n';
 import { Banner, Button, Surface, TextField } from '@app/ui-web';
 import Link from 'next/link';
 import { useState } from 'react';
-import { errorMessage, failureCode, Form, sharedStyles } from '@/shared';
+import { errorMessage, failureCode, Form, sharedStyles, useFieldErrors } from '@/shared';
 import { emailError, hasErrors, nameError, newPasswordError } from '../validation';
 import { ConsentField } from './consent-field';
 import { PasswordField } from './password-field';
@@ -31,11 +31,14 @@ export function NewAccountForm({
 }) {
   const [account, setAccount] = useState<NewAccount>({ displayName: '', email: '', password: '' });
   const [accepted, setAccepted] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
-  const update = (field: keyof NewAccount) => (value: string) =>
-    setAccount((current) => ({ ...current, [field]: value }));
+  const { errors, setErrors, correcting } = useFieldErrors<keyof NewAccount | 'consent'>();
+  const [sentEmail, setSentEmail] = useState<string>();
+  const update = (field: keyof NewAccount) =>
+    correcting((value: string) => setAccount((current) => ({ ...current, [field]: value })), field);
 
-  const emailTaken = failureCode(failure) === 'EMAIL_ALREADY_REGISTERED';
+  const refusedAsTaken = failureCode(failure) === 'EMAIL_ALREADY_REGISTERED';
+  // The refusal is about the address that was sent, not about the one being typed now.
+  const emailTaken = refusedAsTaken && account.email.trim() === sentEmail;
   const emailMessage = errors.email ?? (emailTaken ? t('parents.auth.emailUsed') : undefined);
 
   function submit() {
@@ -47,6 +50,7 @@ export function NewAccountForm({
     };
     setErrors(found);
     if (hasErrors(found)) return;
+    setSentEmail(account.email.trim());
     return onSubmit({ ...account, email: account.email.trim() });
   }
 
@@ -96,8 +100,12 @@ export function NewAccountForm({
         />
         <PasswordRules password={account.password} />
       </div>
-      <ConsentField checked={accepted} onCheckedChange={setAccepted} error={errors.consent} />
-      {failure && !emailTaken ? <Banner tone="danger" message={errorMessage(failure)} /> : null}
+      <ConsentField
+        checked={accepted}
+        onCheckedChange={correcting(setAccepted, 'consent')}
+        error={errors.consent}
+      />
+      {failure && !refusedAsTaken ? <Banner tone="danger" message={errorMessage(failure)} /> : null}
       <Button submit label={submitLabel} loading={pending} />
     </Form>
   );

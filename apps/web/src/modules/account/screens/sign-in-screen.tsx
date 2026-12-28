@@ -15,7 +15,8 @@ import {
   safeReturnPath,
   sharedStyles,
   StandalonePage,
-  useAppMutation,
+  useFieldErrors,
+  useSecretMutation,
   useRefreshSession,
   useSession,
   useUseCases,
@@ -48,8 +49,8 @@ export function SignInScreen() {
   const [next] = useState(() => safeReturnPath(searchParams.get('next')));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
-  const signIn = useAppMutation(
+  const { errors, setErrors, correcting } = useFieldErrors<'email' | 'password'>();
+  const signIn = useSecretMutation(
     (credentials: { email: string; password: string }) =>
       useCases.account.signIn.execute(credentials),
     { onSuccess: refreshSession },
@@ -61,10 +62,7 @@ export function SignInScreen() {
   function submit() {
     const emailMessage = emailError(email);
     const passwordMessage = password ? undefined : t('parents.auth.passwordMissing');
-    setErrors({
-      ...(emailMessage ? { email: emailMessage } : {}),
-      ...(passwordMessage ? { password: passwordMessage } : {}),
-    });
+    setErrors({ email: emailMessage, password: passwordMessage });
     if (emailMessage || passwordMessage) return;
     return signIn.mutateAsync({ email: email.trim(), password });
   }
@@ -79,7 +77,7 @@ export function SignInScreen() {
             label={t('parents.auth.email')}
             requiredMark={t('common.form.required')}
             value={email}
-            onChangeText={setEmail}
+            onChangeText={correcting(setEmail, 'email')}
             keyboardType="email"
             autoComplete="email"
             required
@@ -88,7 +86,7 @@ export function SignInScreen() {
           <PasswordField
             label={t('parents.auth.password')}
             value={password}
-            onChangeText={setPassword}
+            onChangeText={correcting(setPassword, 'password')}
             autoComplete="current-password"
             error={errors.password}
           />

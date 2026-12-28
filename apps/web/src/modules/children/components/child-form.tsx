@@ -51,7 +51,10 @@ export function ChildForm({
       <TextField
         label={t('parents.children.nicknameLabel')}
         value={profile.nickname}
-        onChangeText={update('nickname')}
+        onChangeText={(typed) => {
+          setError(undefined);
+          update('nickname')(typed);
+        }}
         helperText={t('parents.children.nicknameHint')}
         autoComplete="off"
         required

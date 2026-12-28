@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { unwrap, useRefreshSession, useUseCases } from '@/shared';
 
-const carriesLink = /[?&#](code|error|error_code)=/;
+// Tokens in the fragment are of no use here, and must not stay in the address either.
+const carriesLink = /[?&#](code|error|error_code|access_token|refresh_token)=/;
 
 /**
  * Hands the recovery link of the address over, once. The link works a single time, so it leaves the

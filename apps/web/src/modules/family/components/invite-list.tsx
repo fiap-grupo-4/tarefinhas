@@ -90,6 +90,7 @@ export function InviteList() {
         primaryAction={{
           label: t('parents.family.cancelInvite'),
           // Not disabled while asking: that would throw the focus out of the dialog.
+          busy: cancel.isPending,
           onPress: () => cancelling && !cancel.isPending && cancel.mutate(cancelling.id),
         }}
         secondaryAction={{

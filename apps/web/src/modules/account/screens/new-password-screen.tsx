@@ -12,7 +12,8 @@ import {
   Loading,
   sharedStyles,
   StandalonePage,
-  useAppMutation,
+  useFieldErrors,
+  useSecretMutation,
   useRefreshSession,
   useSession,
   useSignOut,
@@ -33,8 +34,8 @@ export function NewPasswordScreen() {
   const { show } = useToast();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [errors, setErrors] = useState<{ password?: string; confirmation?: string }>({});
-  const save = useAppMutation(
+  const { errors, setErrors, correcting } = useFieldErrors<'password' | 'confirmation'>();
+  const save = useSecretMutation(
     (value: string) => useCases.account.updatePassword.execute({ password: value }),
     {
       // The guard must already see a guardian when the panel opens.
@@ -51,10 +52,7 @@ export function NewPasswordScreen() {
       password: newPasswordError(password),
       confirmation: password === confirmation ? undefined : t('parents.recovery.passwordsDiffer'),
     };
-    setErrors({
-      ...(found.password ? { password: found.password } : {}),
-      ...(found.confirmation ? { confirmation: found.confirmation } : {}),
-    });
+    setErrors(found);
     if (!hasErrors(found)) return save.mutateAsync(password);
   }
 
@@ -97,7 +95,7 @@ export function NewPasswordScreen() {
         <PasswordField
           label={t('parents.recovery.newPassword')}
           value={password}
-          onChangeText={setPassword}
+          onChangeText={correcting(setPassword, 'password', 'confirmation')}
           autoComplete="new-password"
           helperText={t('parents.auth.weakPassword')}
           error={errors.password}
@@ -105,7 +103,7 @@ export function NewPasswordScreen() {
         <PasswordField
           label={t('parents.recovery.confirmPassword')}
           value={confirmation}
-          onChangeText={setConfirmation}
+          onChangeText={correcting(setConfirmation, 'confirmation')}
           autoComplete="new-password"
           error={errors.confirmation}
         />

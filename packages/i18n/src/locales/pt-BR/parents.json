@@ -55,7 +55,7 @@
     "pinDesc": "O PIN tem 4 números. Serve para sair do modo criança: só quem sabe o PIN volta para a área dos pais.",
     "pinWhy": "Para que serve",
     "pinWhyDesc": "Quando a criança usa o aparelho, ela fica só na área dela. Para sair, o aparelho pede o PIN.",
-    "pinHint": "Escolha números fáceis para você e difíceis de adivinhar. Dá para trocar depois, em Ajustes.",
+    "pinHint": "Escolha números fáceis para você e difíceis de adivinhar.",
     "pinMismatch": "Os dois PINs não ficaram iguais. Sem problema: digite o PIN de confirmação de novo.",
     "pinTypeHere": "Ou digite o PIN aqui",
     "pinNext": "Continuar: cadastrar a primeira criança",
@@ -583,7 +583,7 @@
     "startOver": "Começar de novo",
     "whyTitle": "Para que serve",
     "whyChild": "Quando a criança usa o aparelho, ela fica só na área dela. Para sair, o aparelho pede o PIN.",
-    "whyChoose": "Escolha números fáceis para você e difíceis de adivinhar. Dá para trocar depois, em Ajustes."
+    "whyChoose": "Escolha números fáceis para você e difíceis de adivinhar."
   },
   "childMode": {
     "title": "Modo criança ligado",

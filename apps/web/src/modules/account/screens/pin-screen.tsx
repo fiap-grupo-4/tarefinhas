@@ -11,7 +11,7 @@ import {
   Loading,
   sharedStyles,
   StandalonePage,
-  useAppMutation,
+  useSecretMutation,
   useRefreshSession,
   useSimpleMode,
   useUseCases,
@@ -35,7 +35,7 @@ export function PinScreen() {
   const entry = useRef<HTMLDivElement>(null);
   const confirming = chosen !== undefined;
   const wasConfirming = useRef(confirming);
-  const save = useAppMutation(
+  const save = useSecretMutation(
     (value: string) => useCases.account.setGuardianPin.execute({ pin: value }),
     { onSuccess: refreshSession },
   );
@@ -52,6 +52,12 @@ export function PinScreen() {
     setChosen(nextChosen);
     setTyped('');
     setError(undefined);
+    save.reset();
+  }
+
+  function type(pin: string) {
+    setError(undefined);
+    setTyped(pin);
   }
 
   function submit() {
@@ -94,10 +100,10 @@ export function PinScreen() {
             key={confirming ? 'confirmation' : 'pin'}
             label={confirming ? t('parents.pin.confirmLabel') : t('parents.pin.label')}
             value={typed}
-            onChangeText={setTyped}
+            onChangeText={type}
             error={error}
           />
-          <PinKeypad value={typed} onChange={setTyped} />
+          <PinKeypad value={typed} onChange={type} />
         </div>
         {save.error ? <Banner tone="danger" message={errorMessage(save.error)} /> : null}
         <Button

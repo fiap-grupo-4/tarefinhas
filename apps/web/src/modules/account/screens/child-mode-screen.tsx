@@ -10,7 +10,7 @@ import {
   Form,
   sharedStyles,
   StandalonePage,
-  useAppMutation,
+  useSecretMutation,
   useRefreshSession,
   useUseCases,
 } from '@/shared';
@@ -21,7 +21,7 @@ export function ChildModeScreen() {
   const refreshSession = useRefreshSession();
   const [pin, setPin] = useState('');
   const [invalid, setInvalid] = useState<string>();
-  const leave = useAppMutation(
+  const leave = useSecretMutation(
     (value: string) => useCases.account.exitChildMode.execute({ pin: value }),
     { onSuccess: refreshSession },
   );
@@ -45,7 +45,11 @@ export function ChildModeScreen() {
         <PinInput
           label={t('parents.childMode.pinLabel')}
           value={pin}
-          onChangeText={setPin}
+          onChangeText={(typed) => {
+            setInvalid(undefined);
+            leave.reset();
+            setPin(typed);
+          }}
           error={error}
         />
         <Button submit label={t('parents.childMode.leave')} loading={leave.isPending} />

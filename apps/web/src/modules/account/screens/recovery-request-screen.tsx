@@ -54,7 +54,10 @@ export function RecoveryRequestScreen() {
         <TextField
           label={t('parents.auth.email')}
           value={email}
-          onChangeText={setEmail}
+          onChangeText={(typed) => {
+            setError(undefined);
+            setEmail(typed);
+          }}
           keyboardType="email"
           autoComplete="email"
           required

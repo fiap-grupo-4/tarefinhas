@@ -1,10 +1,13 @@
 'use client';
 
+import { businessRules } from '@app/domain';
 import { t } from '@app/i18n';
 import { Banner, Button, Heading, Icon } from '@app/ui-web';
 import { useEffect, useRef } from 'react';
 import { sharedStyles, useSimpleMode, useToast } from '@/shared';
 import { useRemainingSeconds } from '../view-models/use-remaining-seconds';
+
+const VALIDITY_SECONDS = businessRules.pairingCode.validityMinutes * 60;
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -20,7 +23,8 @@ export function PairingCode({
   nickname: string;
   onNewCode: () => void;
 }) {
-  const remaining = useRemainingSeconds(expiresAt);
+  // A clock behind the server's would show more than the code is valid for.
+  const remaining = Math.min(useRemainingSeconds(expiresAt), VALIDITY_SECONDS);
   const simple = useSimpleMode();
   const { show } = useToast();
   const region = useRef<HTMLDivElement>(null);

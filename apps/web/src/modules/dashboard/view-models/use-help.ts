@@ -21,7 +21,8 @@ export function useAnswerHelp() {
   const useCases = useUseCases();
   const queryClient = useQueryClient();
   const keys = useCommandKeys();
-  const actionOf = ({ helpRequestId, answer }: HelpAnswerInput) => `help:${helpRequestId}:${answer}`;
+  const actionOf = ({ helpRequestId, answer }: HelpAnswerInput) =>
+    `help:${helpRequestId}:${answer}`;
   return useAppMutation(
     (input: HelpAnswerInput) =>
       useCases.help.answerHelpRequest.execute({

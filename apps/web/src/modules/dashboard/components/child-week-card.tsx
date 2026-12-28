@@ -2,10 +2,12 @@
 
 import type { Child, DaySummary } from '@app/domain';
 import { t } from '@app/i18n';
-import { Avatar } from '@app/ui-web';
+import { Avatar, Surface } from '@app/ui-web';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { QueryState, sharedStyles } from '@/shared';
+import { childSummary } from '../view-models/week';
 import { WeekTable } from './week-table';
+import styles from '../dashboard.module.css';
 
 export function ChildWeekCard({
   child,
@@ -17,16 +19,23 @@ export function ChildWeekCard({
   today: string;
 }) {
   return (
-    <article className={sharedStyles.stack}>
-      <div className={sharedStyles.identity}>
-        <Avatar name={child.nickname} />
-        <h2>{child.nickname}</h2>
+    <Surface padding={4}>
+      <div className={styles.childHeader}>
+        <div className={sharedStyles.identity}>
+          <Avatar name={child.nickname} />
+          <h2>{child.nickname}</h2>
+        </div>
+        {week.data ? (
+          <span className={sharedStyles.muted}>
+            {t('parents.panel.childSummary', childSummary(week.data.days))}
+          </span>
+        ) : null}
       </div>
       <QueryState query={week}>
         {({ days }) => (
           <WeekTable childId={child.id} childName={child.nickname} days={days} today={today} />
         )}
       </QueryState>
-    </article>
+    </Surface>
   );
 }

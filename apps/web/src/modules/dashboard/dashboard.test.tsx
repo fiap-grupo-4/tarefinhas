@@ -149,9 +149,9 @@ describe('day detail', () => {
     const previous = await screen.findByRole('link', { name: t('parents.day.prevDay') });
     expect(previous.getAttribute('href')).toContain(`/painel/`);
     expect(previous.getAttribute('href')).toContain(`crianca=${children.lia}`);
-    expect(screen.getByRole('link', { name: t('parents.day.nextDay') }).getAttribute('href')).toContain(
-      `crianca=${children.lia}`,
-    );
+    expect(
+      screen.getByRole('link', { name: t('parents.day.nextDay') }).getAttribute('href'),
+    ).toContain(`crianca=${children.lia}`);
   });
 
   it('switches to the other child of the family', async () => {

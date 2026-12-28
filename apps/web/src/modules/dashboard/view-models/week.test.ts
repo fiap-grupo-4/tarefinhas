@@ -1,6 +1,6 @@
 import type { DaySummary } from '@app/domain';
 import { describe, expect, it } from 'vitest';
-import { weekCells, weekTotals } from './week';
+import { childSummary, weekCells, weekTotals } from './week';
 
 const days: DaySummary[] = [
   { day: '2030-01-06', done: 3, pending: 0, awaitingConfirmation: 1, notDone: 0 },
@@ -30,5 +30,11 @@ describe('weekTotals', () => {
   it('adds the days of every child and the pending items of today', () => {
     const totals = weekTotals([days, days], '2030-01-07');
     expect(totals).toEqual({ done: 10, pendingToday: 2 });
+  });
+});
+
+describe('childSummary', () => {
+  it('sums the done, waiting and not done days of one child', () => {
+    expect(childSummary(days)).toEqual({ done: 5, waiting: 1, notDone: 1 });
   });
 });

@@ -16,7 +16,9 @@ export function allDayEntries(periods: Record<Period, MyDayEntry[]>): MyDayEntry
 }
 
 export function dayOccurrences(entries: MyDayEntry[]): Record<Period, DayOccurrence[]> {
-  return groupByPeriod(entries.filter((entry): entry is DayOccurrence => entry.kind === 'OCCURRENCE'));
+  return groupByPeriod(
+    entries.filter((entry): entry is DayOccurrence => entry.kind === 'OCCURRENCE'),
+  );
 }
 
 export function dayEvents(entries: MyDayEntry[]): DayEvent[] {

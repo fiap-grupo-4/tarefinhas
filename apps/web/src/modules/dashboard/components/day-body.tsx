@@ -126,7 +126,15 @@ function DayPeriods({
   );
 }
 
-function DayHelps({ childId, childName, day }: { childId: string; childName: string; day: string }) {
+function DayHelps({
+  childId,
+  childName,
+  day,
+}: {
+  childId: string;
+  childName: string;
+  day: string;
+}) {
   const helps = useDayHelpRequests(childId, day);
   return (
     <section aria-labelledby="day-help-title" className={sharedStyles.stack}>

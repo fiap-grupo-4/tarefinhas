@@ -1,8 +1,7 @@
 import { t } from '@app/i18n';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { DayScreen } from '@/modules/dashboard';
-import { isIsoDay } from '@/modules/dashboard/view-models/calendar';
+import { DayScreen, isIsoDay } from '@/modules/dashboard';
 
 export const metadata: Metadata = { title: t('parents.titles.day') };
 

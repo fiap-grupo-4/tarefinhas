@@ -39,3 +39,11 @@ export function weekTotals(childrenDays: DaySummary[][], today: string) {
 function sum(values: number[]) {
   return values.reduce((total, value) => total + value, 0);
 }
+
+export function childSummary(days: DaySummary[]) {
+  return {
+    done: sum(days.map((summary) => summary.done)),
+    waiting: sum(days.map((summary) => summary.awaitingConfirmation)),
+    notDone: sum(days.map((summary) => summary.notDone)),
+  };
+}

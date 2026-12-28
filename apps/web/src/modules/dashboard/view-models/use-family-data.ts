@@ -10,9 +10,7 @@ export function useFamilyChildren() {
 
 export function useConfirmationCount() {
   const useCases = useUseCases();
-  return useAppQuery(queryKeys.queue, () =>
-    useCases.confirmation.getConfirmationQueue.execute({}),
-  );
+  return useAppQuery(queryKeys.queue, () => useCases.confirmation.getConfirmationQueue.execute({}));
 }
 
 export function useSchoolEvents(from: string, to: string) {

@@ -22,7 +22,11 @@ const schoolEvent: MyDayEntry = {
 
 describe('dayOccurrences', () => {
   it('groups the tasks by period and leaves the school events out', () => {
-    const groups = dayOccurrences([occurrence('night', 'NIGHT'), occurrence('morning', 'MORNING'), schoolEvent]);
+    const groups = dayOccurrences([
+      occurrence('night', 'NIGHT'),
+      occurrence('morning', 'MORNING'),
+      schoolEvent,
+    ]);
     expect(groups.MORNING.map((item) => item.id)).toEqual(['morning']);
     expect(groups.AFTERNOON).toEqual([]);
     expect(groups.NIGHT.map((item) => item.id)).toEqual(['night']);

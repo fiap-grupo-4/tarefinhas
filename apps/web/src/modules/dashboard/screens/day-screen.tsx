@@ -17,7 +17,11 @@ export function DayScreen({ day, childId }: { day: string; childId?: string | un
   const simple = useSimpleMode();
 
   return (
-    <Page title={selected ? t('parents.day.title', { name: selected.nickname }) : t('parents.titles.day')}>
+    <Page
+      title={
+        selected ? t('parents.day.title', { name: selected.nickname }) : t('parents.titles.day')
+      }
+    >
       <QueryState
         query={children}
         isEmpty={(list) => list.length === 0}

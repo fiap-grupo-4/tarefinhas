@@ -6,7 +6,8 @@ import type { UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { OwnPreferencesSync, SettingsScreen } from '.';
-import { useFamilyRealtime } from '@/shared';
+import { queryKeys, useFamilyRealtime } from '@/shared';
+import { LookFollowsSession } from '@/composition/look-follows-session';
 
 const button = (name: string) => screen.getByRole('button', { name });
 const radio = (name: string) => screen.getByRole('radio', { name });
@@ -398,5 +399,24 @@ describe('what the guardian can change', () => {
       await screen.findByRole('combobox', { name: t('parents.settings.support') }),
     ).toBeTruthy();
     expect(sample.children.lia).toBeTruthy();
+  });
+});
+
+describe('the look leaves with the account', () => {
+  it('goes back to the defaults when the account signs out on this device', async () => {
+    const { backend } = guardianBackend();
+    backend.preferences.set(`GUARDIAN:${backend.guardianId}`, darkSaved);
+    const view = renderApp(
+      <>
+        <LookFollowsSession />
+        <OwnPreferencesSync guardianId={backend.guardianId} />
+      </>,
+      { backend },
+    );
+    await waitFor(() => expect(htmlAttribute('data-theme')).toBe('dark'));
+    backend.currentUserId = undefined;
+    await view.queryClient.invalidateQueries({ queryKey: queryKeys.session });
+    await waitFor(() => expect(htmlAttribute('data-theme')).toBe('light'));
+    expect(document.cookie).not.toContain('"fontLevel":2');
   });
 });

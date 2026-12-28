@@ -5,6 +5,7 @@ import { ErrorState } from '@app/ui-web';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { AppProviders, createQueryClient, Loading, queryKeys, type AppServices } from '@/shared';
 import { createAppServices } from './container';
+import { LookFollowsSession } from './look-follows-session';
 
 interface App {
   services: AppServices;
@@ -34,6 +35,7 @@ function Services({ app: { services, queryClient }, children }: { app: App; chil
 
   return (
     <AppProviders services={services} queryClient={queryClient}>
+      <LookFollowsSession />
       {children}
     </AppProviders>
   );

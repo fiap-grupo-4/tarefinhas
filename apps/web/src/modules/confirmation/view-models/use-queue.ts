@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  failureCode,
+  isUnknownOutcome,
   queryKeys,
   useAppMutation,
   useAppQuery,
@@ -46,13 +46,6 @@ function useRefreshAfterDecision() {
       ),
     );
 }
-
-/**
- * When the answer never arrived or the server failed, the decision may have been applied: a retry
- * must reuse the key. Any other refusal ends the action.
- */
-const UNKNOWN_OUTCOME_CODES = new Set(['NETWORK_ERROR', 'REMOTE_ERROR', 'IDEMPOTENCY_CONFLICT']);
-const isUnknownOutcome = (cause: unknown) => UNKNOWN_OUTCOME_CODES.has(failureCode(cause) ?? '');
 
 /** Approves one occurrence or a batch. A retry of the same selection reuses its key. */
 export function useApproveOccurrences() {

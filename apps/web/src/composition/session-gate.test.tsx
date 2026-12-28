@@ -3,7 +3,7 @@ import { appError } from '@app/application';
 import { fail } from '@app/domain';
 import { t } from '@app/i18n';
 import { screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   emptyBackend,
   expectNoAxeViolations,
@@ -76,6 +76,21 @@ describe('family area', () => {
     const { router } = renderApp(gated, { backend, path: '/painel' });
     expect(await screen.findByText(t('parents.childDevice.title'))).toBeTruthy();
     expect(router.path).toBe('/painel');
+  });
+
+  it('leaves no return path behind after signing out', async () => {
+    const view = renderApp(gated, { path: '/tarefas' });
+    await screen.findByText(secret);
+    // Next navigates later than the session is asked again: the guard is still on screen then.
+    const replace = vi.spyOn(view.router, 'replace').mockImplementation(() => {});
+
+    await view.user.click(screen.getByRole('button', { name: t('parents.nav.exit') }));
+    await waitFor(() =>
+      expect(view.queryClient.getQueryData(['session'])).toEqual({ status: 'SIGNED_OUT' }),
+    );
+    await waitFor(() => expect(replace.mock.calls.length).toBeGreaterThan(1));
+    expect(new Set(replace.mock.calls.flat())).toEqual(new Set(['/entrar']));
+    replace.mockRestore();
   });
 
   it('marks the current page and signs out, forgetting what was on screen', async () => {

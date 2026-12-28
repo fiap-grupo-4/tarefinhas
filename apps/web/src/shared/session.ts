@@ -1,15 +1,22 @@
 'use client';
 
 import type { CurrentSession } from '@app/application';
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useCallback } from 'react';
 import { errorMessage } from './errors';
-import { useAppMutation } from './query';
 import { queryKeys } from './query-keys';
 import { unwrap } from './result';
 import { useUseCases } from './services';
 import { useToast } from './toast';
+
+const SIGN_OUT = ['sign-out'];
 
 const userOf = (session: CurrentSession | undefined) =>
   session && 'user' in session ? session.user.id : undefined;
@@ -46,12 +53,18 @@ export function useRefreshSession() {
   }, [queryClient]);
 }
 
+/** The guard keeps no return path for who left on purpose: the next person is somebody else. */
+export const useSignedOutByChoice = () =>
+  useMutationState({ filters: { mutationKey: SIGN_OUT } }).length > 0;
+
 export function useSignOut() {
   const useCases = useUseCases();
   const queryClient = useQueryClient();
   const router = useRouter();
   const { show } = useToast();
-  const signOut = useAppMutation(() => useCases.account.signOut.execute(), {
+  const signOut = useMutation({
+    mutationKey: SIGN_OUT,
+    mutationFn: () => unwrap(useCases.account.signOut.execute()),
     onSuccess: async () => {
       router.replace('/entrar');
       forgetFamilyData(queryClient);

@@ -9,7 +9,7 @@ export { useFamilyRealtime } from './realtime';
 export { AppFailure, failureCode, unwrap } from './result';
 export { safeReturnPath } from './return-path';
 export { AppProviders, useServices, useUseCases, type AppServices } from './services';
-export { useRefreshSession, useSession, useSignOut } from './session';
+export { useRefreshSession, useSession, useSignedOutByChoice, useSignOut } from './session';
 export { default as sharedStyles } from './shared.module.css';
 export { useToast } from './toast';
 export { useSimpleMode } from './use-simple-mode';

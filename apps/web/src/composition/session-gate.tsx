@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ChildDeviceScreen, ChildModeScreen } from '@/modules/account';
-import { Failure, Loading, useSession } from '@/shared';
+import { Failure, Loading, useSession, useSignedOutByChoice } from '@/shared';
 import { familyAccess } from './session-routing';
 
 /** Renders the guardian screens only after the session says so: nothing private before that. */
@@ -12,9 +12,12 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const redirected = useRef(false);
+  const signedOutByChoice = useSignedOutByChoice();
   // A failed check is neither signed out nor a guardian, whatever an earlier answer said.
   const access = session.isError || !session.data ? undefined : familyAccess(session.data, path);
-  const destination = access?.kind === 'redirect' ? access.to : undefined;
+  const leaving = signedOutByChoice && session.data?.status === 'SIGNED_OUT';
+  const refused = access?.kind === 'redirect' ? access.to : undefined;
+  const destination = leaving ? '/entrar' : refused;
 
   useEffect(() => {
     if (!destination) {

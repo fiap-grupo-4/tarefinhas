@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, screen, waitFor } from '@testing-library/react';
 import { usePathname } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '@/testing/render';
 
@@ -9,7 +9,9 @@ let finishLoading = () => {};
 
 function LateScreen() {
   const [ready, setReady] = useState(false);
-  finishLoading = () => setReady(true);
+  useEffect(() => {
+    finishLoading = () => setReady(true);
+  }, []);
   return ready ? <h1>Late</h1> : <p>loading</p>;
 }
 
@@ -30,9 +32,13 @@ const pages: Record<string, ReactNode> = {
   '/invalid': (
     <>
       <h1>Invalid</h1>
-      <button type="button" aria-invalid="true" ref={(button) => button?.focus()}>
-        wrong
-      </button>
+      <div
+        role="textbox"
+        tabIndex={0}
+        aria-label="wrong"
+        aria-invalid="true"
+        ref={(control) => control?.focus()}
+      />
     </>
   ),
   '/dialog': (
@@ -109,7 +115,7 @@ describe('focus after a route change', () => {
   it('does not take the focus from an invalid control', async () => {
     const view = open();
     await go(view, '/invalid');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'wrong' }));
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'wrong' }));
   });
 
   it('does not reach behind an open dialog', async () => {

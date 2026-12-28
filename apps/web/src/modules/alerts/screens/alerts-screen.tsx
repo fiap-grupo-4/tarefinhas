@@ -1,8 +1,10 @@
 'use client';
 
+import type { HelpAnswer } from '@app/domain';
 import { t } from '@app/i18n';
 import { Banner, EmptyState, Heading } from '@app/ui-web';
-import { errorMessage, Page, QueryState, sharedStyles } from '@/shared';
+import { useRef } from 'react';
+import { errorMessage, focusHeading, Page, QueryState, sharedStyles } from '@/shared';
 import { DigestCard } from '../components/digest-card';
 import { HelpRequestItem } from '../components/help-request-item';
 import { NotificationRow } from '../components/notification-item';
@@ -21,6 +23,20 @@ export function AlertsScreen() {
   const answer = useAnswerHelpRequest();
   const markRead = useMarkNotificationRead();
   const others = notifications.data?.filter(isOtherNotice);
+  // A second press before the redraw must not send the same answer again: the key is reused by the view model.
+  const sending = useRef(new Set<string>());
+
+  function answerOnce(requestId: string, value: HelpAnswer) {
+    if (sending.current.has(requestId)) return;
+    sending.current.add(requestId);
+    answer.mutate(
+      { helpRequestId: requestId, answer: value },
+      {
+        onSuccess: () => focusHeading(),
+        onSettled: () => sending.current.delete(requestId),
+      },
+    );
+  }
   const nothingNew = requests.data?.length === 0 && others?.length === 0;
 
   return (
@@ -42,9 +58,7 @@ export function AlertsScreen() {
                   <HelpRequestItem
                     request={request}
                     pending={answer.isPending}
-                    onAnswer={(value) =>
-                      answer.mutate({ helpRequestId: request.id, answer: value })
-                    }
+                    onAnswer={(value) => answerOnce(request.id, value)}
                   />
                 </li>
               ))}
@@ -67,7 +81,9 @@ export function AlertsScreen() {
                   <NotificationRow
                     notification={notification}
                     pending={markRead.isPending}
-                    onMarkRead={() => markRead.mutate(notification.id)}
+                    onMarkRead={() =>
+                      markRead.mutate(notification.id, { onSuccess: () => focusHeading() })
+                    }
                   />
                 </li>
               ))}

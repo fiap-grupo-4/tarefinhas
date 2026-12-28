@@ -517,6 +517,69 @@ describe('the preview', () => {
   });
 });
 
+describe('focus while the preferences save', () => {
+  it('keeps the focus on Salvar while the save is held, and a second press sends nothing', async () => {
+    const { user, sample } = setup();
+    const originalSave = sample.backend.preferencesRepository.save;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const save = vi
+      .spyOn(sample.backend.preferencesRepository, 'save')
+      .mockImplementationOnce(async (profile, prefs) => {
+        await gate;
+        return originalSave(profile, prefs);
+      });
+    await user.click(await screen.findByRole('radio', { name: '150%' }));
+    const submit = button(t('parents.settings.save'));
+    submit.focus();
+    await user.keyboard('{Enter}');
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(submit);
+    expect(save).toHaveBeenCalledTimes(1);
+    release();
+  });
+
+  it('keeps the focus on Salvar after a failed save', async () => {
+    const { user, sample } = setup();
+    vi.spyOn(sample.backend.preferencesRepository, 'save').mockResolvedValueOnce(
+      fail(appError('NETWORK_ERROR', 'Offline')),
+    );
+    await user.click(await screen.findByRole('radio', { name: '150%' }));
+    const submit = button(t('parents.settings.save'));
+    submit.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(document.activeElement).toBe(submit);
+  });
+
+  it('moves the focus into the form after a save works', async () => {
+    const { user } = setup();
+    await user.click(await screen.findByRole('radio', { name: '150%' }));
+    const submit = button(t('parents.settings.save'));
+    submit.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() =>
+      expect((button(t('parents.settings.save')) as HTMLButtonElement).disabled).toBe(true),
+    );
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).not.toBe(button(t('parents.settings.save')));
+    expect(document.activeElement?.closest('form')).toBeTruthy();
+  });
+
+  it('moves the focus into the form after Descartar', async () => {
+    const { user } = setup();
+    await user.click(await screen.findByRole('radio', { name: '150%' }));
+    const discard = button(t('parents.settings.discard'));
+    discard.focus();
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).not.toBe(discard);
+    expect(document.activeElement?.closest('form')).toBeTruthy();
+  });
+});
+
 describe('the preview shows the clock and read-aloud choices', () => {
   it('follows the switches before saving', async () => {
     const { user } = setup();

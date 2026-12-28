@@ -18,6 +18,10 @@ export function HelpRequestItem({
   onAnswer: (answer: HelpAnswer) => void;
 }) {
   const waitingForOwner = request.status === 'OPEN';
+  // Busy keeps the control focusable, so a press while the answer runs is ignored here as well.
+  const answerWith = (value: HelpAnswer) => {
+    if (!pending) onAnswer(value);
+  };
   return (
     <Surface tone="peach" padding={4}>
       <article className={sharedStyles.row} aria-label={request.taskTitle}>
@@ -35,14 +39,14 @@ export function HelpRequestItem({
             <Button
               variant="secondary"
               label={t('parents.help.onMyWay')}
-              disabled={pending}
-              onPress={() => onAnswer('ON_THE_WAY')}
+              busy={pending}
+              onPress={() => answerWith('ON_THE_WAY')}
             />
           ) : null}
           <Button
             label={t('parents.help.resolved')}
-            disabled={pending}
-            onPress={() => onAnswer('RESOLVED')}
+            busy={pending}
+            onPress={() => answerWith('RESOLVED')}
           />
         </div>
       </article>

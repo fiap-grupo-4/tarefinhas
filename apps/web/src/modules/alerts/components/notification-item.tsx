@@ -36,8 +36,10 @@ export function NotificationRow({
             <Button
               variant="secondary"
               label={t('parents.alerts.markRead')}
-              disabled={pending}
-              onPress={onMarkRead}
+              busy={pending}
+              onPress={() => {
+                if (!pending) onMarkRead();
+              }}
             />
           </div>
         ) : null}

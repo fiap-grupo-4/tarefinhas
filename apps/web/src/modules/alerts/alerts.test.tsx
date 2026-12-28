@@ -2,7 +2,7 @@
 import { appError } from '@app/application';
 import { fail } from '@app/domain';
 import { t } from '@app/i18n';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useFamilyRealtime } from '@/shared';
 import { useAnswerHelpRequest } from './view-models/use-alerts';
@@ -86,6 +86,109 @@ describe('help requests on the alerts screen', () => {
     await waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
     const [firstKey, secondKey] = answer.mock.calls.map((call) => call[2]);
     expect(secondKey).toBe(firstKey);
+  });
+});
+
+describe('a double press before the redraw', () => {
+  it('sends one answer when the button is pressed twice in the same tick', async () => {
+    const sample = guardianBackend();
+    await askForHelp(sample);
+    const answer = vi.spyOn(sample.backend.help, 'answer');
+    renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const onMyWay = await screen.findByRole('button', { name: t('parents.help.onMyWay') });
+    act(() => {
+      onMyWay.click();
+      onMyWay.click();
+    });
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('focus while an answer runs', () => {
+  function heldAnswer(backend: ReturnType<typeof guardianBackend>['backend']) {
+    const original = backend.help.answer;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answer = vi.spyOn(backend.help, 'answer').mockImplementationOnce(async (...args) => {
+      await gate;
+      return original.apply(backend.help, args);
+    });
+    return { answer, release };
+  }
+
+  it('keeps the focus on the button while the answer is held, and a second press sends nothing', async () => {
+    const sample = guardianBackend();
+    await askForHelp(sample);
+    const { answer, release } = heldAnswer(sample.backend);
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const onMyWay = await screen.findByRole('button', { name: t('parents.help.onMyWay') });
+    onMyWay.focus();
+    await view.user.keyboard('{Enter}');
+    await view.user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(onMyWay);
+    expect(answer).toHaveBeenCalledTimes(1);
+    release();
+  });
+
+  it('keeps the focus on the same button after a failed answer', async () => {
+    const sample = guardianBackend();
+    await askForHelp(sample);
+    vi.spyOn(sample.backend.help, 'answer').mockResolvedValueOnce(
+      fail(appError('NETWORK_ERROR', 'Offline')),
+    );
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const resolved = await screen.findByRole('button', { name: t('parents.help.resolved') });
+    resolved.focus();
+    await view.user.keyboard('{Enter}');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(document.activeElement).toBe(resolved);
+  });
+
+  it('moves the focus to the page heading after a resolved request leaves', async () => {
+    const sample = guardianBackend();
+    await askForHelp(sample);
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const resolved = await screen.findByRole('button', { name: t('parents.help.resolved') });
+    resolved.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('H1'));
+  });
+});
+
+describe('focus while a notice is marked as read', () => {
+  const notice = {
+    id: 'n1',
+    kind: 'DAILY_DIGEST' as const,
+    payload: {},
+    createdAt: new Date().toISOString(),
+  };
+
+  it('keeps the focus on the button after a failed mark as read', async () => {
+    const sample = guardianBackend();
+    sample.backend.notifications.push(notice);
+    vi.spyOn(sample.backend.notificationsRepository, 'markRead').mockResolvedValueOnce(
+      fail(appError('NETWORK_ERROR', 'Offline')),
+    );
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const markRead = await screen.findByRole('button', { name: t('parents.alerts.markRead') });
+    markRead.focus();
+    await view.user.keyboard('{Enter}');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(document.activeElement).toBe(markRead);
+  });
+
+  it('moves the focus to the page heading after the mark as read works', async () => {
+    const sample = guardianBackend();
+    sample.backend.notifications.push(notice);
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const markRead = await screen.findByRole('button', { name: t('parents.alerts.markRead') });
+    markRead.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('H1'));
   });
 });
 
@@ -242,14 +345,15 @@ describe('failures and waiting on the alerts screen', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
   });
 
-  it('offers no clicks on the digest while it saves', async () => {
+  it('ignores another digest time while the first one saves', async () => {
     const sample = guardianBackend();
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
-    vi.spyOn(sample.backend.digestSchedule, 'save').mockImplementationOnce(
-      () => new Promise(() => {}),
-    );
+    const save = vi
+      .spyOn(sample.backend.digestSchedule, 'save')
+      .mockImplementationOnce(() => new Promise(() => {}));
     await view.user.click(await screen.findByRole('radio', { name: '18h' }));
-    expect((screen.getByRole('radio', { name: '20h' }) as HTMLInputElement).disabled).toBe(true);
+    await view.user.click(screen.getByRole('radio', { name: '20h' }));
+    expect(save).toHaveBeenCalledTimes(1);
   });
 
   it('retries a digest time that did not load', async () => {

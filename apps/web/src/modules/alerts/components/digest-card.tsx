@@ -21,8 +21,10 @@ export function DigestCard() {
               label={t('parents.alerts.digestTime')}
               options={digestHourOptions(digestTime)}
               value={selectValueOf(digestTime)}
-              disabled={save.isPending}
-              onValueChange={(value) => save.mutate(digestTimeOf(value))}
+              onValueChange={(value) => {
+                // SegmentedControl has no busy state yet, so a change while saving is ignored here.
+                if (!save.isPending) save.mutate(digestTimeOf(value));
+              }}
             />
           )}
         </QueryState>

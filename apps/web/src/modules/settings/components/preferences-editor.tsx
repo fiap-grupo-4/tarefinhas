@@ -33,9 +33,18 @@ export function PreferencesEditor({
   const draft: Preferences = { ...saved, ...changes };
   const dirty = Object.keys(changedFields(changes, saved)).length > 0;
   const quietError = quietHoursError(draft.quietHours);
+  /** Disabled buttons lose the focus, so the focus goes to the first field when the saved state or a discard takes the button away. */
+  function focusFirstField() {
+    fields.current
+      ?.querySelector<HTMLElement>('input, select, textarea, [role="radio"], [role="switch"]')
+      ?.focus();
+  }
   const save = useSavePreferences(
     profile,
-    (sent) => setChanges((current) => changedFields(current, sent)),
+    (sent) => {
+      setChanges((current) => changedFields(current, sent));
+      focusFirstField();
+    },
     // A failed save keeps the edits, and drops the ones that already match what is saved.
     () => setChanges((current) => changedFields(current, saved)),
   );
@@ -51,6 +60,7 @@ export function PreferencesEditor({
   }
 
   function submit() {
+    if (save.isPending) return;
     if (quietError) {
       fields.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus();
       return;
@@ -83,14 +93,17 @@ export function PreferencesEditor({
             <Button
               submit
               label={t('parents.settings.save')}
-              loading={save.isPending}
+              busy={save.isPending}
               disabled={!dirty}
             />
             <Button
               variant="secondary"
               label={t('parents.settings.discard')}
               disabled={!dirty}
-              onPress={() => setChanges({})}
+              onPress={() => {
+                setChanges({});
+                focusFirstField();
+              }}
             />
           </div>
         </Form>

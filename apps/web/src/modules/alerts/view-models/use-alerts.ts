@@ -44,7 +44,12 @@ const attemptKey = ({ helpRequestId, answer }: AnswerInput) => `${helpRequestId}
  * Only a failure the server did not decide keeps the key: the same answer may be sent again with it.
  * A definitive refusal spends it, so the next try is a new command.
  */
-const RETRYABLE_FAILURES = new Set(['NETWORK_ERROR', 'REMOTE_ERROR', 'IDEMPOTENCY_CONFLICT']);
+const RETRYABLE_FAILURES = new Set([
+  'NETWORK_ERROR',
+  'REMOTE_ERROR',
+  'INTERNAL_ERROR',
+  'IDEMPOTENCY_CONFLICT',
+]);
 
 export function useAnswerHelpRequest() {
   const useCases = useUseCases();

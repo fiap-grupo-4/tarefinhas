@@ -89,6 +89,23 @@ describe('help requests on the alerts screen', () => {
   });
 });
 
+describe('idempotency keys after an internal failure', () => {
+  it('keeps the key of an answer that failed inside the server, so the retry is the same command', async () => {
+    const sample = guardianBackend();
+    const answer = vi
+      .spyOn(sample.backend.help, 'answer')
+      .mockResolvedValueOnce(fail(appError('INTERNAL_ERROR', 'Something broke')));
+    await askForHelp(sample);
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    await view.user.click(await screen.findByRole('button', { name: t('parents.help.onMyWay') }));
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+    await view.user.click(await screen.findByRole('button', { name: t('parents.help.onMyWay') }));
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
+    const [firstKey, secondKey] = answer.mock.calls.map((call) => call[2]);
+    expect(secondKey).toBe(firstKey);
+  });
+});
+
 describe('idempotency keys after a refusal', () => {
   it('sends a new key after a definitive refusal, because the first one is spent', async () => {
     const sample = guardianBackend();

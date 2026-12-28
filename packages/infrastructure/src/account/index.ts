@@ -1,4 +1,5 @@
 export { ApiAccountGateway } from './account-gateway';
+export { createActiveChildHeader } from './active-child-header';
 export { SupabaseAuthGateway } from './auth-gateway';
 export {
   createMemoryStorage,

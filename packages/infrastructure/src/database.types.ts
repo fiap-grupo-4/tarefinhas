@@ -1056,6 +1056,9 @@ isOneToOne: false
 "current_child_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"current_family_has_pin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "current_family_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },

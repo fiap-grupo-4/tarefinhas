@@ -1,3 +1,4 @@
+export { resolveActiveChild } from './active-child';
 export type {
   AccountGateway,
   ActiveChildStore,

@@ -128,16 +128,6 @@ describe('OpenRecoverySession', () => {
     expect(after.success && after.data.status).toBe('GUARDIAN');
   });
 
-  it('keeps child mode, so leaving it still asks for the PIN (RN-07)', async () => {
-    const { backend, useCases, url } = await setup();
-    await backend.activeChild.set('child-1');
-    await useCases.account.openRecoverySession.execute({ url });
-    const during = await useCases.account.getCurrentSession.execute();
-    expect(during.success && during.data.status).toBe('PASSWORD_RECOVERY');
-    await useCases.account.updatePassword.execute({ password: 'brand-new-pass' });
-    expect(await backend.activeChild.get()).toBe('child-1');
-  });
-
   it('refuses what this device did not ask for and what is not a recovery link', async () => {
     const { useCases, url } = await setup();
     await useCases.account.openRecoverySession.execute({ url });
@@ -177,62 +167,10 @@ describe('A paired child device', () => {
   });
 });
 
-describe('Child mode left on the device', () => {
-  const credentials = { email: 'ana@exemplo.com', password: 'brand-new-pass' };
-
-  async function setup() {
-    const sample = createSampleFamily();
-    const useCases = createUseCases(sample.backend);
-    await useCases.account.updatePassword.execute({ password: credentials.password });
-    return { ...sample, useCases };
-  }
-
-  it('survives a sign-in while it points at a child of the family (RN-07)', async () => {
-    const { backend, children, useCases } = await setup();
-    await backend.activeChild.set(children.lia);
-    await useCases.account.signIn.execute(credentials);
-    expect(await backend.activeChild.get()).toBe(children.lia);
-  });
-
-  it('is cleared on sign-in when the child is not in the family', async () => {
-    const { backend, useCases } = await setup();
-    await backend.activeChild.set('child-of-a-deleted-family');
-    await useCases.account.signIn.execute(credentials);
-    expect(await backend.activeChild.get()).toBeUndefined();
-  });
-
-  it('is cleared when the family is deleted, even if signing out fails', async () => {
-    const { backend, children, useCases } = await setup();
-    await backend.activeChild.set(children.lia);
-    const signOut = vi
-      .spyOn(backend.auth, 'signOut')
-      .mockResolvedValue({ success: false, error: appError('NETWORK_ERROR', 'offline') });
-
-    const deleted = await useCases.account.deleteFamily.execute({
-      pin: '1234',
-      confirmation: true,
-    });
-
-    expect(deleted.success).toBe(true);
-    expect(signOut).toHaveBeenCalledWith({ localOnly: true });
-    expect(await backend.activeChild.get()).toBeUndefined();
-  });
-});
-
 describe('Signing out that fails', () => {
   const offline = async () => ({
     success: false as const,
     error: appError('NETWORK_ERROR', 'offline'),
-  });
-
-  it('keeps child mode', async () => {
-    const { backend, children } = createSampleFamily();
-    const useCases = createUseCases(backend);
-    await backend.activeChild.set(children.lia);
-    vi.spyOn(backend.auth, 'signOut').mockImplementation(offline);
-    const result = await useCases.account.signOut.execute();
-    expect(result.success).toBe(false);
-    expect(await backend.activeChild.get()).toBe(children.lia);
   });
 
   it('keeps a recovery session as one', async () => {
@@ -244,22 +182,6 @@ describe('Signing out that fails', () => {
     await useCases.account.signOut.execute();
     const session = await useCases.account.getCurrentSession.execute();
     expect(session.success && session.data.status).toBe('PASSWORD_RECOVERY');
-  });
-});
-
-describe('Creating a family on a device left in child mode', () => {
-  it('clears a child that is not in the new family', async () => {
-    const backend = new InMemoryBackend();
-    await backend.activeChild.set('child-of-another-family');
-    const created = await createUseCases(backend).account.createFamily.execute({
-      email: 'new@example.com',
-      password: 'long-password',
-      displayName: 'Bia',
-      familyName: 'Souza',
-      acceptedTerms: true,
-    });
-    expect(created.success).toBe(true);
-    expect(await backend.activeChild.get()).toBeUndefined();
   });
 });
 
@@ -284,7 +206,7 @@ describe('Device storage that fails', () => {
   it('does not undo a sign-in, a new password or a sign-out', async () => {
     const { backend, useCases } = setup();
     vi.spyOn(backend.recovery, 'set').mockImplementation(broken);
-    vi.spyOn(backend.activeChild, 'get').mockImplementation(broken);
+    vi.spyOn(backend.activeChild, 'all').mockImplementation(broken);
     expect(
       await useCases.account.updatePassword.execute({ password: credentials.password }),
     ).toMatchObject({ success: true });

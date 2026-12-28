@@ -40,6 +40,8 @@ export interface CurrentGuardian {
   guardianId: string;
   displayName: string;
   familyId: string;
+  /** Child mode can only be opened once the family has a PIN. */
+  hasPin: boolean;
 }
 
 export type CurrentSession =
@@ -49,7 +51,9 @@ export type CurrentSession =
   | { status: 'NO_FAMILY'; user: AuthUser }
   /** A device paired to a child, without a guardian. */
   | { status: 'CHILD_DEVICE'; user: AuthUser; childId: string }
-  | ({ status: 'GUARDIAN'; user: AuthUser } & CurrentGuardian);
+  | ({ status: 'GUARDIAN'; user: AuthUser } & CurrentGuardian)
+  /** A guardian session on a device in child mode: show the child area until the PIN is given. */
+  | ({ status: 'CHILD_MODE'; user: AuthUser; childId: string } & CurrentGuardian);
 
 export interface FamilyGateway {
   /** `undefined` unless this session is a child device with a pairing that was not revoked. */
@@ -95,7 +99,12 @@ export interface AccountGateway {
   deleteFamily(pin: string): Promise<AppResult<void>>;
 }
 
+/**
+ * Child mode per family, kept on the device. A family's entry only applies while one of its
+ * guardians is signed in, and is removed only with the PIN or with the family itself (RN-07).
+ */
 export interface ActiveChildStore {
-  get(): Promise<string | undefined>;
-  set(childId: string | undefined): Promise<void>;
+  /** Marked child by family id. Rejects when it cannot be read. */
+  all(): Promise<Record<string, string>>;
+  set(familyId: string, childId: string | undefined): Promise<void>;
 }

@@ -2,6 +2,7 @@ import { createUseCases, type Ports } from '@app/application/testing';
 import { ApiAccountGateway } from './account';
 import { SupabaseAuthGateway } from './account';
 import { SupabaseFamilyGateway } from './account';
+import { createActiveChildHeader } from './account';
 import {
   createRuntimeDependencies,
   LocalActiveChildStore,
@@ -92,7 +93,11 @@ export function createInfrastructure(options: InfrastructureOptions) {
   const api = createApiClient({
     baseUrl: options.apiUrl,
     getAccessToken: async () => (await supabase.auth.getSession()).data.session?.access_token,
-    getActiveChildId: () => activeChild.get(),
+    getActiveChildId: createActiveChildHeader({
+      supabase,
+      families: new SupabaseFamilyGateway(supabase),
+      activeChild,
+    }),
   });
   const ports = createRemotePorts({ supabase, api, storage });
   return { supabase, api, ports, useCases: createUseCases(ports) };

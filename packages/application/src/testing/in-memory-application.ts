@@ -146,28 +146,20 @@ export function createUseCases(backend: Ports) {
   };
   return {
     account: {
-      createFamily: new CreateFamily({
-        auth: backend.auth,
-        families: backend.families,
-        activeChild: backend.activeChild,
-        children: backend.childRepository,
-      }),
-      signIn: new SignIn({
-        auth: backend.auth,
-        activeChild: backend.activeChild,
-        children: backend.childRepository,
-        recovery: backend.recovery,
-      }),
+      createFamily: new CreateFamily({ auth: backend.auth, families: backend.families }),
+      signIn: new SignIn({ auth: backend.auth, recovery: backend.recovery }),
       signOut: new SignOut({ auth: backend.auth, recovery: backend.recovery }),
       requestPasswordReset: new RequestPasswordReset(backend.auth),
       setGuardianPin: new SetGuardianPin(backend.account),
       openChildMode: new OpenChildMode({
         children: backend.childRepository,
         activeChild: backend.activeChild,
+        families: backend.families,
       }),
       exitChildMode: new ExitChildMode({
         account: backend.account,
         activeChild: backend.activeChild,
+        families: backend.families,
       }),
       createPairingCode: new CreatePairingCode(backend.account),
       pairDevice: new PairDevice({ auth: backend.auth, account: backend.account }),
@@ -181,6 +173,7 @@ export function createUseCases(backend: Ports) {
         auth: backend.auth,
         families: backend.families,
         recovery: backend.recovery,
+        activeChild: backend.activeChild,
       }),
       updatePassword: new UpdatePassword({ auth: backend.auth, recovery: backend.recovery }),
       openRecoverySession: new OpenRecoverySession({
@@ -190,6 +183,7 @@ export function createUseCases(backend: Ports) {
       deleteFamily: new DeleteFamily({
         account: backend.account,
         auth: backend.auth,
+        families: backend.families,
         activeChild: backend.activeChild,
         recovery: backend.recovery,
       }),

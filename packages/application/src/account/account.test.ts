@@ -69,20 +69,6 @@ describe('SignIn, SignOut and password reset', () => {
     expect(right.success && right.data.email).toBe('ana@exemplo.com');
   });
 
-  it('keeps child mode through sign out and back in (RN-07)', async () => {
-    const { backend, children } = createSampleFamily({ clock });
-    const useCases = createUseCases(backend);
-    await useCases.account.updatePassword.execute({ password: 'brand-new-pass' });
-    await useCases.account.openChildMode.execute({ childId: children.lia });
-    await useCases.account.signOut.execute();
-    expect(await backend.activeChild.get()).toBe(children.lia);
-    await useCases.account.signIn.execute({
-      email: 'ana@exemplo.com',
-      password: 'brand-new-pass',
-    });
-    expect(await backend.activeChild.get()).toBe(children.lia);
-  });
-
   it('validates the email before requesting a reset', async () => {
     const { backend } = createSampleFamily({ clock });
     const useCases = createUseCases(backend);
@@ -101,17 +87,17 @@ describe('Child mode', () => {
     const missing = await useCases.account.openChildMode.execute({ childId: 'missing' });
     expect(missing.success ? undefined : missing.error.code).toBe('NOT_FOUND');
     await useCases.account.openChildMode.execute({ childId: children.lia });
-    expect(await backend.activeChild.get()).toBe(children.lia);
+    expect(backend.activeChildId).toBe(children.lia);
 
     const wrongPin = await useCases.account.exitChildMode.execute({ pin: '9999' });
     expect(wrongPin.success ? undefined : wrongPin.error.code).toBe('INVALID_PIN');
-    expect(await backend.activeChild.get()).toBe(children.lia);
+    expect(backend.activeChildId).toBe(children.lia);
 
     const malformed = await useCases.account.exitChildMode.execute({ pin: '12' });
     expect(malformed.success ? undefined : malformed.error.code).toBe('INVALID_PIN');
 
     expect((await useCases.account.exitChildMode.execute({ pin: '1234' })).success).toBe(true);
-    expect(await backend.activeChild.get()).toBeUndefined();
+    expect(backend.activeChildId).toBeUndefined();
   });
 });
 

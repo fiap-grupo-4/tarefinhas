@@ -34,6 +34,17 @@ export class SupabaseFamilyGateway implements FamilyGateway {
     return ok(data ? { childId: data } : undefined);
   }
 
+  /** Family the account is a guardian of, read with the session token alone, as the API does. */
+  async familyOfUser(userId: string) {
+    const { data, error } = await this.supabase
+      .from('guardian')
+      .select('family_id')
+      .eq('auth_user_id', userId)
+      .maybeSingle();
+    if (error) return fail(remoteError(error));
+    return ok(data?.family_id);
+  }
+
   async currentGuardian() {
     const { data: auth, error: authError } = await this.supabase.auth.getUser();
     if (authError && !isSignedOut(authError)) return fail(remoteError(authError));
@@ -44,11 +55,15 @@ export class SupabaseFamilyGateway implements FamilyGateway {
       .eq('auth_user_id', auth.user.id)
       .maybeSingle();
     if (error) return fail(remoteError(error));
-    return ok(
-      data
-        ? { guardianId: data.id, displayName: data.display_name, familyId: data.family_id }
-        : undefined,
-    );
+    if (!data) return ok(undefined);
+    const pin = await this.supabase.rpc('current_family_has_pin');
+    if (pin.error) return fail(remoteError(pin.error));
+    return ok({
+      guardianId: data.id,
+      displayName: data.display_name,
+      familyId: data.family_id,
+      hasPin: pin.data,
+    });
   }
 
   async listGuardians(): Promise<AppResult<GuardianSummary[]>> {

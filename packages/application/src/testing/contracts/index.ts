@@ -275,7 +275,12 @@ export function describeCurrentGuardianContract(name: string, factory: Factory<F
       const { repository, familyId, guardianId } = await factory();
       expect(await repository.currentGuardian()).toEqual({
         success: true,
-        data: { guardianId, familyId, displayName: expect.any(String) },
+        data: {
+          guardianId,
+          familyId,
+          displayName: expect.any(String),
+          hasPin: expect.any(Boolean),
+        },
       });
     });
   });

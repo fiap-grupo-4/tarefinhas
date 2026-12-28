@@ -52,6 +52,7 @@ import type {
   AuthUser,
   FamilyGateway,
 } from '../account';
+import { resolveActiveChild } from '../account';
 import type {
   FamilyEvent,
   FamilyEventsChannel,
@@ -126,7 +127,8 @@ export class InMemoryBackend {
   readonly guardianId: string;
   readonly clock: Clock;
   readonly users = new Map<string, AuthUser & { password?: string }>();
-  readonly guardians: { id: string; displayName: string; userId: string }[] = [];
+  /** Without `familyId` the guardian belongs to the sample family. */
+  readonly guardians: { id: string; displayName: string; userId: string; familyId?: string }[] = [];
   readonly children = new Map<string, Child>();
   readonly tasks = new Map<string, { task: Task; childIds: string[] }>();
   readonly occurrences = new Map<string, Occurrence>();
@@ -157,8 +159,46 @@ export class InMemoryBackend {
   /** Where the last recovery email would have landed, for tests and mocks. */
   lastRecoveryUrl: string | undefined;
   private readonly recoveryTokens = new Map<string, string>();
-  activeChildId: string | undefined;
+  private readonly markedChildren = new Map<string, string>();
+
+  private familyOfUser(userId = this.currentUserId) {
+    const guardian = this.guardians.find((entry) => entry.userId === userId);
+    return guardian && (guardian.familyId ?? this.familyId);
+  }
+
+  /** The child the current session acts as: that of a paired device, or of child mode. */
+  get activeChildId(): string | undefined {
+    const paired = this.devices.get(this.currentUserId ?? '');
+    return paired ?? this.markedChildren.get(this.familyOfUser() ?? this.familyId);
+  }
+
+  /** Shortcut for tests: marks child mode for the family of the current session. */
+  set activeChildId(childId: string | undefined) {
+    const familyId = this.familyOfUser() ?? this.familyId;
+    if (childId) this.markedChildren.set(familyId, childId);
+    else this.markedChildren.delete(familyId);
+  }
+
+  private pinOf(familyId: string) {
+    return familyId === this.familyId ? this.guardianPin : this.otherPins.get(familyId);
+  }
+
+  // What the API client sends as X-Active-Child-Id, and how the API judges it.
+  private async childHeaderRefused() {
+    const header = await resolveActiveChild({
+      activeChild: this.activeChild,
+      familyOfSession: async () => ok(this.familyOfUser()),
+    });
+    if (!header.success) return header;
+    const child = header.data ? this.children.get(header.data) : undefined;
+    if (header.data && (!child || child.familyId !== this.familyOfUser())) {
+      return fail(appError('FORBIDDEN', 'The active child does not belong to this family'));
+    }
+    return ok(undefined);
+  }
+  /** PIN of the sample family; families created later keep theirs in `otherPins`. */
   guardianPin: string | undefined;
+  private readonly otherPins = new Map<string, string>();
   private sequence = 0;
 
   constructor(options: InMemoryBackendOptions = {}) {
@@ -225,9 +265,10 @@ export class InMemoryBackend {
   };
 
   readonly activeChild: ActiveChildStore = {
-    get: async () => this.activeChildId,
-    set: async (childId) => {
-      this.activeChildId = childId;
+    all: async () => Object.fromEntries(this.markedChildren),
+    set: async (familyId, childId) => {
+      if (childId) this.markedChildren.set(familyId, childId);
+      else this.markedChildren.delete(familyId);
     },
   };
 
@@ -309,23 +350,25 @@ export class InMemoryBackend {
     },
     currentGuardian: async () => {
       const guardian = this.guardians.find((entry) => entry.userId === this.currentUserId);
-      return ok(
-        guardian
-          ? {
-              guardianId: guardian.id,
-              displayName: guardian.displayName,
-              familyId: this.familyId,
-            }
-          : undefined,
-      );
+      if (!guardian) return ok(undefined);
+      const familyId = guardian.familyId ?? this.familyId;
+      return ok({
+        guardianId: guardian.id,
+        displayName: guardian.displayName,
+        familyId,
+        hasPin: this.pinOf(familyId) !== undefined,
+      });
     },
     createFamily: async ({ displayName }) => {
       if (!this.currentUserId) return fail(appError('UNAUTHORIZED', 'Authentication is required'));
-      if (this.guardians.some((guardian) => guardian.userId === this.currentUserId)) {
+      if (this.familyOfUser()) {
         return fail(appError('FAMILY_ALREADY_EXISTS', 'This account already belongs to a family'));
       }
-      this.guardians.push({ id: this.guardianId, displayName, userId: this.currentUserId });
-      return ok({ familyId: this.familyId });
+      const taken = this.guardians.length > 0;
+      const familyId = taken ? this.uuid() : this.familyId;
+      const id = taken ? this.uuid() : this.guardianId;
+      this.guardians.push({ id, displayName, userId: this.currentUserId, familyId });
+      return ok({ familyId });
     },
     listGuardians: async () =>
       ok(
@@ -339,11 +382,13 @@ export class InMemoryBackend {
 
   readonly account: AccountGateway = {
     setGuardianPin: async (pin) => {
-      this.guardianPin = pin;
+      const familyId = this.familyOfUser() ?? this.familyId;
+      if (familyId === this.familyId) this.guardianPin = pin;
+      else this.otherPins.set(familyId, pin);
       return ok(undefined);
     },
     verifyGuardianPin: async (pin) =>
-      pin === this.guardianPin
+      pin === this.pinOf(this.familyOfUser() ?? this.familyId)
         ? ok(undefined)
         : fail(appError('INVALID_PIN', 'The PIN does not match')),
     createPairingCode: async (childId) => {
@@ -354,12 +399,13 @@ export class InMemoryBackend {
       return ok({ code, expiresAt: expiresAt.toISOString() });
     },
     redeemPairingCode: async (code) => {
+      const allowed = await this.childHeaderRefused();
+      if (!allowed.success) return allowed;
       const redeemed = toApp(redeemPairingCode(this.pairingCodes.get(code), this.clock.now()));
       if (!redeemed.success) return redeemed;
       this.pairingCodes.set(code, redeemed.data);
       const child = this.children.get(redeemed.data.childId) as Child;
       if (this.currentUserId) this.devices.set(this.currentUserId, child.id);
-      this.activeChildId = child.id;
       return ok({
         childId: child.id,
         familyId: this.familyId,

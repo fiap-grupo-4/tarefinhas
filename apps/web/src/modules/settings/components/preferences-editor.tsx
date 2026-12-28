@@ -7,6 +7,7 @@ import { Banner, Button } from '@app/ui-web';
 import type { Area } from '@app/tokens';
 import { errorMessage, Form, sharedStyles, useUnsavedChanges } from '@/shared';
 import { useRef, useState } from 'react';
+import styles from './preferences-editor.module.css';
 import { isSamePreferences, quietHoursError } from '../view-models/draft';
 import { useSavePreferences } from '../view-models/use-preferences';
 import { PreferenceFields } from './preference-fields';
@@ -44,8 +45,10 @@ export function PreferencesEditor({
   }
 
   return (
-    <>
-      <PreferencesPreview name={name} area={area} preferences={draft} />
+    <div className={styles.editor}>
+      <div className={styles.preview}>
+        <PreferencesPreview name={name} area={area} preferences={draft} />
+      </div>
       <Form onSubmit={submit}>
         <div ref={fields}>
           <PreferenceFields draft={draft} quietError={quietError} onChange={change} />
@@ -66,6 +69,6 @@ export function PreferencesEditor({
           />
         </div>
       </Form>
-    </>
+    </div>
   );
 }

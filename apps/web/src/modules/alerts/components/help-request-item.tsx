@@ -3,7 +3,7 @@
 import type { HelpRequestSummary } from '@app/application';
 import type { HelpAnswer } from '@app/domain';
 import { t } from '@app/i18n';
-import { Button } from '@app/ui-web';
+import { Button, Surface } from '@app/ui-web';
 import { sharedStyles } from '@/shared';
 import { minutesSince } from '../view-models/time';
 
@@ -18,30 +18,32 @@ export function HelpRequestItem({
 }) {
   const waitingForOwner = request.status === 'OPEN';
   return (
-    <article className={sharedStyles.row} aria-label={request.taskTitle}>
-      <div className={sharedStyles.identity}>
-        <p className={sharedStyles.text}>
-          {t('parents.help.asked', { name: request.childNickname, task: request.taskTitle })}
-        </p>
-        <p className={sharedStyles.muted}>
-          {t('parents.help.when', { minutes: minutesSince(request.createdAt) })}
-        </p>
-      </div>
-      <div className={sharedStyles.actions}>
-        {waitingForOwner ? (
+    <Surface tone="peach" padding={4}>
+      <article className={sharedStyles.row} aria-label={request.taskTitle}>
+        <div className={sharedStyles.identity}>
+          <p className={sharedStyles.text}>
+            {t('parents.help.asked', { name: request.childNickname, task: request.taskTitle })}
+          </p>
+          <p className={sharedStyles.muted}>
+            {t('parents.help.when', { minutes: minutesSince(request.createdAt) })}
+          </p>
+        </div>
+        <div className={sharedStyles.actions}>
+          {waitingForOwner ? (
+            <Button
+              variant="secondary"
+              label={t('parents.help.onMyWay')}
+              disabled={pending}
+              onPress={() => onAnswer('ON_THE_WAY')}
+            />
+          ) : null}
           <Button
-            variant="secondary"
-            label={t('parents.help.onMyWay')}
+            label={t('parents.help.resolved')}
             disabled={pending}
-            onPress={() => onAnswer('ON_THE_WAY')}
+            onPress={() => onAnswer('RESOLVED')}
           />
-        ) : null}
-        <Button
-          label={t('parents.help.resolved')}
-          disabled={pending}
-          onPress={() => onAnswer('RESOLVED')}
-        />
-      </div>
-    </article>
+        </div>
+      </article>
+    </Surface>
   );
 }

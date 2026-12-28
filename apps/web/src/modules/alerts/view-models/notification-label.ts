@@ -15,3 +15,8 @@ export function notificationLabel(kind: string): string {
 export function isOtherNotice(notification: NotificationItem): boolean {
   return notification.kind !== 'HELP_REQUESTED';
 }
+
+/** Digest notices read as information; the rest of the family's notices as plain good news. */
+export function noticeTone(kind: string): 'sky' | 'mint' {
+  return kind === 'DAILY_DIGEST' ? 'sky' : 'mint';
+}

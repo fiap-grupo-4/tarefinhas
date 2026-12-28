@@ -1,7 +1,7 @@
 'use client';
 
 import { t } from '@app/i18n';
-import { Heading, Select, Surface } from '@app/ui-web';
+import { Heading, SegmentedControl, Surface } from '@app/ui-web';
 import { sharedStyles } from '@/shared';
 import { digestHourOptions, digestTimeOf, selectValueOf } from '../view-models/digest-hours';
 import { useDigestTime, useSetDigestTime } from '../view-models/use-alerts';
@@ -17,11 +17,10 @@ export function DigestCard() {
         <Heading level={2}>{t('parents.alerts.digestTitle')}</Heading>
         <p className={sharedStyles.muted}>{t('parents.alerts.digestDesc')}</p>
         {digest.data === undefined ? null : (
-          <Select
+          <SegmentedControl
             label={t('parents.alerts.digestTime')}
             options={digestHourOptions(savedHour)}
             value={selectValueOf(savedHour)}
-            disabled={save.isPending}
             onValueChange={(value) => save.mutate(digestTimeOf(value))}
           />
         )}

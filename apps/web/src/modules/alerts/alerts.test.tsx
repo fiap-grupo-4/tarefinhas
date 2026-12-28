@@ -78,25 +78,23 @@ describe('daily digest time', () => {
     sample.backend.digestTimes.set(sample.backend.guardianId, '09:00');
     renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
 
-    const select = await screen.findByRole('combobox', { name: t('parents.alerts.digestTime') });
-    const labels = within(select)
-      .getAllByRole('option')
+    const group = await screen.findByRole('radiogroup', { name: t('parents.alerts.digestTime') });
+    const labels = within(group)
+      .getAllByRole('radio')
       .map((option) => option.textContent);
     expect(labels).toEqual(['7h', '9h', '12h', '18h', '20h', t('parents.alerts.digestOff')]);
-    expect((select as HTMLSelectElement).value).toBe('09:00');
+    expect(screen.getByRole('radio', { name: '9h', checked: true })).toBeTruthy();
   });
 
   it('saves the hour the guardian picks, and none turns the digest off', async () => {
     const sample = guardianBackend();
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
-    const select = await screen.findByRole('combobox', { name: t('parents.alerts.digestTime') });
-
-    await view.user.selectOptions(select, '18:00');
+    await view.user.click(await screen.findByRole('radio', { name: '18h' }));
     await waitFor(() =>
       expect(sample.backend.digestTimes.get(sample.backend.guardianId)).toBe('18:00'),
     );
 
-    await view.user.selectOptions(select, 'off');
+    await view.user.click(screen.getByRole('radio', { name: t('parents.alerts.digestOff') }));
     await waitFor(() =>
       expect(sample.backend.digestTimes.get(sample.backend.guardianId)).toBeNull(),
     );

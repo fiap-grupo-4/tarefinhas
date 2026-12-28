@@ -1,7 +1,7 @@
 'use client';
 
 import { t } from '@app/i18n';
-import { Heading, Select, Surface } from '@app/ui-web';
+import { Heading, SegmentedControl, Surface } from '@app/ui-web';
 import { Loading, Page, QueryState, sharedStyles, useLeaveGuard, useSession } from '@/shared';
 import { useState } from 'react';
 import { AccountSection } from '../components/account-section';
@@ -32,7 +32,7 @@ export function SettingsScreen() {
         <div className={sharedStyles.stack}>
           <Heading level={2}>{t('parents.settings.profilePrefs')}</Heading>
           <p className={sharedStyles.muted}>{t('parents.settings.prefsDesc')}</p>
-          <Select
+          <SegmentedControl
             label={t('parents.settings.profile')}
             options={options.map((option) => ({ value: option.key, label: option.label }))}
             value={current.key}

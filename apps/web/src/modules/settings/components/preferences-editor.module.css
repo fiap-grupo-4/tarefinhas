@@ -1,0 +1,21 @@
+/* Two columns from 60rem: the form on the left, the preview beside it. One column below. */
+.editor {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.preview {
+  position: static;
+}
+
+@media (min-width: 60rem) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  }
+
+  .preview {
+    position: sticky;
+    top: var(--space-5);
+  }
+}

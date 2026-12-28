@@ -8,7 +8,6 @@ import { OwnPreferencesSync, SettingsScreen } from '.';
 
 const button = (name: string) => screen.getByRole('button', { name });
 const radio = (name: string) => screen.getByRole('radio', { name });
-const profileSelect = () => screen.findByRole('combobox', { name: t('parents.settings.profile') });
 const htmlAttribute = (name: string) => document.documentElement.getAttribute(name);
 
 /** The family shell mounts the guardian's own sync next to every screen; the tests do the same. */
@@ -24,10 +23,8 @@ function setup() {
   return { ...view, sample };
 }
 
-async function chooseProfile(user: UserEvent, childId: string, name: string) {
-  const select = await profileSelect();
-  await screen.findByRole('option', { name });
-  await user.selectOptions(select, childId);
+async function chooseProfile(user: UserEvent, name: string) {
+  await user.click(await screen.findByRole('radio', { name }));
 }
 
 describe('preferences of each profile', () => {
@@ -51,7 +48,7 @@ describe('preferences of each profile', () => {
 
   it("keeps a child's saved profile off the guardian's own app", async () => {
     const { user, sample } = setup();
-    await chooseProfile(user, `CHILD:${sample.children.lia}`, 'Lia');
+    await chooseProfile(user, 'Lia');
     await screen.findByRole('radiogroup', { name: t('parents.settings.contrast') });
 
     await user.click(radio(t('parents.settings.contrastHigh')));
@@ -89,7 +86,7 @@ describe('leaving with unsaved changes', () => {
   it('asks before switching profile and discards the draft when told to', async () => {
     const { user, sample } = setup();
     await user.click(await screen.findByRole('radio', { name: '150%' }));
-    await chooseProfile(user, `CHILD:${sample.children.lia}`, 'Lia');
+    await chooseProfile(user, 'Lia');
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(t('parents.settings.leaveTitle'))).toBeTruthy();
@@ -97,16 +94,14 @@ describe('leaving with unsaved changes', () => {
       within(dialog).getByRole('button', { name: t('parents.settings.keepEditing') }),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(((await profileSelect()) as HTMLSelectElement).value).toBe(
-      `GUARDIAN:${sample.backend.guardianId}`,
-    );
+    expect(
+      screen.getByRole('radio', { name: t('parents.settings.profileOwn'), checked: true }),
+    ).toBeTruthy();
 
-    await chooseProfile(user, `CHILD:${sample.children.lia}`, 'Lia');
+    await chooseProfile(user, 'Lia');
     const leaving = await screen.findByRole('dialog');
     await user.click(within(leaving).getByRole('button', { name: t('parents.settings.discard') }));
-    expect(((await profileSelect()) as HTMLSelectElement).value).toBe(
-      `CHILD:${sample.children.lia}`,
-    );
+    expect(screen.getByRole('radio', { name: 'Lia', checked: true })).toBeTruthy();
     expect(sample.backend.preferences.get(`GUARDIAN:${sample.backend.guardianId}`)).toBeUndefined();
   });
 

@@ -99,7 +99,12 @@ export interface UpdateTaskInput {
   changes: Partial<TaskInput>;
   childIds?: string[];
   /** Aborting it before the save stops the save; once the save is sent, it is not undone. */
-  signal?: AbortSignal | undefined;
+  signal?: CancelSignal | undefined;
+}
+
+/** Any abort signal fits: the application layer does not depend on the DOM types. */
+export interface CancelSignal {
+  readonly aborted: boolean;
 }
 
 // The caller left: the save it asked for must not be sent after the read answers.
@@ -132,7 +137,7 @@ export class ArchiveTask implements UseCase<{ taskId: string }, SavedTask> {
     private readonly deps: { tasks: TaskRepository; commands: OccurrenceCommandGateway },
   ) {}
 
-  async execute(input: { taskId: string; signal?: AbortSignal | undefined }) {
+  async execute(input: { taskId: string; signal?: CancelSignal | undefined }) {
     const found = await this.deps.tasks.get(input.taskId);
     if (!found.success) return found;
     if (!found.data) return fail(appError('NOT_FOUND', 'Task not found'));

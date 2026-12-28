@@ -552,7 +552,12 @@
     "deleteAction": "Excluir família",
     "deletePinMissing": "Digite o PIN do responsável.",
     "deleteWrongPin": "Esse PIN não confere.",
-    "deleteWord": "EXCLUIR"
+    "deleteWord": "EXCLUIR",
+    "previewLabel": "Pré-visualização",
+    "previewGuardianTitle": "Pré-visualização: Painel da semana",
+    "previewTask": "Arrumar a mochila",
+    "previewTaskMeta": "3 etapas · 10 min · 5 pontos",
+    "previewGuardianCard": "3 tarefas para confirmar"
   },
   "help": {
     "title": "Pedido de ajuda",

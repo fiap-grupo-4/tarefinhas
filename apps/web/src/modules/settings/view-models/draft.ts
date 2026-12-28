@@ -23,19 +23,16 @@ export function quietHoursError(quiet: QuietHours | null): string | undefined {
   return quiet && quiet.start === quiet.end ? t('parents.settings.quietSame') : undefined;
 }
 
-export function isSamePreferences(left: Preferences, right: Preferences): boolean {
-  const quiet = (value: QuietHours | null) => (value ? `${value.start}-${value.end}` : 'off');
-  return (
-    left.theme === right.theme &&
-    left.contrast === right.contrast &&
-    left.fontFamily === right.fontFamily &&
-    left.fontLevel === right.fontLevel &&
-    left.complexity === right.complexity &&
-    left.reducedMotion === right.reducedMotion &&
-    left.sounds === right.sounds &&
-    left.readAloud === right.readAloud &&
-    left.hideClock === right.hideClock &&
-    left.defaultSupport === right.defaultSupport &&
-    quiet(left.quietHours) === quiet(right.quietHours)
-  );
+function sameValue(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+/** The fields the guardian really changed: a value equal to the saved one is not a change. */
+export function changedFields(
+  changes: Partial<Preferences>,
+  saved: Preferences,
+): Partial<Preferences> {
+  return Object.fromEntries(
+    Object.entries(changes).filter(([field, value]) => !sameValue(value, saved[field as keyof Preferences])),
+  ) as Partial<Preferences>;
 }

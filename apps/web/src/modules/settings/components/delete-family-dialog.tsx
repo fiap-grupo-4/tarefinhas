@@ -2,21 +2,29 @@
 
 import { t } from '@app/i18n';
 import { Banner, Dialog, TextField } from '@app/ui-web';
-import { failureCode, errorMessage, sharedStyles } from '@/shared';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { errorMessage, failureCode, sharedStyles } from '@/shared';
 import { useDeleteFamily } from '../view-models/use-account';
 
 const pinPattern = /^\d{4}$/;
 
-/** Irreversible: needs the PIN and the typed word before the family is deleted. */
-export function DeleteFamilyDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/**
+ * Mounted only while open: closing unmounts it, so the PIN and the word never survive a cancel.
+ * Irreversible: needs the PIN and the typed word before the family is deleted.
+ */
+export function DeleteFamilyPrompt({ onClose }: { onClose: () => void }) {
   const [pin, setPin] = useState('');
   const [word, setWord] = useState('');
   const [pinMessage, setPinMessage] = useState<string>();
+  const pinField = useRef<HTMLDivElement>(null);
   const remove = useDeleteFamily();
   const confirmed = word.trim() === t('parents.settings.deleteWord');
   const rejectedPin = failureCode(remove.error) === 'INVALID_PIN';
   const pinError = pinMessage ?? (rejectedPin ? t('parents.settings.deleteWrongPin') : undefined);
+
+  useEffect(() => {
+    if (pinError) pinField.current?.querySelector('input')?.focus();
+  }, [pinError]);
 
   function submit() {
     if (!pinPattern.test(pin)) {
@@ -29,16 +37,12 @@ export function DeleteFamilyDialog({ open, onClose }: { open: boolean; onClose: 
 
   return (
     <Dialog
-      open={open}
+      open
       title={t('parents.settings.deleteFamily')}
       description={t('parents.settings.deleteWarning')}
       onClose={onClose}
       closeLabel={t('common.actions.close')}
-      secondaryAction={{
-        label: t('common.actions.cancel'),
-        variant: 'secondary',
-        onPress: onClose,
-      }}
+      secondaryAction={{ label: t('common.actions.cancel'), variant: 'secondary', onPress: onClose }}
       primaryAction={{
         label: t('parents.settings.deleteAction'),
         disabled: !confirmed || remove.isPending,
@@ -46,14 +50,17 @@ export function DeleteFamilyDialog({ open, onClose }: { open: boolean; onClose: 
       }}
     >
       <div className={sharedStyles.stack}>
-        <TextField
-          label={t('parents.settings.deletePin')}
-          value={pin}
-          keyboardType="numeric"
-          autoComplete="off"
-          onChangeText={setPin}
-          {...(pinError ? { error: pinError } : {})}
-        />
+        <div ref={pinField}>
+          <TextField
+            label={t('parents.settings.deletePin')}
+            value={pin}
+            keyboardType="numeric"
+            secureTextEntry
+            autoComplete="off"
+            onChangeText={setPin}
+            {...(pinError ? { error: pinError } : {})}
+          />
+        </div>
         <TextField
           label={t('parents.settings.deleteConfirmLabel')}
           value={word}

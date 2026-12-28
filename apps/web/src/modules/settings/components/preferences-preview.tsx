@@ -1,12 +1,16 @@
 'use client';
 
+import { useTheme } from '@/composition/theme-provider';
 import type { Preferences } from '@app/domain';
 import { t } from '@app/i18n';
+import { fontLevelScales, resolveTheme, type Area } from '@app/tokens';
 import { Button, Heading, Surface } from '@app/ui-web';
-import { resolveTheme, type Area } from '@app/tokens';
 import { sharedStyles } from '@/shared';
 
-/** Paints the draft inside its own box, so the rest of the app keeps the saved look. */
+/**
+ * Draws the draft in its own box. Tokens are rem based on the root, so the draft's font level is
+ * applied as a zoom relative to the app's own level: the preview is the same size at any app level.
+ */
 export function PreferencesPreview({
   name,
   area,
@@ -16,21 +20,45 @@ export function PreferencesPreview({
   area: Area;
   preferences: Preferences;
 }) {
+  const appLevel = useTheme().theme.typography.levelScale;
   const { attributes } = resolveTheme(preferences, {}, area);
+  const { 'data-font-level': _ownLevel, ...look } = attributes;
+  const zoom = fontLevelScales[preferences.fontLevel] / appLevel;
+  const isChild = area === 'child';
+
   return (
     <section
-      aria-label={t('parents.settings.previewTitle', { name })}
+      aria-label={t('parents.settings.previewLabel')}
       data-testid="settings-preview"
       inert
-      {...attributes}
+      style={{ zoom }}
+      {...look}
     >
       <Surface padding={5}>
         <div className={sharedStyles.stack}>
-          <Heading level={2}>{t('parents.settings.previewTitle', { name })}</Heading>
-          <p>{t('parents.settings.previewSample', { name })}</p>
-          <div>
-            <Button label={t('parents.settings.previewAction')} onPress={() => {}} />
-          </div>
+          <Heading level={2}>
+            {isChild
+              ? t('parents.settings.previewTitle', { name })
+              : t('parents.settings.previewGuardianTitle')}
+          </Heading>
+          {isChild ? (
+            <>
+              <p>{t('parents.settings.previewSample', { name })}</p>
+              <Surface tone="mint" padding={4}>
+                <div className={sharedStyles.stack}>
+                  <p>{t('parents.settings.previewTask')}</p>
+                  <p className={sharedStyles.muted}>{t('parents.settings.previewTaskMeta')}</p>
+                  <div>
+                    <Button label={t('parents.settings.previewAction')} onPress={() => {}} />
+                  </div>
+                </div>
+              </Surface>
+            </>
+          ) : (
+            <Surface tone="vanilla" padding={4}>
+              <p>{t('parents.settings.previewGuardianCard')}</p>
+            </Surface>
+          )}
           <p className={sharedStyles.muted}>{t('parents.settings.previewNote')}</p>
         </div>
       </Surface>

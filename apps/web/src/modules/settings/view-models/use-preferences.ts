@@ -17,7 +17,7 @@ export function usePreferences(profile: ProfileRef) {
 }
 
 /** Saves the whole preference object: the API replaces every field, so a partial one would drop the rest. */
-export function useSavePreferences(profile: ProfileRef) {
+export function useSavePreferences(profile: ProfileRef, onSaved: () => void) {
   const useCases = useUseCases();
   const queryClient = useQueryClient();
   const { show } = useToast();
@@ -28,6 +28,7 @@ export function useSavePreferences(profile: ProfileRef) {
       onSuccess: (saved) => {
         queryClient.setQueryData(preferencesKey(profile), saved);
         show(t('parents.settings.saved'));
+        onSaved();
       },
     },
   );

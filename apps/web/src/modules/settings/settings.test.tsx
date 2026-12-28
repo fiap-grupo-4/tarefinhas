@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { t } from '@app/i18n';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import type { UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { OwnPreferencesSync, SettingsScreen } from '.';
+import { useFamilyRealtime } from '@/shared';
 
 const button = (name: string) => screen.getByRole('button', { name });
 const radio = (name: string) => screen.getByRole('radio', { name });
@@ -33,7 +35,7 @@ describe('preferences of each profile', () => {
     await screen.findByRole('radiogroup', { name: t('parents.settings.fontLevel') });
 
     await user.click(radio('130%'));
-    expect(screen.getByTestId('settings-preview').getAttribute('data-font-level')).toBe('3');
+    expect(screen.getByTestId('settings-preview').getAttribute('style')).toContain('zoom: 1.3');
     expect(htmlAttribute('data-font-level')).toBe('1');
     expect(sample.backend.preferences.get(`GUARDIAN:${sample.backend.guardianId}`)).toBeUndefined();
 
@@ -195,4 +197,157 @@ it('passes axe on the screen', async () => {
   const view = setup();
   await screen.findByRole('radiogroup', { name: t('parents.settings.fontLevel') });
   await expectNoAxeViolations(view.container);
+});
+
+describe('deleting the family, again', () => {
+  it('forgets the PIN and the word on cancel: reopening shows an empty, disabled form', async () => {
+    const { user } = setup();
+    await user.click(await screen.findByRole('button', { name: t('parents.settings.deleteFamily') }));
+    let dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(t('parents.settings.deletePin')), '1234');
+    await user.type(within(dialog).getByLabelText(t('parents.settings.deleteConfirmLabel')), 'EXCLUIR');
+    await user.click(within(dialog).getByRole('button', { name: t('common.actions.cancel') }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: t('parents.settings.deleteFamily') }));
+    dialog = await screen.findByRole('dialog');
+    expect((within(dialog).getByLabelText(t('parents.settings.deletePin')) as HTMLInputElement).value).toBe('');
+    expect((within(dialog).getByLabelText(t('parents.settings.deleteConfirmLabel')) as HTMLInputElement).value).toBe('');
+    expect((within(dialog).getByRole('button', { name: t('parents.settings.deleteAction') }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('hides the PIN as it is typed', async () => {
+    const { user } = setup();
+    await user.click(await screen.findByRole('button', { name: t('parents.settings.deleteFamily') }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText(t('parents.settings.deletePin')).getAttribute('type')).toBe('password');
+  });
+
+  it('moves the focus to the PIN field when the PIN is refused', async () => {
+    const { user } = setup();
+    await user.click(await screen.findByRole('button', { name: t('parents.settings.deleteFamily') }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(t('parents.settings.deletePin')), '0000');
+    await user.type(within(dialog).getByLabelText(t('parents.settings.deleteConfirmLabel')), 'EXCLUIR');
+    await user.click(within(dialog).getByRole('button', { name: t('parents.settings.deleteAction') }));
+    await within(dialog).findByText(t('parents.settings.deleteWrongPin'));
+    expect(document.activeElement).toBe(within(dialog).getByLabelText(t('parents.settings.deletePin')));
+  });
+});
+
+const darkSaved = {
+  theme: 'dark' as const,
+  contrast: 'standard' as const,
+  fontFamily: 'default' as const,
+  fontLevel: 2 as const,
+  complexity: 'standard' as const,
+  reducedMotion: false,
+  sounds: true,
+  readAloud: false,
+  hideClock: false,
+  defaultSupport: 'FULL' as const,
+  quietHours: null,
+};
+
+describe('the look follows the signed-in guardian', () => {
+  it('shows the defaults for a guardian without saved preferences, not the previous look', async () => {
+    const { backend } = guardianBackend();
+    backend.preferences.set(`GUARDIAN:${backend.guardianId}`, darkSaved);
+    function Switching() {
+      const [guardianId, setGuardianId] = useState(backend.guardianId);
+      return (
+        <>
+          <button onClick={() => setGuardianId('00000000-0000-4000-8000-0000000000ff')}>trocar</button>
+          <OwnPreferencesSync guardianId={guardianId} />
+        </>
+      );
+    }
+    const view = renderApp(<Switching />, { backend });
+    await waitFor(() => expect(htmlAttribute('data-theme')).toBe('dark'));
+    await view.user.click(screen.getByRole('button', { name: 'trocar' }));
+    await waitFor(() => expect(htmlAttribute('data-theme')).toBe('light'));
+    expect(htmlAttribute('data-font-level')).toBe('1');
+  });
+
+  it('leaves reduced motion to the system when the guardian never chose it', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('reduce'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const { backend } = guardianBackend();
+      backend.preferences.set(`GUARDIAN:${backend.guardianId}`, darkSaved);
+      renderApp(<OwnPreferencesSync guardianId={backend.guardianId} />, { backend });
+      await waitFor(() => expect(htmlAttribute('data-theme')).toBe('dark'));
+      expect(htmlAttribute('data-motion')).toBe('reduced');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+});
+
+function emitFamilyEvent(backend: ReturnType<typeof guardianBackend>['backend'], topic: string) {
+  for (const listener of backend.listeners) listener({ topic, type: 'UPDATE' } as never);
+}
+
+function RealtimeFor({ familyId }: { familyId: string }) {
+  useFamilyRealtime(familyId);
+  return null;
+}
+
+describe('a change from another device', () => {
+  it('reaches the form without counting as an unsaved change', async () => {
+    const sample = guardianBackend();
+    const { backend } = sample;
+    renderApp(
+      <>
+        <RealtimeFor familyId={backend.familyId} />
+        <SettingsScreen />
+      </>,
+      { backend, path: '/configuracoes' },
+    );
+    await screen.findByRole('radio', { name: '100%', checked: true });
+    backend.preferences.set(`GUARDIAN:${backend.guardianId}`, { ...darkSaved, fontLevel: 3 });
+    emitFamilyEvent(backend, 'preferences');
+    expect(await screen.findByRole('radio', { name: '130%', checked: true })).toBeTruthy();
+    expect((screen.getByRole('button', { name: t('parents.settings.save') }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('keeps the guardian edits and saves them on top of the new values', async () => {
+    const sample = guardianBackend();
+    const { backend } = sample;
+    const view = renderApp(
+      <>
+        <RealtimeFor familyId={backend.familyId} />
+        <SettingsScreen />
+      </>,
+      { backend, path: '/configuracoes' },
+    );
+    await view.user.click(await screen.findByRole('radio', { name: '150%' }));
+    backend.preferences.set(`GUARDIAN:${backend.guardianId}`, { ...darkSaved, sounds: false });
+    emitFamilyEvent(backend, 'preferences');
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Escuro', checked: true })).toBeTruthy());
+    expect(screen.getByRole('radio', { name: '150%', checked: true })).toBeTruthy();
+
+    await view.user.click(screen.getByRole('button', { name: t('parents.settings.save') }));
+    await waitFor(() =>
+      expect(backend.preferences.get(`GUARDIAN:${backend.guardianId}`)).toMatchObject({
+        theme: 'dark',
+        fontLevel: 4,
+        sounds: false,
+      }),
+    );
+  });
+});
+
+describe('the preview', () => {
+  it('draws the draft at its own level, not at the level of the app', async () => {
+    const { user } = setup();
+    await user.click(await screen.findByRole('radio', { name: '130%' }));
+    expect(screen.getByTestId('settings-preview').getAttribute('style')).toContain('zoom: 1.3');
+    expect(screen.getByTestId('settings-preview').getAttribute('data-font-level')).toBeNull();
+  });
 });

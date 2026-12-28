@@ -9,14 +9,14 @@ import { visualPreferences } from '../view-models/visual-preferences';
 /** Paints the signed-in guardian's saved look on the app, on any device and after every reload. */
 export function OwnPreferencesSync({ guardianId }: { guardianId: string }) {
   const saved = usePreferences(guardianProfile(guardianId)).data;
-  const { updatePreferences } = useTheme();
+  const { replacePreferences } = useTheme();
   const applied = useRef<unknown>(undefined);
 
   useEffect(() => {
     if (!saved || applied.current === saved) return;
     applied.current = saved;
-    updatePreferences(visualPreferences(saved));
-  }, [saved, updatePreferences]);
+    replacePreferences(visualPreferences(saved));
+  }, [saved, replacePreferences]);
 
   return null;
 }

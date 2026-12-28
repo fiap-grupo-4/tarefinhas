@@ -4,7 +4,7 @@ import { t } from '@app/i18n';
 import { Button, Heading, Surface } from '@app/ui-web';
 import { useState } from 'react';
 import { sharedStyles } from '@/shared';
-import { DeleteFamilyDialog } from './delete-family-dialog';
+import { DeleteFamilyPrompt } from './delete-family-dialog';
 
 export function AccountSection() {
   const [deleting, setDeleting] = useState(false);
@@ -20,7 +20,7 @@ export function AccountSection() {
           />
         </div>
       </div>
-      <DeleteFamilyDialog open={deleting} onClose={() => setDeleting(false)} />
+      {deleting ? <DeleteFamilyPrompt onClose={() => setDeleting(false)} /> : null}
     </Surface>
   );
 }

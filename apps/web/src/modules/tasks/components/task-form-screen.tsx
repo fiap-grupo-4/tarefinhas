@@ -115,6 +115,9 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
     : emptyTaskForm({ categoryId: categories.data?.[0]?.id ?? '' });
 
   function finish(outcome: SaveTaskOutcome) {
+    // A save says what its sync left undone, so an earlier retry's notice cannot outlive it.
+    setOccurrencesPending(outcome.pending.includes('occurrences'));
+    setOccurrencesGenerated(false);
     if (outcome.pending.length === 0) {
       toast.show(t('parents.tasks.saved'));
       router.push(backTo);

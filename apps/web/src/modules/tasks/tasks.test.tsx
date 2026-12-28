@@ -3,9 +3,16 @@ import { appError } from '@app/application';
 import { fail } from '@app/domain';
 import { t } from '@app/i18n';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { useSearchParams } from 'next/navigation';
 import { describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { EditTaskScreen, NewTaskScreen, TasksScreen } from '.';
+
+/** The edit page as Next renders it: one screen instance that reads the query on every navigation. */
+function EditPage({ taskId }: { taskId: string }) {
+  const pendencies = useSearchParams().get('pendencias') ?? undefined;
+  return <EditTaskScreen taskId={taskId} pendencies={pendencies} />;
+}
 
 // The label may carry the required mark, so only its start is matched.
 const nameField = () =>
@@ -519,7 +526,7 @@ describe('retries and stored versions', () => {
     vi.spyOn(backend.commands, 'syncTaskOccurrences').mockResolvedValueOnce(
       fail(appError('REMOTE_ERROR', 'down')),
     );
-    const view = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
+    const view = renderApp(<EditPage taskId={tasks.homework} />, {
       backend,
       path: `/tarefas/${tasks.homework}`,
     });
@@ -527,6 +534,7 @@ describe('retries and stored versions', () => {
     await view.user.clear(title);
     await view.user.type(title, 'Primeira');
     await view.user.click(await saveButton());
+    expect(await screen.findByText(t('parents.tasks.pendingSync'))).toBeTruthy();
     await waitFor(() => expect(view.router.url.searchParams.get('pendencias')).toBe('occurrences'));
 
     await view.user.clear(await nameField());
@@ -535,6 +543,54 @@ describe('retries and stored versions', () => {
 
     await waitFor(() => expect(backend.tasks.get(tasks.homework)?.task.title).toBe('Segunda'));
     expect(screen.queryByText(t('parents.tasks.conflictHint'))).toBeNull();
+  });
+
+  it('keeps each notice true through a failed sync, a retry and a failed sync again', async () => {
+    const { backend, tasks } = guardianBackend();
+    const sync = vi.spyOn(backend.commands, 'syncTaskOccurrences');
+    sync.mockResolvedValueOnce(fail(appError('REMOTE_ERROR', 'down')));
+    const view = renderApp(<EditPage taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    await view.user.clear(await nameField());
+    await view.user.type(await nameField(), 'Primeira');
+    await view.user.click(await saveButton());
+    expect(await screen.findByText(t('parents.tasks.pendingSync'))).toBeTruthy();
+
+    await view.user.click(button(t('parents.tasks.retrySync')));
+    expect(await screen.findByText(t('parents.tasks.occurrencesGenerated'))).toBeTruthy();
+    expect(screen.queryByText(t('parents.tasks.pendingSync'))).toBeNull();
+
+    sync.mockResolvedValueOnce(fail(appError('REMOTE_ERROR', 'down')));
+    await view.user.clear(await nameField());
+    await view.user.type(await nameField(), 'Segunda');
+    await view.user.click(await saveButton());
+    expect(await screen.findByText(t('parents.tasks.pendingSync'))).toBeTruthy();
+    expect(screen.queryByText(t('parents.tasks.occurrencesGenerated'))).toBeNull();
+  });
+
+  it('keeps the group notice true after each save that could not form the group', async () => {
+    const { backend, tasks } = guardianBackend();
+    const formGroup = vi.spyOn(backend.choiceGroupRepository, 'create');
+    formGroup.mockResolvedValueOnce(fail(appError('REMOTE_ERROR', 'down')));
+    formGroup.mockResolvedValueOnce(fail(appError('REMOTE_ERROR', 'down')));
+    const view = renderApp(<EditPage taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    await nameField();
+    await view.user.click(radio(t('parents.tasks.choiceGroupShort')));
+    await view.user.type(field(t('parents.tasks.groupTitleLabel')), 'Noite');
+    await view.user.click(button('Arrumar o quarto'));
+    await view.user.click(button('Escovar os dentes'));
+
+    await view.user.click(await saveButton());
+    expect(await screen.findByText(t('parents.tasks.pendingGroup'))).toBeTruthy();
+
+    await view.user.click(await saveButton());
+    expect(await screen.findByText(t('parents.tasks.pendingGroup'))).toBeTruthy();
+    expect(formGroup).toHaveBeenCalledTimes(2);
   });
 
   it('keeps what was typed when the sync fails after reloading, and again when it is retried', async () => {

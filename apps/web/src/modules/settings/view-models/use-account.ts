@@ -12,8 +12,9 @@ export function useDeleteFamily() {
       useCases.account.deleteFamily.execute({ pin, confirmation: true }),
     {
       onSuccess: async () => {
-        await refreshSession();
+        // Leave the family screen before the session is asked again, or the gate sends it back here.
         router.replace('/entrar');
+        await refreshSession();
       },
     },
   );

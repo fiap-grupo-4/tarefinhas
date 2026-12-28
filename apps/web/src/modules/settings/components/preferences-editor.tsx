@@ -46,29 +46,31 @@ export function PreferencesEditor({
 
   return (
     <div className={styles.editor}>
+      <div className={styles.form}>
+        <Form onSubmit={submit}>
+          <div ref={fields}>
+            <PreferenceFields draft={draft} quietError={quietError} onChange={change} />
+          </div>
+          {save.error ? <Banner tone="danger" message={errorMessage(save.error)} /> : null}
+          <div className={sharedStyles.actions}>
+            <Button
+              submit
+              label={t('parents.settings.save')}
+              loading={save.isPending}
+              disabled={!dirty}
+            />
+            <Button
+              variant="secondary"
+              label={t('parents.settings.discard')}
+              disabled={!dirty}
+              onPress={() => setDraft(saved)}
+            />
+          </div>
+        </Form>
+      </div>
       <div className={styles.preview}>
         <PreferencesPreview name={name} area={area} preferences={draft} />
       </div>
-      <Form onSubmit={submit}>
-        <div ref={fields}>
-          <PreferenceFields draft={draft} quietError={quietError} onChange={change} />
-        </div>
-        {save.error ? <Banner tone="danger" message={errorMessage(save.error)} /> : null}
-        <div className={sharedStyles.actions}>
-          <Button
-            submit
-            label={t('parents.settings.save')}
-            loading={save.isPending}
-            disabled={!dirty}
-          />
-          <Button
-            variant="secondary"
-            label={t('parents.settings.discard')}
-            disabled={!dirty}
-            onPress={() => setDraft(saved)}
-          />
-        </div>
-      </Form>
     </div>
   );
 }

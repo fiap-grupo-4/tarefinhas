@@ -38,9 +38,12 @@ describe('QueryState, trying again', () => {
   it('keeps the focus on the button when it fails again', async () => {
     const { retry, answer } = await failedScreen();
     expect(document.activeElement).toBe(retry);
+    // Asking again can take long: the screen says so while the button stays.
+    expect(screen.getByRole('status').textContent).toBe(t('common.states.loading'));
     answer(offline());
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(document.activeElement).toBe(retry);
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('moves the focus to the heading when it works', async () => {

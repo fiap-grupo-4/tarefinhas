@@ -33,6 +33,7 @@ interface QueryLike<T> {
   isError: boolean;
   /** How many times it has failed: tells a new query from one being asked again. */
   errorUpdateCount: number;
+  isFetching: boolean;
   refetch(): unknown;
 }
 
@@ -69,7 +70,14 @@ export function QueryState<T>({
     return query.refetch();
   }
 
-  if (failed) return <Failure cause={query.error ?? lastError} onRetry={retry} />;
+  if (failed) {
+    return (
+      <>
+        <Failure cause={query.error ?? lastError} onRetry={retry} />
+        {query.isFetching ? <Loading /> : null}
+      </>
+    );
+  }
   if (query.data === undefined) return <Loading />;
   return isEmpty?.(query.data) ? empty : children(query.data);
 }

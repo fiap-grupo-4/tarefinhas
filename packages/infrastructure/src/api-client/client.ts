@@ -46,21 +46,29 @@ export function apiError(error: unknown, status?: number): AppError {
   return appError('REMOTE_ERROR', 'Request failed');
 }
 
-export async function apiCall<T>(
-  call: Promise<{ data?: T; error?: unknown; response: Response }>,
+type ApiCall<T> = Promise<{ data?: T; error?: unknown; response: Response }>;
+
+async function settle<T>(
+  call: ApiCall<T>,
+  { allowNoBody }: { allowNoBody: boolean },
 ): Promise<AppResult<T>> {
   try {
     const { data, error, response } = await call;
-    if (error !== undefined || data === undefined) return fail(apiError(error, response.status));
-    return ok(data);
+    if (!response.ok || error !== undefined || (data === undefined && !allowNoBody)) {
+      return fail(apiError(error, response.status));
+    }
+    return ok(data as T);
   } catch (cause) {
     return fail(appError('NETWORK_ERROR', 'Could not reach the server', { cause: String(cause) }));
   }
 }
 
-export async function apiCallVoid(
-  call: Promise<{ data?: unknown; error?: unknown; response: Response }>,
-): Promise<AppResult<void>> {
-  const result = await apiCall(call);
+export function apiCall<T>(call: ApiCall<T>): Promise<AppResult<T>> {
+  return settle(call, { allowNoBody: false });
+}
+
+/** For endpoints that answer without a body (204). */
+export async function apiCallVoid(call: ApiCall<unknown>): Promise<AppResult<void>> {
+  const result = await settle(call, { allowNoBody: true });
   return result.success ? ok(undefined) : result;
 }

@@ -41,8 +41,11 @@ export interface TaskFormValues {
   confirmationLevel: ConfirmationLevel;
   points: number;
   choice: ChoiceKind;
-  /** Stored separately from `choice`: a task in a group can also be free order. */
-  freeOrder: boolean;
+  /**
+   * The flag the task had when it was loaded. Only a group keeps it: the choice control never
+   * writes it, so moving the selection with the arrow keys cannot change it on the way.
+   */
+  freeOrderSaved: boolean;
   groupTitle: string;
   groupMemberIds: string[];
 }
@@ -107,7 +110,7 @@ export function emptyTaskForm({ categoryId }: { categoryId: string }): TaskFormV
     confirmationLevel: 'TRUST',
     points: 5,
     choice: 'NONE',
-    freeOrder: false,
+    freeOrderSaved: false,
     groupTitle: '',
     groupMemberIds: [],
   };
@@ -136,7 +139,7 @@ export function taskFormFromTask(task: Task, childIds: string[]): TaskFormValues
     confirmationLevel: task.confirmationLevel,
     points: task.points,
     choice: task.choiceGroupId ? 'GROUP' : task.freeOrder ? 'FREE_ORDER' : 'NONE',
-    freeOrder: task.freeOrder,
+    freeOrderSaved: task.freeOrder,
     groupTitle: '',
     groupMemberIds: [],
   };
@@ -205,7 +208,7 @@ export function toTaskInput(form: TaskFormValues): { input: TaskInput; childIds:
     timerMinutes: form.timerMinutes ? Number(form.timerMinutes) : undefined,
     confirmationLevel: form.confirmationLevel,
     points: pointsFrom(form.points),
-    freeOrder: form.freeOrder,
+    freeOrder: form.choice === 'FREE_ORDER' || (form.choice === 'GROUP' && form.freeOrderSaved),
     steps: form.steps.map((step, index) => ({
       id: step.id,
       position: index + 1,

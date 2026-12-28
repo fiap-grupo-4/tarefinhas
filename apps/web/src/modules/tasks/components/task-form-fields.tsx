@@ -247,13 +247,7 @@ export function ConfirmationFields({
         options={choiceOptions}
         value={values.choice}
         disabled={groupLocked}
-        onValueChange={(choice) =>
-          onChange({
-            choice,
-            // Picking "Ordem livre" sets it; picking "Nenhuma" clears it; a group keeps what the task had.
-            freeOrder: choice === 'FREE_ORDER' || (choice === 'GROUP' && values.freeOrder),
-          })
-        }
+        onValueChange={(choice) => onChange({ choice })}
       />
       {values.choice === 'GROUP' && groupLocked ? (
         <p className={sharedStyles.muted}>{t('parents.tasks.groupAlreadyPart')}</p>

@@ -191,12 +191,23 @@ describe('task form to task input', () => {
     ]);
   });
 
-  it('sends the stored free order flag, whatever the group choice says', () => {
-    expect(toTaskInput(filled({ choice: 'FREE_ORDER', freeOrder: true })).input.freeOrder).toBe(
+  it('sends free order for a free-order choice and keeps the saved flag for a group', () => {
+    expect(toTaskInput(filled({ choice: 'FREE_ORDER' })).input.freeOrder).toBe(true);
+    expect(toTaskInput(filled({ choice: 'GROUP', freeOrderSaved: false })).input.freeOrder).toBe(
+      false,
+    );
+    expect(toTaskInput(filled({ choice: 'GROUP', freeOrderSaved: true })).input.freeOrder).toBe(
       true,
     );
-    expect(toTaskInput(filled({ choice: 'GROUP', freeOrder: false })).input.freeOrder).toBe(false);
-    expect(toTaskInput(filled({ choice: 'GROUP', freeOrder: true })).input.freeOrder).toBe(true);
+    expect(toTaskInput(filled({ choice: 'NONE', freeOrderSaved: true })).input.freeOrder).toBe(
+      false,
+    );
+  });
+
+  it('does not let a pass through free order change a group task saved without it', () => {
+    const groupTask = filled({ choice: 'GROUP', freeOrderSaved: false });
+    const passed = { ...groupTask, choice: 'FREE_ORDER' as const };
+    expect(toTaskInput({ ...passed, choice: 'GROUP' }).input.freeOrder).toBe(false);
   });
 
   it('asks for a group only when the choice is a group that is not locked', () => {
@@ -288,6 +299,6 @@ describe('editing keeps what the form does not show', () => {
 
   it('drops free order only when the guardian picks another choice', () => {
     const form = taskFormFromTask(task, ['child-1']);
-    expect(toTaskInput({ ...form, choice: 'NONE', freeOrder: false }).input.freeOrder).toBe(false);
+    expect(toTaskInput({ ...form, choice: 'NONE' }).input.freeOrder).toBe(false);
   });
 });

@@ -132,6 +132,8 @@ export class InMemoryBackend {
   readonly children = new Map<string, Child>();
   readonly tasks = new Map<string, { task: Task; childIds: string[] }>();
   readonly occurrences = new Map<string, Occurrence>();
+  /** When each occurrence was last submitted, as the queue reports it. */
+  readonly submittedAtOf = new Map<string, string>();
   readonly choiceGroups = new Map<string, ChoiceGroup>();
   readonly dailyChoices: DailyChoice[] = [];
   readonly approvals: ApprovalRecord[] = [];
@@ -570,6 +572,7 @@ export class InMemoryBackend {
         ...(path ? { evidencePath: path } : {}),
       };
       this.occurrences.set(occurrenceId, updated);
+      this.submittedAtOf.set(occurrenceId, new Date().toISOString());
       const credit = outcome.data.creditsNow
         ? this.credit(updated, occurrence.status)
         : { pointsCredited: 0, experienceGained: 0 };
@@ -707,6 +710,7 @@ export class InMemoryBackend {
                 ? `memory://${occurrence.evidencePath}`
                 : undefined,
               day: occurrence.day,
+              submittedAt: this.submittedAtOf.get(occurrence.id),
             };
           }),
       ),

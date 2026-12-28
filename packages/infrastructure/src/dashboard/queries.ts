@@ -95,7 +95,9 @@ export class SupabaseWeeklyPanelQuery implements WeeklyPanelQuery {
       .lte('day', to);
     if (error) return fail(remoteError(error));
     return ok(
-      (data ?? []).map((row) => ({ day: row.day, status: row.status as OccurrenceStatus })),
+      (data ?? []).flatMap((row) =>
+        row.day ? [{ day: row.day, status: (row.status ?? 'PENDING') as OccurrenceStatus }] : [],
+      ),
     );
   }
 }

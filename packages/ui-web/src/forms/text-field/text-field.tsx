@@ -19,17 +19,26 @@ export function TextField({
   error,
   helperText,
   required = false,
+  requiredMark,
   accessibilityHint,
   testID,
-}: TextFieldProps) {
+  autoComplete,
+}: TextFieldProps & { autoComplete?: string; requiredMark?: string }) {
   return (
-    <FieldShell label={label} error={error} helperText={helperText} required={required}>
+    <FieldShell
+      label={label}
+      error={error}
+      helperText={helperText}
+      required={required}
+      requiredMark={requiredMark}
+    >
       {({ controlId, describedBy, invalid }) => (
         <input
           id={controlId}
           className={`${styles.control} ${invalid ? styles.invalid : ''}`}
           type={secureTextEntry ? 'password' : typeMap[keyboardType]}
-          inputMode={!secureTextEntry && keyboardType === 'numeric' ? 'numeric' : undefined}
+          inputMode={keyboardType === 'numeric' ? 'numeric' : undefined}
+          autoComplete={autoComplete}
           value={value}
           onChange={(event) => onChangeText(event.target.value)}
           placeholder={placeholder}

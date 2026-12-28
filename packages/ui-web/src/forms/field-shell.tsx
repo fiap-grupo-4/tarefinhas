@@ -14,6 +14,9 @@ interface FieldShellProps {
   error?: string | undefined;
   helperText?: string | undefined;
   required?: boolean;
+  requiredMark?: string | undefined;
+  /** Puts the label after the control, on the same row. */
+  inline?: boolean;
   mode?: 'input' | 'group';
   children: (ids: FieldControlIds) => ReactNode;
 }
@@ -23,6 +26,8 @@ export function FieldShell({
   error,
   helperText,
   required = false,
+  requiredMark = '*',
+  inline = false,
   mode = 'input',
   children,
 }: FieldShellProps) {
@@ -32,26 +37,39 @@ export function FieldShell({
   const helperId = helperText ? `${id}-helper` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [errorId, helperId].filter(Boolean).join(' ') || undefined;
-  const requiredMark = required ? (
+  // Hidden from assistive technology: the control itself is announced as required.
+  const mark = required ? (
     <span aria-hidden="true" className={styles.required}>
-      *
+      {requiredMark === '*' ? requiredMark : ` ${requiredMark}`}
     </span>
   ) : null;
+  const control = children({ controlId, labelId, describedBy, invalid: Boolean(error) });
+  const labelElement =
+    mode === 'input' ? (
+      <label className={styles.label} htmlFor={controlId}>
+        {label}
+        {mark}
+      </label>
+    ) : (
+      <span className={styles.label} id={labelId}>
+        {label}
+        {mark}
+      </span>
+    );
 
   return (
     <div className={styles.field}>
-      {mode === 'input' ? (
-        <label className={styles.label} htmlFor={controlId}>
-          {label}
-          {requiredMark}
-        </label>
+      {inline ? (
+        <div className={styles.inline}>
+          {control}
+          {labelElement}
+        </div>
       ) : (
-        <span className={styles.label} id={labelId}>
-          {label}
-          {requiredMark}
-        </span>
+        <>
+          {labelElement}
+          {control}
+        </>
       )}
-      {children({ controlId, labelId, describedBy, invalid: Boolean(error) })}
       {helperText ? (
         <p id={helperId} className={styles.helper}>
           {helperText}

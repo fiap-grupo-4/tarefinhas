@@ -11,6 +11,11 @@ export const moduleBoundaries = [
     },
   },
   {
+    files: ['src/shared/**/*.{ts,tsx}'],
+    ignores: ['src/shared/**/*.test.{ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: ['@/composition/*'] }] },
+  },
+  {
     files: ['src/modules/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-globals': [
@@ -21,7 +26,15 @@ export const moduleBoundaries = [
         'error',
         {
           paths: [{ name: 'node:fetch', message: 'Use an infrastructure adapter.' }],
-          patterns: ['@supabase/*', '@supabase/**', '@/modules/*/*', '@/modules/*/**'],
+          patterns: [
+            '@supabase/*',
+            '@supabase/**',
+            '@app/infrastructure',
+            '@app/infrastructure/**',
+            '@/composition/container',
+            '@/modules/*/*',
+            '@/modules/*/**',
+          ],
         },
       ],
     },

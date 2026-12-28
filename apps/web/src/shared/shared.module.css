@@ -1,0 +1,186 @@
+.page,
+.stack,
+.form,
+.loading,
+.standalone,
+.narrow,
+.medium,
+.wide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.standalone {
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: var(--space-5) var(--space-3);
+}
+
+.narrow,
+.medium,
+.wide {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.narrow {
+  max-width: 40rem;
+}
+
+.medium {
+  max-width: 47.5rem;
+}
+
+.wide {
+  max-width: 57.5rem;
+}
+
+/* Side by side where there is room, one after the other where there is not. */
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.split > * {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.actions {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.text {
+  margin: 0;
+}
+
+.code {
+  margin: 0;
+  /* Large text must not push the six numbers out of a small screen. */
+  font-size: min(calc(var(--font-size-display) * 1.5), 12vw);
+  font-weight: var(--font-weight-extrabold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  color: var(--color-action-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.link:focus-visible,
+.skip:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.skip {
+  position: absolute;
+  left: -100vw;
+}
+
+.skip:focus {
+  left: var(--space-3);
+  top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-button);
+  background: var(--color-surface-card);
+  color: var(--color-text-default);
+  z-index: 10;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.primaryLink,
+.secondaryLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--color-border-default);
+  border-radius: var(--radius-button);
+  font-weight: var(--font-weight-bold);
+  text-align: center;
+  text-decoration: none;
+}
+
+.primaryLink {
+  border-color: var(--color-action-primary);
+  background: var(--color-action-primary);
+  color: var(--color-action-onPrimary);
+}
+
+.secondaryLink {
+  color: var(--color-text-default);
+}
+
+.primaryLink:focus-visible,
+.secondaryLink:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.notice {
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: var(--space-5) var(--space-3);
+}
+
+/* Only while shown: a display rule would override the hidden attribute. */
+.kept:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}

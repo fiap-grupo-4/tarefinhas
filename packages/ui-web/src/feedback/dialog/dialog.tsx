@@ -119,6 +119,7 @@ export function Dialog({
                 onPress={primaryAction.onPress}
                 variant={primaryAction.variant ?? 'primary'}
                 disabled={primaryAction.disabled ?? false}
+                busy={primaryAction.busy ?? false}
               />
             ) : null}
           </div>

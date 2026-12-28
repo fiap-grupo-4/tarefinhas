@@ -1,3 +1,4 @@
+import type { IconName } from '@app/icons';
 import { useRef } from 'react';
 import type { IconPickerProps } from '@app/ui-contracts';
 import { Icon } from '../../base/icon/icon';
@@ -15,7 +16,8 @@ export function IconPicker({
   required = false,
   accessibilityHint,
   testID,
-}: IconPickerProps) {
+  optionLabels = {},
+}: IconPickerProps & { optionLabels?: Partial<Record<IconName, string>> }) {
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const moveSelection = (index: number, delta: number) => {
@@ -51,7 +53,11 @@ export function IconPicker({
                 }}
                 type="button"
                 role="radio"
-                className={`${styles.option} ${selected ? styles.selected : ''}`}
+                className={
+                  optionLabels[iconName]
+                    ? styles.labelled
+                    : `${styles.option} ${selected ? styles.selected : ''}`
+                }
                 onClick={() => onValueChange(iconName)}
                 onKeyDown={(event) => {
                   if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
@@ -65,10 +71,19 @@ export function IconPicker({
                 }}
                 disabled={disabled}
                 aria-checked={selected}
-                aria-label={iconName}
-                tabIndex={selected ? 0 : -1}
+                aria-label={optionLabels[iconName] ?? iconName}
+                tabIndex={selected || (!options.includes(value!) && index === 0) ? 0 : -1}
               >
-                <Icon name={iconName} size={32} />
+                {optionLabels[iconName] ? (
+                  <>
+                    <span className={`${styles.option} ${selected ? styles.selected : ''}`}>
+                      <Icon name={iconName} size={32} />
+                    </span>
+                    <span>{optionLabels[iconName]}</span>
+                  </>
+                ) : (
+                  <Icon name={iconName} size={32} />
+                )}
               </button>
             );
           })}

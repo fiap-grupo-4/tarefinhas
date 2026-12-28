@@ -63,6 +63,7 @@ export function Dialog({
                   onPress={primaryAction.onPress}
                   variant={primaryAction.variant ?? 'primary'}
                   disabled={primaryAction.disabled ?? false}
+                  loading={primaryAction.busy ?? false}
                 />
               ) : null}
             </View>

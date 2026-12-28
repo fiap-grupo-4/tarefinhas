@@ -34,5 +34,9 @@
     "pointsShort": "pts",
     "minutes": "min",
     "minutesLong": "minutos"
+  },
+  "comingSoon": {
+    "title": "Em construção",
+    "description": "Esta parte ainda está sendo feita."
   }
 }

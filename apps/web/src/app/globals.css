@@ -16,3 +16,15 @@ select,
 textarea {
   font: inherit;
 }
+
+h1,
+h2,
+h3 {
+  overflow-wrap: anywhere;
+}
+
+/* A heading gets the focus after a navigation: the same ring as the controls, for keyboard users. */
+h1:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus-outline);
+  outline-offset: var(--focus-offset);
+}

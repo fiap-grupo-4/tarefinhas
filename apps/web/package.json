@@ -14,19 +14,29 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@app/application": "workspace:*",
+    "@app/domain": "workspace:*",
     "@app/i18n": "workspace:*",
+    "@app/icons": "workspace:*",
+    "@app/infrastructure": "workspace:*",
     "@app/tokens": "workspace:*",
     "@app/ui-web": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
     "next": "^16.0.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@app/config": "workspace:*",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
     "@types/node": "^24.10.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "axe-core": "^4.14.1",
     "eslint": "^9.39.5",
+    "jsdom": "^31.0.1",
     "sass": "^1.108.2",
     "typescript": "~6.0.0",
     "vitest": "^5.1.2"

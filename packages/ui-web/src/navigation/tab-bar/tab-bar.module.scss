@@ -1,8 +1,7 @@
 .tabBar {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding: var(--space-2);
+  gap: var(--space-1);
+  padding: var(--space-1);
   border: var(--border-width) solid var(--color-border-subtle);
   border-radius: var(--radius-card);
   background: var(--color-surface-card);
@@ -12,14 +11,14 @@
 
 .item {
   display: flex;
-  flex: 1 1 6rem;
+  flex: 1 1 0;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
   min-height: var(--touch-min);
   min-width: var(--touch-min);
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-1) 0;
   border: var(--border-width) solid transparent;
   border-radius: var(--radius-button);
   background: transparent;
@@ -59,4 +58,24 @@
   font-weight: var(--font-weight-extrabold);
   line-height: 1.75;
   text-align: center;
+}
+
+/* Large text does not fit five side by side: the items stack in as many rows as they need. */
+:global(:root[data-font-level='3']) .tabBar,
+:global(:root[data-font-level='4']) .tabBar {
+  flex-wrap: wrap;
+}
+
+:global(:root[data-font-level='3']) .item,
+:global(:root[data-font-level='4']) .item {
+  flex-basis: 5rem;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

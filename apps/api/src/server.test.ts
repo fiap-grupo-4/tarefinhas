@@ -192,13 +192,17 @@ describe('API documentation', () => {
   it('hides the documentation in production unless enabled', async () => {
     const context = createTestContext();
     app = await buildServer({
-      env: testEnv({ NODE_ENV: 'production' }),
+      env: testEnv({ NODE_ENV: 'production', PUBLIC_WEB_URL: 'https://app.example' }),
       application: context.application,
     });
     expect((await app.inject({ method: 'GET', url: '/docs/json' })).statusCode).toBe(404);
     await app.close();
     app = await buildServer({
-      env: testEnv({ NODE_ENV: 'production', ENABLE_API_DOCS: 'true' }),
+      env: testEnv({
+        NODE_ENV: 'production',
+        PUBLIC_WEB_URL: 'https://app.example',
+        ENABLE_API_DOCS: 'true',
+      }),
       application: context.application,
     });
     expect((await app.inject({ method: 'GET', url: '/docs/json' })).statusCode).toBe(200);

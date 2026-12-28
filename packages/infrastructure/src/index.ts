@@ -3,7 +3,6 @@ import { ApiAccountGateway } from './account';
 import { SupabaseAuthGateway } from './account';
 import { SupabaseFamilyGateway } from './account';
 import {
-  createMemoryStorage,
   createRuntimeDependencies,
   LocalActiveChildStore,
   LocalRecoverySessionStore,
@@ -35,12 +34,12 @@ import {
 export interface RemotePortsOptions {
   supabase: DbClient;
   api: ApiClient;
-  storage?: KeyValueStorage;
+  storage: KeyValueStorage;
 }
 
 export function createRemotePorts(options: RemotePortsOptions): Ports {
   const { supabase, api } = options;
-  const storage = options.storage ?? createMemoryStorage();
+  const { storage } = options;
   const runtime = createRuntimeDependencies();
   return {
     auth: new SupabaseAuthGateway(supabase),
@@ -77,12 +76,12 @@ export interface InfrastructureOptions {
   supabaseUrl: string;
   supabasePublishableKey: string;
   apiUrl: string;
-  storage?: KeyValueStorage;
+  storage: KeyValueStorage;
   persistSession?: boolean;
 }
 
 export function createInfrastructure(options: InfrastructureOptions) {
-  const storage = options.storage ?? createMemoryStorage();
+  const { storage } = options;
   const supabase = createSupabaseClient({
     url: options.supabaseUrl,
     publishableKey: options.supabasePublishableKey,

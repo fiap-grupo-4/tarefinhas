@@ -38,7 +38,7 @@ describe('SupabaseAuthGateway recovery link', () => {
   const page = 'http://localhost:3000/reset-password';
   const user = { id: 'user-1', email: 'ana@demo.dev' };
   const exchanged = { data: { user, redirectType: 'recovery' }, error: null };
-  const failure = (error: { name: string; code?: string }) => ({
+  const failure = (error: { name: string; code?: string; status?: number }) => ({
     data: { user: null },
     error: { message: 'x', ...error },
   });
@@ -77,13 +77,23 @@ describe('SupabaseAuthGateway recovery link', () => {
     [{ name: 'AuthApiError', code: 'flow_state_not_found' }, 'RECOVERY_LINK_EXPIRED'],
     [{ name: 'AuthApiError', code: 'flow_state_expired' }, 'RECOVERY_LINK_EXPIRED'],
     [{ name: 'AuthApiError', code: 'validation_failed' }, 'RECOVERY_LINK_INVALID'],
-    [{ name: 'AuthRetryableFetchError' }, 'REMOTE_ERROR'],
+    [{ name: 'AuthRetryableFetchError' }, 'RECOVERY_LINK_INTERRUPTED'],
+    [{ name: 'AuthApiError', status: 500 }, 'RECOVERY_LINK_INTERRUPTED'],
+    [{ name: 'AuthApiError', status: 429 }, 'RECOVERY_LINK_INTERRUPTED'],
   ])('maps %o to %s', async (error, code) => {
     const exchangeCodeForSession = vi.fn().mockResolvedValue(failure(error));
     const result = await gateway({ exchangeCodeForSession }).sessionFromRecoveryUrl(
       `${page}?code=abc`,
     );
     expect(result).toMatchObject({ success: false, error: { code } });
+  });
+
+  it('asks for a new link when the exchange throws', async () => {
+    const exchangeCodeForSession = vi.fn().mockRejectedValue(new Error('storage unavailable'));
+    const result = await gateway({ exchangeCodeForSession }).sessionFromRecoveryUrl(
+      `${page}?code=abc`,
+    );
+    expect(result).toMatchObject({ success: false, error: { code: 'RECOVERY_LINK_INTERRUPTED' } });
   });
 
   it('refuses a code that did not come from a recovery request', async () => {

@@ -43,7 +43,7 @@
   "INVALID_SCHOOL_EVENT": "Revise o tipo, o título e a data do evento escolar.",
   "INVALID_PREFERENCES": "Revise as preferências escolhidas.",
   "INVALID_DIGEST_TIME": "Escolha um horário cheio para o resumo, como 18:00.",
-  "WEAK_PASSWORD": "A senha precisa ter pelo menos 8 caracteres.",
+  "WEAK_PASSWORD": "Essa senha é fraca. Escolha uma senha mais longa e difícil de adivinhar.",
   "SAME_PASSWORD": "Escolha uma senha diferente da atual.",
   "INVALID_REDIRECT_URL": "Não foi possível montar o link de recuperação.",
   "INVALID_DATE_RANGE": "Revise o período escolhido.",
@@ -58,5 +58,7 @@
   "ANONYMOUS_SIGN_IN_DISABLED": "Não é possível conectar este aparelho agora. Tente novamente mais tarde.",
   "TERMS_REQUIRED": "É preciso aceitar o consentimento para criar a conta.",
   "CONFIRMATION_REQUIRED": "Confirme a exclusão para continuar.",
-  "RECOVERY_LINK_OTHER_DEVICE": "Abra o link no mesmo aparelho e navegador em que pediu a nova senha, ou peça um novo link aqui."
+  "RECOVERY_LINK_OTHER_DEVICE": "Abra o link no mesmo aparelho e navegador em que pediu a nova senha. Se for este, o link já foi usado: peça um novo.",
+  "RECOVERY_LINK_INTERRUPTED": "Não foi possível abrir o link, e ele não pode ser usado de novo. Peça um novo link de recuperação.",
+  "STORAGE_ERROR": "Não foi possível salvar neste aparelho. Feche e abra o app e tente novamente."
 }

@@ -12,6 +12,13 @@ describe('remoteError', () => {
     ['PT409', 'CONFLICT'],
     ['invalid_credentials', 'INVALID_CREDENTIALS'],
     ['weak_password', 'WEAK_PASSWORD'],
+    ['over_email_send_rate_limit', 'RATE_LIMITED'],
+    ['over_request_rate_limit', 'RATE_LIMITED'],
+    ['session_expired', 'UNAUTHORIZED'],
+    ['session_not_found', 'UNAUTHORIZED'],
+    ['bad_jwt', 'UNAUTHORIZED'],
+    ['PGRST301', 'UNAUTHORIZED'],
+    ['PGRST303', 'UNAUTHORIZED'],
     ['same_password', 'SAME_PASSWORD'],
     ['email_address_invalid', 'INVALID_EMAIL'],
   ])('maps %s to %s', (raw, code) => {

@@ -10,9 +10,23 @@ function toAuthUser(user: { id: string; email?: string; is_anonymous?: boolean }
   return { id: user.id, email: user.email, isAnonymous: user.is_anonymous ?? false };
 }
 
-function exchangeFailure(error: { name: string; code?: string | undefined; message: string }) {
-  if (error.name === 'AuthRetryableFetchError') return fail(remoteError(error));
-  // No verifier here, or not the one the code was issued for: another device asked for it.
+// The client drops the verifier when an exchange fails for any reason, so the link is spent: these
+// failures must not suggest trying again.
+const interruptedRecovery = (message: string) =>
+  fail(appError('RECOVERY_LINK_INTERRUPTED', message));
+
+function exchangeFailure(error: {
+  name: string;
+  code?: string | undefined;
+  status?: number | undefined;
+  message: string;
+}) {
+  const status = error.status ?? 0;
+  if (error.name === 'AuthRetryableFetchError' || status === 429 || status >= 500) {
+    return interruptedRecovery(error.message);
+  }
+  // No verifier here, or not the one the code was issued for: another device asked for it, or the
+  // code was already tried.
   if (error.name === 'AuthPKCECodeVerifierMissingError' || error.code === 'bad_code_verifier') {
     return fail(appError('RECOVERY_LINK_OTHER_DEVICE', error.message));
   }
@@ -80,9 +94,11 @@ export class SupabaseAuthGateway implements AuthGateway {
     if (!code.success) return Promise.resolve(code);
     // A code works once: concurrent calls (a screen mounting twice) share one exchange.
     if (this.exchanging?.code === code.data) return this.exchanging.result;
-    const result = this.exchange(code.data).finally(() => {
-      this.exchanging = undefined;
-    });
+    const result = this.exchange(code.data)
+      .catch((cause: unknown) => interruptedRecovery(String(cause)))
+      .finally(() => {
+        this.exchanging = undefined;
+      });
     this.exchanging = { code: code.data, result };
     return result;
   }

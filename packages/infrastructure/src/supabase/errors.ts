@@ -24,6 +24,14 @@ const errorCodes: Record<string, string> = {
   weak_password: 'WEAK_PASSWORD',
   same_password: 'SAME_PASSWORD',
   anonymous_provider_disabled: 'ANONYMOUS_SIGN_IN_DISABLED',
+  over_email_send_rate_limit: 'RATE_LIMITED',
+  over_request_rate_limit: 'RATE_LIMITED',
+  session_expired: 'UNAUTHORIZED',
+  session_not_found: 'UNAUTHORIZED',
+  bad_jwt: 'UNAUTHORIZED',
+  // PostgREST: the JWT could not be verified, or its claims (expiry included) were refused.
+  PGRST301: 'UNAUTHORIZED',
+  PGRST303: 'UNAUTHORIZED',
 };
 
 export function remoteError(error: RemoteErrorLike | null | undefined): AppError {

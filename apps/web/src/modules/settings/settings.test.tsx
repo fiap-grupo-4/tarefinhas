@@ -747,7 +747,7 @@ describe('deleting the family cannot be taken back', () => {
     expect(view.router.path).toBe('/configuracoes');
   });
 
-  it('does not sign out when the sign out after a lost answer fails: the result stays unknown', async () => {
+  it('leaves this device when the server call fails, because auth-js already removed the session', async () => {
     const sample = guardianBackend();
     const { backend } = sample;
     const original = backend.account.deleteFamily;
@@ -755,9 +755,13 @@ describe('deleting the family cannot be taken back', () => {
       await original(pin);
       return fail(appError('NETWORK_ERROR', 'The answer was lost'));
     });
-    vi.spyOn(backend.auth, 'signOut').mockResolvedValueOnce(
-      fail(appError('NETWORK_ERROR', 'Offline')),
-    );
+    // auth-js removes the local session before the request to the server, so a failed call still leaves the device signed out.
+    const signOut = vi.spyOn(backend.auth, 'signOut').mockImplementationOnce(async () => {
+      backend.currentUserId = undefined;
+      return fail(appError('NETWORK_ERROR', 'Offline'));
+    });
+    await backend.recovery.set('recovering-user');
+    backend.cachedPreferences.set('CHILD:child-1', { theme: 'dark' } as never);
     const view = renderApp(
       <SessionGate>
         <OwnPreferencesSync guardianId={backend.guardianId} />
@@ -765,9 +769,11 @@ describe('deleting the family cannot be taken back', () => {
       </SessionGate>,
       { backend, path: '/configuracoes' },
     );
-    const dialog = await startDeletion(view.user);
-    expect(await within(dialog).findByText(t('errors.DELETE_RESULT_UNKNOWN'))).toBeTruthy();
-    expect(view.router.path).not.toBe('/entrar');
+    await startDeletion(view.user);
+    await waitFor(() => expect(view.router.path).toBe('/entrar'));
+    expect(signOut).toHaveBeenCalledWith({ localOnly: true });
+    expect(await backend.recovery.get()).toBeUndefined();
+    expect(backend.cachedPreferences.size).toBe(0);
   });
 
   it('says the logins of the guardians are kept', async () => {

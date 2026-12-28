@@ -1,11 +1,14 @@
 -- A task can only reference rows of its own family. Foreign keys ignore RLS, so
 -- without this a guardian could point a task at another family's row by id.
+-- Runs with the caller privileges: a row the caller cannot see is rejected like a missing one, so
+-- the error code says nothing about other families. It runs after the write, so row level security
+-- has already refused anyone who may not write the row at all.
 -- Rows already stored are checked only when one of these columns is written again.
 
 create function public.check_task_family_references()
 returns trigger
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 begin
@@ -34,5 +37,5 @@ $$;
 revoke execute on function public.check_task_family_references() from public, anon, authenticated;
 
 create trigger task_family_references
-before insert or update of family_id, category_id, choice_group_id, school_event_id on public.task
+after insert or update of family_id, category_id, choice_group_id, school_event_id on public.task
 for each row execute function public.check_task_family_references();

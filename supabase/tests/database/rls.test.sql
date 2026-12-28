@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(93);
+select plan(102);
 
 -- Fixture: two families, a guardian each, a paired device for child A1 and an outsider account.
 
@@ -459,6 +459,71 @@ select throws_ok(
   $$update public.task_assignment set child_id = 'bbbbbbbb-2222-0000-0000-000000000001'
     where task_id = 'aaaaaaaa-4444-0000-0000-000000000001'$$,
   '42501', null, 'nor by update'
+);
+
+-- Digest hour, invoker reference checks and the child's read marks.
+
+reset role;
+insert into public.notification (id, family_id, child_id, kind, payload) values
+  ('aaaaaaaa-7777-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-2222-0000-0000-000000000001', 'HELP_ANSWERED', '{}'),
+  ('aaaaaaaa-7777-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-2222-0000-0000-000000000002', 'HELP_ANSWERED', '{}');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+
+select throws_ok(
+  $$update public.guardian set digest_time = '08:30' where id = 'aaaaaaaa-1111-0000-0000-000000000000'$$,
+  '23514', null, 'digest time is a full hour'
+);
+select is(
+  (select prosecdef from pg_catalog.pg_proc where oid = 'public.check_task_family_references()'::regprocedure),
+  false, 'the reference check runs with the caller privileges'
+);
+
+set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
+-- Same answer whether or not family A owns the referenced row.
+select throws_ok(
+  $$insert into public.task (family_id, category_id, title, icon, recurrence, period, confirmation_level, points)
+    values ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-9999-0000-0000-000000000001', 'X', 'x',
+      '{"type":"DAILY"}', 'MORNING', 'TRUST', 1)$$,
+  '42501', null, 'writing into another family is refused before its references are looked at'
+);
+select throws_ok(
+  $$insert into public.task (family_id, category_id, title, icon, recurrence, period, confirmation_level, points)
+    values ('aaaaaaaa-0000-0000-0000-000000000000', gen_random_uuid(), 'X', 'x',
+      '{"type":"DAILY"}', 'MORNING', 'TRUST', 1)$$,
+  '42501', null, 'whether or not the referenced row exists'
+);
+
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+update public.task set school_event_id = 'aaaaaaaa-6666-0000-0000-000000000009'
+where id = 'aaaaaaaa-4444-0000-0000-000000000001';
+delete from public.school_event where id = 'aaaaaaaa-6666-0000-0000-000000000009';
+select is(
+  (select school_event_id from public.task where id = 'aaaaaaaa-4444-0000-0000-000000000001'),
+  null, 'deleting a referenced school event clears the task reference'
+);
+
+set local role service_role;
+select lives_ok(
+  $$update public.task set category_id = (select id from public.category where family_id is null limit 1)
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001'$$,
+  'the service role passes the reference check'
+);
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated","is_anonymous":true}';
+select isnt_empty(
+  $$update public.notification set read_at = now() where id = 'aaaaaaaa-7777-0000-0000-000000000001' returning id$$,
+  'child marks the own notification as read'
+);
+select is_empty(
+  $$update public.notification set read_at = now() where id <> 'aaaaaaaa-7777-0000-0000-000000000001' returning id$$,
+  'child cannot mark notifications of others'
+);
+select throws_ok(
+  $$update public.notification set payload = '{}' where id = 'aaaaaaaa-7777-0000-0000-000000000001'$$,
+  '42501', null, 'child changes nothing but the read mark'
 );
 
 -- History is append-only and the revoked device loses access.

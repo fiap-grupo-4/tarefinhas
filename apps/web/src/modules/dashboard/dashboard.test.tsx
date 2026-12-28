@@ -3,8 +3,8 @@ import { createUseCases, type InMemoryBackend, type SampleFamily } from '@app/ap
 import { appError } from '@app/application';
 import { fail } from '@app/domain';
 import { t } from '@app/i18n';
-import { renderHook, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { useFamilyRealtime } from '@/shared';
 import { DayScreen, PanelScreen } from '.';
@@ -195,6 +195,72 @@ describe('panel of the week', () => {
     );
     const answer = await screen.findByText(t('parents.panel.helpResolved'));
     expect(document.activeElement).toBe(answer);
+  });
+
+  it('shows only the waiting total in simple mode', async () => {
+    const { backend } = familyWithProgress();
+    renderApp(<PanelScreen />, { backend, path: '/painel', complexity: 'simple' });
+    await screen.findByRole('region', { name: 'Semana de Lia' });
+    expect(screen.getAllByText(t('parents.panel.totalWaiting')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(t('parents.panel.totalHelp'))).toBeNull();
+    expect(screen.queryByText(t('parents.panel.totalDoneThisWeek'))).toBeNull();
+  });
+
+  it('shows the queue failure with a retry instead of a count', async () => {
+    const { backend } = familyWithProgress();
+    const queue = backend.confirmations.queue;
+    backend.confirmations.queue = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const view = renderApp(<PanelScreen />, { backend, path: '/painel' });
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    backend.confirmations.queue = queue;
+    await view.user.click(screen.getByRole('button', { name: t('common.actions.tryAgain') }));
+    await waitFor(() => expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull());
+  });
+
+  it('links to the review only when something waits', async () => {
+    const { backend } = guardianBackend();
+    renderApp(<PanelScreen />, { backend, path: '/painel' });
+    await screen.findByRole('region', { name: 'Semana de Lia' });
+    expect(screen.queryByRole('link', { name: new RegExp(t('parents.panel.review')) })).toBeNull();
+  });
+
+  it('moves today to the next day when the clock passes midnight', async () => {
+    const { backend } = familyWithProgress();
+    const beforeMidnight = new Date();
+    beforeMidnight.setHours(23, 59, 30, 0);
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(beforeMidnight);
+    try {
+      renderApp(<PanelScreen />, { backend, path: '/painel' });
+      await screen.findByRole('region', { name: 'Semana de Lia' });
+      const todayBefore = document.querySelector('[aria-current="date"]');
+      expect(todayBefore).not.toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(document.querySelector('[aria-current="date"]')).not.toBe(todayBefore);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves the focus to the error when answering a help request fails', async () => {
+    const { backend, tasks, children } = familyWithProgress();
+    backend.activeChildId = children.theo;
+    setStatus(backend, tasks.homework, children.theo, 'PENDING');
+    await createUseCases(backend).help.requestHelp.execute({
+      occurrenceId: occurrenceOf(backend, tasks.homework, children.theo).id,
+    });
+    backend.help.answer = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const view = renderApp(<PanelScreen />, { backend, path: '/painel' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.panel.onMyWayFor', { task: 'Lição de casa', name: 'Theo' }),
+      }),
+    );
+    const error = await screen.findByRole('alert');
+    expect(error.textContent).toContain(t('errors.NETWORK_ERROR'));
+    expect(document.activeElement).toBe(error);
   });
 
   it('invites to add a child when the family has none', async () => {

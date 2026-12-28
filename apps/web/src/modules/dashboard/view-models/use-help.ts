@@ -2,7 +2,14 @@
 
 import type { HelpAnswer } from '@app/domain';
 import { useQueryClient } from '@tanstack/react-query';
-import { queryKeys, useAppMutation, useAppQuery, useCommandKeys, useUseCases } from '@/shared';
+import {
+  isUnknownOutcome,
+  queryKeys,
+  useAppMutation,
+  useAppQuery,
+  useCommandKeys,
+  useUseCases,
+} from '@/shared';
 
 const openHelpKey = [...queryKeys.panel, 'help'];
 
@@ -30,10 +37,11 @@ export function useAnswerHelp() {
         idempotencyKey: keys.keyFor(actionOf(input)),
       }),
     {
-      onSuccess: async (_, input) => {
-        keys.settle(actionOf(input));
-        await queryClient.invalidateQueries({ queryKey: openHelpKey });
+      onSuccess: (_, input) => keys.settle(actionOf(input)),
+      onError: (cause, input) => {
+        if (!isUnknownOutcome(cause)) keys.settle(actionOf(input));
       },
+      onSettled: () => queryClient.invalidateQueries({ queryKey: openHelpKey }),
     },
   );
 }

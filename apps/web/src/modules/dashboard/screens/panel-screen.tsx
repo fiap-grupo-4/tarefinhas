@@ -5,7 +5,7 @@ import { t } from '@app/i18n';
 import { Button, EmptyState, Icon } from '@app/ui-web';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Page, QueryState, sharedStyles, useSimpleMode } from '@/shared';
+import { Failure, Page, QueryState, sharedStyles, useSimpleMode } from '@/shared';
 import { ChildWeekCard } from '../components/child-week-card';
 import { HelpRequests } from '../components/help-requests';
 import { SchoolEvents } from '../components/school-events';
@@ -50,6 +50,12 @@ export function PanelScreen() {
     waitingCount === 1
       ? t('parents.panel.reviewOne')
       : t('parents.panel.reviewMany', { count: waitingCount });
+  const reviewLink = (
+    <Link className={sharedStyles.link} href="/confirmacoes">
+      {t('parents.panel.review')}
+      <span className={sharedStyles.srOnly}> {reviewLabel}</span>
+    </Link>
+  );
   const doneLabel = isCurrentWeek
     ? t('parents.panel.totalDoneThisWeek')
     : t('parents.panel.totalDoneWeek', { range });
@@ -95,29 +101,34 @@ export function PanelScreen() {
                     tone="vanilla"
                     value={queue.isSuccess ? queue.data.length : UNKNOWN}
                     label={t('parents.panel.totalWaiting')}
-                    action={
-                      <Link className={sharedStyles.link} href="/confirmacoes">
-                        {t('parents.panel.review')}
-                        <span className={sharedStyles.srOnly}> {reviewLabel}</span>
-                      </Link>
-                    }
+                    action={waitingCount > 0 ? reviewLink : undefined}
                   />
-                  <TotalCard
-                    tone="mint"
-                    value={weeksReady ? totals.done : UNKNOWN}
-                    label={doneLabel}
-                  />
-                  <TotalCard
-                    tone="lavender"
-                    value={weeksReady ? totals.pending : UNKNOWN}
-                    label={pendingLabel}
-                  />
-                  <TotalCard
-                    tone="sky"
-                    value={help.isSuccess ? help.data.length : UNKNOWN}
-                    label={t('parents.panel.totalHelp')}
-                  />
+                  {simple ? null : (
+                    <>
+                      <TotalCard
+                        tone="mint"
+                        value={weeksReady ? totals.done : UNKNOWN}
+                        label={doneLabel}
+                      />
+                      <TotalCard
+                        tone="lavender"
+                        value={weeksReady ? totals.pending : UNKNOWN}
+                        label={pendingLabel}
+                      />
+                      <TotalCard
+                        tone="sky"
+                        value={help.isSuccess ? help.data.length : UNKNOWN}
+                        label={t('parents.panel.totalHelp')}
+                      />
+                    </>
+                  )}
                 </div>
+                {queue.isError ? (
+                  <Failure cause={queue.error} onRetry={() => queue.refetch()} />
+                ) : null}
+                {simple || !help.isError ? null : (
+                  <Failure cause={help.error} onRetry={() => help.refetch()} />
+                )}
 
                 {simple && shownChild ? (
                   <ChildWeekCard

@@ -15,11 +15,17 @@ export function HelpRequests({ now }: { now: Date }) {
   const answer = useAnswerHelp();
   const [message, setMessage] = useState<string>();
   const messageRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
 
   // The button of an answered request leaves the screen, so the focus moves to what was said.
   useEffect(() => {
     if (message) messageRef.current?.focus();
   }, [message]);
+
+  // A failed answer keeps its button on screen: the focus goes to the error, so it is not lost.
+  useEffect(() => {
+    if (answer.error) errorRef.current?.focus();
+  }, [answer.error]);
 
   function respond(request: HelpRequestSummary, nextAnswer: 'ON_THE_WAY' | 'RESOLVED') {
     setMessage(undefined);
@@ -44,7 +50,7 @@ export function HelpRequests({ now }: { now: Date }) {
         </p>
       ) : null}
       {answer.isError ? (
-        <p role="alert" className={sharedStyles.muted}>
+        <p role="alert" tabIndex={-1} ref={errorRef} className={sharedStyles.muted}>
           {errorMessage(answer.error)}
         </p>
       ) : null}

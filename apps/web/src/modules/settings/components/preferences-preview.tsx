@@ -6,6 +6,9 @@ import { t } from '@app/i18n';
 import { fontLevelScales, resolveTheme, type Area } from '@app/tokens';
 import { Button, Heading, Surface } from '@app/ui-web';
 import { sharedStyles } from '@/shared';
+import styles from './preferences-preview.module.css';
+
+const SAMPLE_WAITING_COUNT = 3;
 
 /**
  * Draws the draft in its own box. Tokens are rem based on the root, so the draft's font level is
@@ -30,6 +33,7 @@ export function PreferencesPreview({
     <section
       aria-label={t('parents.settings.previewLabel')}
       data-testid="settings-preview"
+      className={styles.preview}
       inert
       style={{ zoom }}
       {...look}
@@ -55,9 +59,16 @@ export function PreferencesPreview({
               </Surface>
             </>
           ) : (
-            <Surface tone="vanilla" padding={4}>
-              <p>{t('parents.settings.previewGuardianCard')}</p>
-            </Surface>
+            <div className={sharedStyles.stack}>
+              <Surface tone="vanilla" padding={4}>
+                <p className={sharedStyles.muted}>{t('parents.settings.previewWaitingLabel')}</p>
+                <p className={styles.count}>{SAMPLE_WAITING_COUNT}</p>
+              </Surface>
+              <Surface tone="card" padding={4}>
+                <p>{t('parents.settings.previewSampleChild')}</p>
+                <p className={sharedStyles.muted}>{t('parents.settings.previewWaitingRow')}</p>
+              </Surface>
+            </div>
           )}
           <p className={sharedStyles.muted}>{t('parents.settings.previewNote')}</p>
         </div>

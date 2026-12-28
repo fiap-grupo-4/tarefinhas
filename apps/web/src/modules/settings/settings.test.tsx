@@ -451,6 +451,15 @@ describe('a change from another device', () => {
   });
 });
 
+describe('the guardian preview', () => {
+  it('shows the waiting count card of the panel, not a bare sentence', async () => {
+    setup();
+    const preview = await screen.findByTestId('settings-preview');
+    expect(within(preview).getByText('Aguardando')).toBeTruthy();
+    expect(within(preview).getByText('Lia')).toBeTruthy();
+  });
+});
+
 describe('the preview', () => {
   it('draws the draft at its own level, not at the level of the app', async () => {
     const { user } = setup();

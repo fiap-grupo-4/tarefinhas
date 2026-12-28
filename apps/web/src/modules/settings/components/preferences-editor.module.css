@@ -1,4 +1,4 @@
-/* From 60rem the form sits on the left and the preview beside it; below, the preview follows the form. */
+/* Below 60rem the preview follows the form. From 60rem the form is on the left and the preview beside it. */
 .editor {
   display: grid;
   gap: var(--space-5);
@@ -14,8 +14,8 @@
 }
 
 @media (min-width: 60rem) {
+  /* Proportional, not rem: the columns keep their share when the font level grows. */
   .editor {
-    /* Proportional, not rem: the columns keep their share when the font level grows. */
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 
@@ -24,10 +24,13 @@
     grid-row: 1;
   }
 
+  /* Sticky, but never taller than the window: at font level 4 the preview scrolls inside itself. */
   .preview {
     grid-column: 2;
     grid-row: 1;
     position: sticky;
     top: var(--space-5);
+    max-block-size: calc(100dvh - 2 * var(--space-5));
+    overflow-y: auto;
   }
 }

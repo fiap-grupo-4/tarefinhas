@@ -114,7 +114,11 @@ export class SignOut implements UseCase<void, void> {
   }
 }
 
-/** Leaves this device only: the server session is left as it is, and what the device kept is cleared. */
+/**
+ * Leaves this device. The local mode still calls the server, to revoke the refresh token, but auth-js
+ * removes the local session first: a failed call can leave the person signed out here. So the device
+ * data is cleared on every path, and the outcome is decided by whether the session is really gone.
+ */
 export class SignOutOnThisDevice implements UseCase<void, void> {
   constructor(
     private readonly deps: {
@@ -126,10 +130,11 @@ export class SignOutOnThisDevice implements UseCase<void, void> {
 
   async execute() {
     const signedOut = await this.deps.auth.signOut({ localOnly: true });
-    if (!signedOut.success) return signedOut;
     await bestEffort(() => this.deps.recovery.set(undefined));
     await bestEffort(() => this.deps.preferences.clear());
-    return signedOut;
+    if (signedOut.success) return signedOut;
+    const current = await this.deps.auth.currentUser();
+    return current.success && current.data === undefined ? ok(undefined) : signedOut;
   }
 }
 

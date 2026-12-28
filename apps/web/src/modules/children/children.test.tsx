@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { appError } from '@app/application';
-import { fail } from '@app/domain';
+import { fail, ok } from '@app/domain';
 import { t } from '@app/i18n';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -27,6 +27,26 @@ describe('children list', () => {
       within(dialog).getByRole('button', { name: t('parents.children.archive') }),
     );
     await waitFor(() => expect(screen.queryByText('Theo')).toBeNull());
+  });
+
+  // A button disabled under the focus drops it, and the dialog stops hearing Escape.
+  it('keeps the confirm button focusable while archiving, still sending it once', async () => {
+    const view = renderApp(<ChildrenScreen />, { path: '/criancas' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.children.archiveName', { name: 'Theo' }),
+      }),
+    );
+    const save = vi.fn(() => new Promise<never>(() => {}));
+    view.backend.childRepository.save = save;
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', {
+      name: t('parents.children.archive'),
+    }) as HTMLButtonElement;
+    await view.user.click(confirm);
+    await view.user.click(confirm);
+    expect(confirm.disabled).toBe(false);
+    expect(save).toHaveBeenCalledOnce();
+    await waitFor(() => expect(confirm.getAttribute('aria-busy')).toBe('true'));
   });
 
   it('announces inside the dialog that archiving did not work', async () => {
@@ -166,5 +186,82 @@ describe('pairing', () => {
     await view.user.click(button(t('parents.pairing.newCode')));
     expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
     expect(screen.getByText(spoken(first))).toBeTruthy();
+  });
+});
+
+describe('child form and pairing details', () => {
+  it('says once that the nickname is required, and drops its error as it is typed', async () => {
+    const view = renderApp(<FirstChildScreen />, { path: '/cadastro/crianca' });
+    await screen.findByRole('button', { name: t('parents.children.save') });
+    const label = (nickname() as HTMLInputElement).labels?.[0]?.textContent ?? '';
+    expect(label.split(t('common.form.required'))).toHaveLength(2);
+
+    await view.user.click(button(t('parents.children.save')));
+    expect(screen.getByText(t('parents.children.nicknameMissing'))).toBeTruthy();
+    await view.user.type(nickname(), 'N');
+    expect(screen.queryByText(t('parents.children.nicknameMissing'))).toBeNull();
+  });
+
+  it('never shows more time than a code is valid for', async () => {
+    const view = renderApp(<PairingScreen />, { path: '/criancas/parear' });
+    view.backend.account.createPairingCode = async () =>
+      ok({ code: '123456', expiresAt: new Date(Date.now() + 601_500).toISOString() });
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.pairing.generate') }),
+    );
+    expect(await screen.findByText(t('parents.pairing.validFor', { time: '10:00' }))).toBeTruthy();
+  });
+});
+
+describe('accessible names of a child row', () => {
+  it('contain the text on screen', async () => {
+    const view = renderApp(<ChildrenScreen />, { path: '/criancas' });
+    await screen.findByText('Lia');
+    for (const control of view.container.querySelectorAll('[aria-label]')) {
+      if (!control.textContent) continue;
+      expect(control.getAttribute('aria-label')).toContain(control.textContent);
+    }
+  });
+});
+
+describe('focus around the child form', () => {
+  const rowButton = (name: string) => button(t('parents.children.editName', { name }));
+
+  async function open(label: () => Promise<HTMLElement>) {
+    const view = renderApp(<ChildrenScreen />, { path: '/criancas' });
+    const opener = await label();
+    opener.focus();
+    await view.user.keyboard('{Enter}');
+    return view;
+  }
+  const add = () => screen.findByRole('button', { name: t('parents.children.add') });
+  const editLia = () =>
+    screen.findByRole('button', { name: t('parents.children.editName', { name: 'Lia' }) });
+  const focused = (element: () => Element) =>
+    waitFor(() => expect(document.activeElement).toBe(element()));
+
+  it.each([
+    ['add', add, () => button(t('parents.children.add'))],
+    ['edit', editLia, () => rowButton('Lia')],
+  ])('goes into the form and back on cancel (%s)', async (_, opener, back) => {
+    const view = await open(opener);
+    await focused(nickname);
+    await view.user.click(button(t('common.actions.cancel')));
+    await focused(back);
+  });
+
+  it('goes to the row of the new child after saving', async () => {
+    const view = await open(add);
+    await view.user.type(nickname(), 'Nina{Enter}');
+    await screen.findByText('Nina');
+    await focused(() => rowButton('Nina'));
+  });
+
+  it('goes back to the row that was edited after saving', async () => {
+    const view = await open(editLia);
+    await view.user.clear(nickname());
+    await view.user.type(nickname(), 'Liz{Enter}');
+    await screen.findByText('Liz');
+    await focused(() => rowButton('Liz'));
   });
 });

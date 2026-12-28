@@ -8,13 +8,19 @@ const optionalString = z
 const LOCAL_WEB_URL = 'http://localhost:3000';
 
 /** What keeps a web address from being allowed as a browser origin, if anything does. */
-function originProblem(url: string, production: boolean) {
-  const protocol = URL.canParse(url) ? new URL(url).protocol : undefined;
-  if (production)
-    return protocol === 'https:' ? undefined : 'must be an https:// URL in production';
-  return protocol === 'http:' || protocol === 'https:'
-    ? undefined
-    : 'must be an http:// or https:// URL';
+function originProblem(value: string, production: boolean) {
+  const url = URL.canParse(value) ? new URL(value) : undefined;
+  const schemes = production ? ['https:'] : ['http:', 'https:'];
+  if (!url || !schemes.includes(url.protocol)) {
+    return production
+      ? 'must be an https:// URL in production'
+      : 'must be an http:// or https:// URL';
+  }
+  // A path, a query, a user or a wildcard would be dropped or never matched, in silence.
+  if (url.href !== `${url.origin}/` || url.hostname.includes('*')) {
+    return 'must be an origin only: no path, query, user or wildcard';
+  }
+  return undefined;
 }
 
 const variables = z.object({
@@ -47,7 +53,8 @@ export const envSchema = variables
     ] as const;
     for (const [variable, url] of listed) {
       const problem = url?.trim() ? originProblem(url.trim(), production) : undefined;
-      if (problem) refuse(variable as string, `${problem}: "${url?.trim()}"`);
+      // The value is left out: it may carry a password, and this message is logged.
+      if (problem) refuse(variable as string, problem);
     }
   })
   .transform((env) => ({ ...env, PUBLIC_WEB_URL: env.PUBLIC_WEB_URL ?? LOCAL_WEB_URL }));

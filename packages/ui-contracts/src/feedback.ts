@@ -30,6 +30,8 @@ export interface DialogAction {
   onPress: () => void;
   variant?: 'primary' | 'secondary';
   disabled?: boolean;
+  /** The action is running. */
+  busy?: boolean;
 }
 
 export interface DialogProps extends BaseProps {

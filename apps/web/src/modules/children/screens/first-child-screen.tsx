@@ -12,7 +12,7 @@ export function FirstChildScreen() {
   const save = useSaveChild((child) => router.push(`/cadastro/parear?crianca=${child.id}`));
 
   return (
-    <StandalonePage title={t('parents.children.firstTitle')}>
+    <StandalonePage title={t('parents.children.firstTitle')} width="medium">
       <p className={sharedStyles.muted}>
         {simple
           ? t('parents.auth.stepOf', { current: 3, total: 4 })

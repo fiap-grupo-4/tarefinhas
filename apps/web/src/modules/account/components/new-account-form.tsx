@@ -1,13 +1,14 @@
 'use client';
 
 import { t } from '@app/i18n';
-import { Banner, Button, TextField } from '@app/ui-web';
+import { Banner, Button, Surface, TextField } from '@app/ui-web';
 import Link from 'next/link';
 import { useState } from 'react';
-import { errorMessage, failureCode, Form, sharedStyles } from '@/shared';
+import { errorMessage, failureCode, Form, sharedStyles, useFieldErrors } from '@/shared';
 import { emailError, hasErrors, nameError, newPasswordError } from '../validation';
 import { ConsentField } from './consent-field';
 import { PasswordField } from './password-field';
+import { PasswordRules } from './password-rules';
 
 export interface NewAccount {
   displayName: string;
@@ -30,11 +31,14 @@ export function NewAccountForm({
 }) {
   const [account, setAccount] = useState<NewAccount>({ displayName: '', email: '', password: '' });
   const [accepted, setAccepted] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
-  const update = (field: keyof NewAccount) => (value: string) =>
-    setAccount((current) => ({ ...current, [field]: value }));
+  const { errors, setErrors, correcting } = useFieldErrors<keyof NewAccount | 'consent'>();
+  const [sentEmail, setSentEmail] = useState<string>();
+  const update = (field: keyof NewAccount) =>
+    correcting((value: string) => setAccount((current) => ({ ...current, [field]: value })), field);
 
-  const emailTaken = failureCode(failure) === 'EMAIL_ALREADY_REGISTERED';
+  const refusedAsTaken = failureCode(failure) === 'EMAIL_ALREADY_REGISTERED';
+  // The refusal is about the address that was sent, not about the one being typed now.
+  const emailTaken = refusedAsTaken && account.email.trim() === sentEmail;
   const emailMessage = errors.email ?? (emailTaken ? t('parents.auth.emailUsed') : undefined);
 
   function submit() {
@@ -46,6 +50,7 @@ export function NewAccountForm({
     };
     setErrors(found);
     if (hasErrors(found)) return;
+    setSentEmail(account.email.trim());
     return onSubmit({ ...account, email: account.email.trim() });
   }
 
@@ -53,41 +58,54 @@ export function NewAccountForm({
     <Form onSubmit={submit}>
       <TextField
         label={t('parents.auth.name')}
+        requiredMark={t('common.form.required')}
         value={account.displayName}
         onChangeText={update('displayName')}
         autoComplete="name"
         required
         {...(errors.displayName ? { error: errors.displayName } : {})}
       />
-      <TextField
-        label={t('parents.auth.email')}
-        value={account.email}
-        onChangeText={update('email')}
-        keyboardType="email"
-        autoComplete="email"
-        required
-        {...(emailMessage ? { error: emailMessage } : {})}
+      <div className={sharedStyles.split}>
+        <TextField
+          label={t('parents.auth.email')}
+          requiredMark={t('common.form.required')}
+          value={account.email}
+          onChangeText={update('email')}
+          keyboardType="email"
+          autoComplete="email"
+          required
+          {...(emailMessage ? { error: emailMessage } : {})}
+        />
+        {emailTaken ? (
+          <Surface tone="sky" padding={3}>
+            <p className={sharedStyles.actions}>
+              <Link className={sharedStyles.primaryLink} href={signInHref}>
+                {t('parents.auth.signIn')}
+              </Link>
+              <Link className={sharedStyles.secondaryLink} href="/recuperar-senha">
+                {t('parents.auth.recoverLink')}
+              </Link>
+            </p>
+          </Surface>
+        ) : null}
+      </div>
+      <div className={sharedStyles.split}>
+        <PasswordField
+          label={t('parents.auth.password')}
+          value={account.password}
+          onChangeText={update('password')}
+          autoComplete="new-password"
+          hint={t('parents.auth.weakPassword')}
+          error={errors.password}
+        />
+        <PasswordRules password={account.password} />
+      </div>
+      <ConsentField
+        checked={accepted}
+        onCheckedChange={correcting(setAccepted, 'consent')}
+        error={errors.consent}
       />
-      {emailTaken ? (
-        <p className={sharedStyles.actions}>
-          <Link className={sharedStyles.link} href={signInHref}>
-            {t('parents.auth.signIn')}
-          </Link>
-          <Link className={sharedStyles.link} href="/recuperar-senha">
-            {t('parents.auth.recoverLink')}
-          </Link>
-        </p>
-      ) : null}
-      <PasswordField
-        label={t('parents.auth.password')}
-        value={account.password}
-        onChangeText={update('password')}
-        autoComplete="new-password"
-        helperText={t('parents.auth.weakPassword')}
-        error={errors.password}
-      />
-      <ConsentField checked={accepted} onCheckedChange={setAccepted} error={errors.consent} />
-      {failure && !emailTaken ? <Banner tone="danger" message={errorMessage(failure)} /> : null}
+      {failure && !refusedAsTaken ? <Banner tone="danger" message={errorMessage(failure)} /> : null}
       <Button submit label={submitLabel} loading={pending} />
     </Form>
   );

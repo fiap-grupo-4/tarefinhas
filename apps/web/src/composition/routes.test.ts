@@ -62,3 +62,9 @@ describe('pages whose address may carry a secret', () => {
     expect((await page()).metadata.referrer).toBe('no-referrer');
   });
 });
+
+describe('the icon of the site', () => {
+  it('exists, so the browser asks for no missing favicon', () => {
+    expect(existsSync(fileURLToPath(new URL('../app/icon.svg', import.meta.url)))).toBe(true);
+  });
+});

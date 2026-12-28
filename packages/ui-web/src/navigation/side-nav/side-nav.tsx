@@ -1,11 +1,20 @@
 import type { IconName } from '@app/icons';
 import type { SideNavProps } from '@app/ui-contracts';
+import type { ReactNode } from 'react';
 import { Icon } from '../../base/icon/icon';
 import styles from './side-nav.module.scss';
 
-export function SideNav({ groups, activeKey, onChange, accessibilityLabel, testID }: SideNavProps) {
+export function SideNav({
+  header,
+  groups,
+  activeKey,
+  onChange,
+  accessibilityLabel,
+  testID,
+}: SideNavProps & { header?: ReactNode }) {
   return (
     <nav className={styles.nav} aria-label={accessibilityLabel} data-testid={testID}>
+      {header}
       {groups.map((group) => {
         const labelId = `side-nav-${group.key}`;
         return (
@@ -37,7 +46,10 @@ export function SideNav({ groups, activeKey, onChange, accessibilityLabel, testI
                         <span className={styles.count}>
                           {item.count}
                           {item.countLabel ? (
-                            <span className={styles.srOnly}> {item.countLabel}</span>
+                            <>
+                              {' '}
+                              <span className={styles.srOnly}>{item.countLabel}</span>
+                            </>
                           ) : null}
                         </span>
                       ) : null}

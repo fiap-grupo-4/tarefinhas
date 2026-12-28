@@ -3,7 +3,7 @@
 import type { Child } from '@app/domain';
 import { t } from '@app/i18n';
 import { Banner, Button, Dialog, EmptyState, Heading, Surface } from '@app/ui-web';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { errorMessage, Page, QueryState, sharedStyles, useSimpleMode, useToast } from '@/shared';
 import { ChildForm } from '../components/child-form';
 import { ChildRow } from '../components/child-row';
@@ -11,13 +11,19 @@ import { useArchiveChild, useChildren, useSaveChild } from '../view-models/use-c
 
 type Editing = { kind: 'new' } | { kind: 'edit'; child: Child } | undefined;
 
+const rowButton = (childId: string) => `[data-child="${childId}"] button`;
+
 export function ChildrenScreen() {
   const children = useChildren();
   const simple = useSimpleMode();
   const { show } = useToast();
   const [editing, setEditing] = useState<Editing>();
   const [archiving, setArchiving] = useState<Child>();
-  const save = useSaveChild(() => {
+  const form = useRef<HTMLDivElement>(null);
+  /** Where the focus goes when the form closes: what opened it, or the row of a new child. */
+  const backTo = useRef<string>(undefined);
+  const save = useSaveChild((child) => {
+    backTo.current = rowButton(child.id);
     setEditing(undefined);
     show(t('parents.children.saved'));
   });
@@ -26,7 +32,16 @@ export function ChildrenScreen() {
     show(t('parents.children.archived', { name: child.nickname }));
   });
 
-  function open(next: Editing) {
+  // The form and the list replace each other, and the focused control goes with what leaves.
+  useEffect(() => {
+    const target = editing
+      ? form.current?.querySelector('input')
+      : backTo.current && document.querySelector<HTMLElement>(backTo.current);
+    if (target) target.focus();
+  }, [editing]);
+
+  function open(next: NonNullable<Editing>) {
+    backTo.current = next.kind === 'edit' ? rowButton(next.child.id) : '[data-add-child] button';
     save.reset();
     setEditing(next);
   }
@@ -37,7 +52,7 @@ export function ChildrenScreen() {
     <Page title={t('parents.children.title')}>
       {editing ? (
         <Surface padding={5}>
-          <div className={sharedStyles.stack}>
+          <div ref={form} className={sharedStyles.stack}>
             <Heading level={2}>
               {editedChild
                 ? t('parents.children.editName', { name: editedChild.nickname })
@@ -60,7 +75,7 @@ export function ChildrenScreen() {
           {simple ? null : (
             <p className={sharedStyles.muted}>{t('parents.children.noCredentials')}</p>
           )}
-          <div>
+          <div data-add-child>
             <Button
               iconName="plus"
               label={t('parents.children.add')}
@@ -80,7 +95,7 @@ export function ChildrenScreen() {
             {(list) => (
               <ul className={sharedStyles.list}>
                 {list.map((child) => (
-                  <li key={child.id}>
+                  <li key={child.id} data-child={child.id}>
                     <ChildRow
                       child={child}
                       onEdit={() => open({ kind: 'edit', child })}
@@ -105,7 +120,8 @@ export function ChildrenScreen() {
         primaryAction={{
           label: t('parents.children.archive'),
           variant: 'primary',
-          disabled: archive.isPending,
+          // Not disabled while asking: that would throw the focus out of the dialog.
+          busy: archive.isPending,
           onPress: () => archiving && !archive.isPending && archive.mutate(archiving.id),
         }}
         secondaryAction={{

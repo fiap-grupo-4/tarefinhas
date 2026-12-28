@@ -5,6 +5,7 @@ import type { UseCases } from '@app/application/testing';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { createContext, useContext, type ReactNode } from 'react';
 import { LeaveGuardProvider } from './unsaved-changes';
+import { RouteFocus } from './route-focus';
 import { ToastProvider } from './toast';
 
 /** What the screens may reach. Only `composition/` knows what is behind it. */
@@ -34,7 +35,10 @@ export function AppProviders({
     <QueryClientProvider client={queryClient}>
       <ServicesContext.Provider value={services}>
         <LeaveGuardProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            <RouteFocus />
+            {children}
+          </ToastProvider>
         </LeaveGuardProvider>
       </ServicesContext.Provider>
     </QueryClientProvider>

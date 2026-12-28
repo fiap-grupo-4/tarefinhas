@@ -12,13 +12,27 @@ import { useRouter } from 'next/navigation';
 import { useCallback } from 'react';
 import { errorMessage } from './errors';
 import { queryKeys } from './query-keys';
-import { unwrap } from './result';
+import { AppFailure, sendNow, unwrap } from './result';
 import { useUseCases } from './services';
 import { useToast } from './toast';
 
 /** Marks a sign out by choice, deletion included, while it runs: the gate then sends no return path. */
 export const SIGN_OUT_KEY = ['sign-out'];
 const SIGN_OUT = SIGN_OUT_KEY;
+/**
+ * How long one try of the check may take. A screen already shown gets no second try, so this is also
+ * how long it stays in reach; the first load tries twice.
+ */
+const CHECK_LIMIT_MS = 10_000;
+
+function withinLimit<T>(check: Promise<T>) {
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<never>((_, reject) => {
+    const tooLong = { code: 'NETWORK_ERROR', message: 'The session check took too long' } as const;
+    timer = setTimeout(() => reject(new AppFailure(tooLong)), CHECK_LIMIT_MS);
+  });
+  return Promise.race([check, limit]).finally(() => clearTimeout(timer));
+}
 
 /** Who is signed in, and to which family: what screens and caches belong to. */
 export function sessionIdentity(session: CurrentSession | undefined) {
@@ -49,8 +63,13 @@ export function useSession() {
     queryKey: queryKeys.session,
     // Every focus of the window asks again: child mode or sign out may happen in another tab.
     staleTime: 0,
-    queryFn: async () => {
-      const session = await unwrap(useCases.account.getCurrentSession.execute());
+    // Paused while offline, the last answer would stay on screen without limit.
+    networkMode: 'always',
+    ...(queryClient.getQueryData(queryKeys.session) ? { retry: false } : {}),
+    queryFn: async ({ signal }) => {
+      const session = await withinLimit(unwrap(useCases.account.getCurrentSession.execute()));
+      // A cancelled check still arrives: it is old news and must not empty what came after.
+      if (signal.aborted) return session;
       const previous = queryClient.getQueryData<CurrentSession>(queryKeys.session);
       // Another account or family in this tab must not see what the last one loaded.
       const owner = sessionIdentity(previous);
@@ -85,7 +104,8 @@ export function useSignOut(destination = '/entrar') {
   const { show } = useToast();
   const signOut = useMutation({
     mutationKey: SIGN_OUT,
-    mutationFn: () => unwrap(useCases.account.signOut.execute()),
+    mutationFn: () => sendNow(() => useCases.account.signOut.execute()),
+    onError: (cause) => show(errorMessage(cause), 'danger'),
     onSuccess: async () => {
       router.replace(destination);
       forgetPreviousAccount(queryClient);
@@ -95,6 +115,6 @@ export function useSignOut(destination = '/entrar') {
   });
   return () => {
     if (signOut.isPending) return;
-    signOut.mutate(undefined, { onError: (cause) => show(errorMessage(cause), 'danger') });
+    signOut.mutate();
   };
 }

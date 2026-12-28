@@ -10,11 +10,19 @@ export function Checkbox({
   error,
   helperText,
   required = false,
+  requiredMark,
   accessibilityHint,
   testID,
-}: CheckboxProps) {
+}: CheckboxProps & { requiredMark?: string }) {
   return (
-    <FieldShell label={label} error={error} helperText={helperText} required={required}>
+    <FieldShell
+      label={label}
+      error={error}
+      helperText={helperText}
+      required={required}
+      requiredMark={requiredMark}
+      inline
+    >
       {({ controlId, describedBy, invalid }) => (
         <span className={styles.row}>
           <input

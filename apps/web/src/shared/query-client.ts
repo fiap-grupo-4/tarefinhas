@@ -21,8 +21,8 @@ export function createQueryClient(options: { retry?: false } = {}): QueryClient 
           ((attempt, error) => attempt < 1 && TRANSIENT.includes(failureCode(error) ?? '')),
         staleTime: 30_000,
       },
-      // A command is never repeated on its own.
-      mutations: { retry: false },
+      // A command is never repeated on its own, nor held back while offline: see `sendNow`.
+      mutations: { retry: false, networkMode: 'always' },
     },
   });
   return client;

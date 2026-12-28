@@ -2,7 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { SIGN_OUT_KEY, unwrap, useRefreshSession, useUseCases } from '@/shared';
+import { SIGN_OUT_KEY, sendNow, useRefreshSession, useUseCases } from '@/shared';
 
 /** Deleting signs the device out, so it runs under the sign-out key: the gate sends no return path. */
 export function useDeleteFamily() {
@@ -14,7 +14,7 @@ export function useDeleteFamily() {
     // The PIN is a secret: it must not outlive the attempt in the cache.
     gcTime: 0,
     mutationFn: ({ pin }: { pin: string }) =>
-      unwrap(useCases.account.deleteFamily.execute({ pin, confirmation: true })),
+      sendNow(() => useCases.account.deleteFamily.execute({ pin, confirmation: true })),
     onSuccess: async () => {
       // Leave the family screen before the session is asked again, or the gate sends it back here.
       router.replace('/entrar');

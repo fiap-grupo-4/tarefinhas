@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { appError } from '@app/application';
-import { fail } from '@app/domain';
+import { fail, ok } from '@app/domain';
 import { t } from '@app/i18n';
+import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   emptyBackend,
   expectNoAxeViolations,
@@ -217,5 +218,158 @@ describe('family area', () => {
 
     await screen.findByText(t('parents.childMode.wrongPin'));
     await waitFor(() => expect(document.activeElement).toBe(pin));
+  });
+});
+
+describe('waiting confirmations in the menu', () => {
+  const shell = (
+    <SessionGate>
+      <FamilyShell>content</FamilyShell>
+    </SessionGate>
+  );
+  const waiting = (count: number) => async () =>
+    ok(Array.from({ length: count }, (_, index) => ({ occurrenceId: String(index) })) as never);
+  const counted = (count: number) =>
+    screen.findAllByRole('button', {
+      name: new RegExp(`${count} ${t('parents.nav.waitingBadge')}`),
+    });
+
+  it('counts the queue in both navigations and follows it', async () => {
+    const { backend } = guardianBackend();
+    backend.confirmations.queue = waiting(3);
+    const view = renderApp(shell, { backend, path: '/painel' });
+    expect(await counted(3)).toHaveLength(2);
+
+    backend.confirmations.queue = waiting(2);
+    await act(() => view.queryClient.invalidateQueries({ queryKey: queryKeys.queue }));
+    expect(await counted(2)).toHaveLength(2);
+  });
+
+  it('stays quiet when the queue cannot be read, and never blocks the screen', async () => {
+    const { backend } = guardianBackend();
+    const queue = vi.fn(async () => fail(appError('NETWORK_ERROR', 'offline')));
+    backend.confirmations.queue = queue;
+    renderApp(shell, { backend, path: '/painel' });
+    expect(await screen.findByText('content')).toBeTruthy();
+    await waitFor(() => expect(queue).toHaveBeenCalled());
+    expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull();
+    expect(screen.queryByText(new RegExp(t('parents.nav.waitingBadge')))).toBeNull();
+  });
+});
+
+describe('a session check that cannot answer', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+    vi.useRealTimers();
+  });
+
+  const form = (
+    <SessionGate>
+      <input aria-label={secret} />
+    </SessionGate>
+  );
+
+  async function typedIn() {
+    const view = renderApp(form, { path: '/familia' });
+    const field = (await screen.findByLabelText(secret)) as HTMLInputElement;
+    await view.user.type(field, 'half a form');
+    return { view, field };
+  }
+
+  it('is not paused while offline: the screen is put out of reach', async () => {
+    const { view, field } = await typedIn();
+    onlineManager.setOnline(false);
+    view.backend.auth.currentUser = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    act(() => void view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(field.closest('[hidden][inert]')).not.toBeNull();
+    expect(field.value).toBe('half a form');
+  });
+
+  it('gives up after a while', async () => {
+    const { view, field } = await typedIn();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    view.backend.auth.currentUser = () => new Promise<never>(() => {});
+    act(() => void view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(field.closest('[hidden][inert]')).not.toBeNull();
+    expect(field.value).toBe('half a form');
+  });
+});
+
+describe('typing while the PIN is being checked', () => {
+  it('keeps the check in progress', async () => {
+    const { backend, children } = guardianBackend();
+    await backend.activeChild.set(backend.familyId, children.lia);
+    backend.account.verifyGuardianPin = () => new Promise<never>(() => {});
+    const view = renderApp(gated, { backend, path: '/painel' });
+    const pin = await screen.findByLabelText(new RegExp(t('parents.childMode.pinLabel')));
+    await view.user.type(pin, '1234{Enter}');
+    const leave = screen.getByRole('button', { name: t('parents.childMode.leave') });
+    await waitFor(() => expect(leave.getAttribute('aria-busy')).toBe('true'));
+    await view.user.type(pin, '{Backspace}');
+    expect(leave.getAttribute('aria-busy')).toBe('true');
+  });
+});
+
+describe('how long a failing check takes', () => {
+  it('asks once when there is already a screen to protect', async () => {
+    const view = renderApp(gated, { path: '/painel', retries: true });
+    await screen.findByText(secret);
+    const currentUser = vi.fn(async () => fail(appError('NETWORK_ERROR', 'offline')));
+    view.backend.auth.currentUser = currentUser;
+    act(() => void view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+    await screen.findByText(t('errors.NETWORK_ERROR'), {}, { timeout: 3000 });
+    expect(currentUser).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the focus around a failed check', () => {
+  const screenWith = (
+    <SessionGate>
+      <h1>Title</h1>
+      <input aria-label={secret} />
+    </SessionGate>
+  );
+
+  async function failAndRecover(view: ReturnType<typeof renderApp>) {
+    const { currentUser } = view.backend.auth;
+    view.backend.auth.currentUser = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    await act(() => view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+    await screen.findByText(t('errors.NETWORK_ERROR'));
+    const whileFailed = document.activeElement;
+    view.backend.auth.currentUser = currentUser;
+    await view.user.click(screen.getByRole('button', { name: t('common.actions.tryAgain') }));
+    await waitFor(() => expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull());
+    return whileFailed;
+  }
+
+  it('goes to the failure and back to the field that had it', async () => {
+    const view = renderApp(screenWith, { path: '/familia' });
+    const field = await screen.findByLabelText(secret);
+    await view.user.click(field);
+    const whileFailed = await failAndRecover(view);
+    expect(whileFailed?.textContent).toContain(t('errors.NETWORK_ERROR'));
+    await waitFor(() => expect(document.activeElement).toBe(field));
+  });
+
+  it('goes to the heading when nothing on the screen had it', async () => {
+    const view = renderApp(screenWith, { path: '/familia' });
+    await screen.findByLabelText(secret);
+    await failAndRecover(view);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading')));
+  });
+});
+
+describe('the page asked for before signing in', () => {
+  it('keeps its query string', async () => {
+    const view = renderApp(gated, {
+      backend: signedOutBackend().backend,
+      path: '/criancas/parear?crianca=abc',
+    });
+    await waitFor(() =>
+      expect(view.router.path).toBe('/entrar?next=%2Fcriancas%2Fparear%3Fcrianca%3Dabc'),
+    );
   });
 });

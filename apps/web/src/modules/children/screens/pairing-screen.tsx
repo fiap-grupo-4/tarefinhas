@@ -20,7 +20,7 @@ export function PairingScreen() {
 export function SignUpPairingScreen() {
   const simple = useSimpleMode();
   return (
-    <StandalonePage title={t('parents.pairing.title')}>
+    <StandalonePage title={t('parents.pairing.title')} width="medium">
       {simple ? (
         <p className={sharedStyles.muted}>{t('parents.auth.stepOf', { current: 4, total: 4 })}</p>
       ) : null}

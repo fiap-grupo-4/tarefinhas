@@ -33,6 +33,36 @@ describe('task list', () => {
     expect(children.lia).toBeDefined();
   });
 
+  it('names each row action after its task and says the changes sentence once', async () => {
+    const { backend } = guardianBackend();
+    renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+    expect(
+      (await screen.findAllByRole('button', { name: 'Editar Escovar os dentes' })).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole('button', { name: 'Arquivar Escovar os dentes' }).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText(/valem para as próximas vezes/)).toHaveLength(1);
+  });
+
+  it('keeps the archive dialog open and announces a refused archive', async () => {
+    const { backend } = guardianBackend();
+    vi.spyOn(backend.commands, 'syncTaskOccurrences').mockResolvedValue(
+      fail(appError('REMOTE_ERROR', 'down')),
+    );
+    const archive = vi
+      .spyOn(backend.taskRepository, 'save')
+      .mockResolvedValueOnce(fail(appError('CONFLICT', 'changed')));
+    const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+    await view.user.click(await archiveButton('Lição de casa'));
+    await view.user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('parents.tasks.archive') }),
+    );
+
+    expect(await within(screen.getByRole('dialog')).findByText(t('errors.CONFLICT'))).toBeTruthy();
+    expect(archive).toHaveBeenCalledOnce();
+  });
+
   it('shows the empty state when the family has no tasks', async () => {
     const { backend } = guardianBackend();
     backend.tasks.clear();
@@ -93,7 +123,7 @@ describe('new task', () => {
     const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
     await view.user.type(await nameField(), 'Guardar o caderno');
     await view.user.click(radio('Mochila'));
-    await view.user.click(screen.getByRole('checkbox', { name: 'Lia' }));
+    await view.user.click(button('Lia'));
     await view.user.click(radio(t('parents.tasks.exactTime')));
     fireEvent.change(field(t('parents.tasks.time')), { target: { value: '17:45' } });
     await view.user.type(field(t('parents.tasks.suggestedTimeMin')), '20');
@@ -134,6 +164,7 @@ describe('new task', () => {
     expect(await screen.findByText(t('parents.tasks.titleRequired'))).toBeTruthy();
     expect(screen.getByText(t('parents.tasks.childrenRequired'))).toBeTruthy();
     expect(document.activeElement).toBe(await nameField());
+    await expectNoAxeViolations(view.container);
   });
 
   it('asks one section at a time in simple mode', async () => {
@@ -154,7 +185,7 @@ describe('new task', () => {
     const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
     await view.user.type(await nameField(), 'Ler um conto');
     await view.user.click(radio('Livro'));
-    await view.user.click(screen.getByRole('checkbox', { name: 'Theo' }));
+    await view.user.click(button('Theo'));
     await view.user.click(await saveButton());
 
     await waitFor(() => expect(view.router.url.pathname).toMatch(/^\/tarefas\/[^/]+$/));
@@ -187,11 +218,11 @@ describe('new task', () => {
     const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
     await view.user.type(await nameField(), 'Ler antes de dormir');
     await view.user.click(radio('Livro'));
-    await view.user.click(screen.getByRole('checkbox', { name: 'Lia' }));
+    await view.user.click(button('Lia'));
     await view.user.click(radio(t('parents.tasks.choiceGroupShort')));
     await view.user.type(field(t('parents.tasks.groupTitleLabel')), 'Noite');
-    await view.user.click(screen.getByRole('checkbox', { name: 'Arrumar o quarto' }));
-    await view.user.click(screen.getByRole('checkbox', { name: 'Lição de casa' }));
+    await view.user.click(button('Arrumar o quarto'));
+    await view.user.click(button('Lição de casa'));
     await view.user.click(await saveButton());
 
     await waitFor(() => expect(view.router.url.pathname).toBe('/tarefas'));

@@ -353,8 +353,8 @@
     "confirmationHint": "Confiança libera na hora · Responsável vai para a fila · Evidência pede foto",
     "save": "Salvar tarefa",
     "empty": "Nenhuma tarefa ainda.",
-    "countOne": "1 tarefa ativa. Mudanças valem para as próximas vezes.",
-    "countMany": "{{count}} tarefas ativas. Mudanças valem para as próximas vezes.",
+    "countOne": "1 tarefa ativa.",
+    "countMany": "{{count}} tarefas ativas.",
     "filterLabel": "Mostrar tarefas de",
     "dateLabel": "Data",
     "dateInvalid": "Escolha uma data no formato AAAA-MM-DD.",
@@ -428,7 +428,8 @@
     "archiveName": "Arquivar {{title}}",
     "editLink": "Editar",
     "previewStatus": "Para fazer",
-    "previewFallback": "Prévia da tarefa"
+    "previewFallback": "Prévia da tarefa",
+    "newTaskAction": "Nova tarefa"
   },
   "rewards": {
     "title": "Loja da família",

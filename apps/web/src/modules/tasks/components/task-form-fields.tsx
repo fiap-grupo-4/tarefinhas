@@ -6,7 +6,6 @@ import { t } from '@app/i18n';
 import type { IconName } from '@app/icons';
 import {
   Button,
-  Checkbox,
   IconButton,
   IconPicker,
   SegmentedControl,
@@ -30,6 +29,7 @@ import {
   weekdayOptions,
 } from '../catalog';
 import { newStepDraft, type TaskFormErrors, type TaskFormValues } from '../task-form';
+import styles from './tasks.module.css';
 
 export interface FieldProps {
   values: TaskFormValues;
@@ -37,10 +37,13 @@ export interface FieldProps {
   onChange: (patch: Partial<TaskFormValues>) => void;
 }
 
-const message = (errors: TaskFormErrors, field: keyof TaskFormErrors) => {
+const messageOf = (errors: TaskFormErrors, field: keyof TaskFormErrors) => {
   const code = errors[field];
   return code ? errorMessages[code] : undefined;
 };
+
+/** The error text sits beside the field and is announced; ui-web fields get `error` directly. */
+const optionalError = (error: string | undefined) => (error ? { error } : {});
 
 export function BasicsFields({
   values,
@@ -57,8 +60,7 @@ export function BasicsFields({
         helperText={t('parents.tasks.nameHint')}
         placeholder={t('parents.tasks.namePlaceholder')}
         autoComplete="off"
-        required
-        {...optionalError(message(errors, 'title'))}
+        {...optionalError(messageOf(errors, 'title'))}
       />
       <IconPicker
         label={t('parents.tasks.icon')}
@@ -66,7 +68,7 @@ export function BasicsFields({
         optionLabels={taskIconLabels}
         value={values.icon as IconName}
         onValueChange={(icon) => onChange({ icon })}
-        {...optionalError(message(errors, 'icon'))}
+        {...optionalError(messageOf(errors, 'icon'))}
       />
       <Select
         label={t('parents.tasks.category')}
@@ -74,7 +76,7 @@ export function BasicsFields({
         options={categories.map((category) => ({ value: category.id, label: category.name }))}
         value={values.categoryId}
         onValueChange={(categoryId) => onChange({ categoryId })}
-        {...optionalError(message(errors, 'categoryId'))}
+        {...optionalError(messageOf(errors, 'categoryId'))}
       />
     </div>
   );
@@ -88,12 +90,17 @@ export function WhoWhenFields({
 }: FieldProps & { familyChildren: Child[] }) {
   return (
     <div className={sharedStyles.stack}>
-      <ChildrenCheckboxes
-        familyChildren={familyChildren}
-        selected={values.childIds}
-        error={message(errors, 'childIds')}
-        onChange={(childIds) => onChange({ childIds })}
-      />
+      {familyChildren.length === 0 ? (
+        <p className={sharedStyles.muted}>{t('parents.tasks.childrenEmpty')}</p>
+      ) : (
+        <PillSet
+          legend={t('parents.tasks.who')}
+          options={familyChildren.map((child) => ({ id: child.id, label: child.nickname }))}
+          selected={values.childIds}
+          error={messageOf(errors, 'childIds')}
+          onChange={(childIds) => onChange({ childIds })}
+        />
+      )}
       <SegmentedControl
         label={t('parents.tasks.recurrence')}
         options={recurrenceOptions}
@@ -106,14 +113,16 @@ export function WhoWhenFields({
           placeholder="AAAA-MM-DD"
           value={values.date}
           onChangeText={(date) => onChange({ date })}
-          {...optionalError(message(errors, 'date'))}
+          {...optionalError(messageOf(errors, 'date'))}
         />
       ) : null}
       {values.recurrenceType === 'WEEKDAYS' ? (
-        <WeekdayCheckboxes
-          selected={values.weekdays}
-          error={message(errors, 'weekdays')}
-          onChange={(weekdays) => onChange({ weekdays })}
+        <PillSet
+          legend={t('parents.tasks.weekdays')}
+          options={weekdayOptions.map((day) => ({ id: String(day.value), label: day.long }))}
+          selected={values.weekdays.map(String)}
+          error={messageOf(errors, 'weekdays')}
+          onChange={(days) => onChange({ weekdays: days.map(Number) })}
         />
       ) : null}
       {values.recurrenceType === 'WEEKLY' ? (
@@ -135,7 +144,7 @@ export function WhoWhenFields({
           label={t('parents.tasks.time')}
           value={values.time}
           onValueChange={(time) => onChange({ time })}
-          {...optionalError(message(errors, 'time'))}
+          {...optionalError(messageOf(errors, 'time'))}
         />
       ) : null}
     </div>
@@ -143,26 +152,28 @@ export function WhoWhenFields({
 }
 
 export function StepsSupportFields({ values, errors, onChange }: FieldProps) {
-  const stepsError = message(errors, 'steps');
+  const stepsError = messageOf(errors, 'steps');
   return (
     <div className={sharedStyles.stack}>
-      <fieldset className={sharedStyles.stack}>
+      <fieldset className={`${styles.fieldset} ${sharedStyles.stack}`}>
         <legend>{t('parents.tasks.stepsOptional')}</legend>
         {values.steps.map((step, index) => (
-          <div key={step.id} className={sharedStyles.identity}>
-            <TextField
-              label={t('parents.tasks.stepLabel', { number: index + 1 })}
-              placeholder={t('parents.tasks.stepHint')}
-              value={step.text}
-              onChangeText={(text) =>
-                onChange({
-                  steps: values.steps.map((current) =>
-                    current.id === step.id ? { ...current, text } : current,
-                  ),
-                })
-              }
-              {...optionalError(step.text.trim() ? undefined : stepsError)}
-            />
+          <div key={step.id} className={styles.stepRow}>
+            <div className={styles.stepField}>
+              <TextField
+                label={t('parents.tasks.stepLabel', { number: index + 1 })}
+                placeholder={t('parents.tasks.stepHint')}
+                value={step.text}
+                onChangeText={(text) =>
+                  onChange({
+                    steps: values.steps.map((current) =>
+                      current.id === step.id ? { ...current, text } : current,
+                    ),
+                  })
+                }
+                {...optionalError(step.text.trim() ? undefined : stepsError)}
+              />
+            </div>
             <IconButton
               accessibilityLabel={t('parents.tasks.removeStep', { number: index + 1 })}
               iconName="trash"
@@ -194,7 +205,7 @@ export function StepsSupportFields({ values, errors, onChange }: FieldProps) {
         keyboardType="numeric"
         value={values.timerMinutes}
         onChangeText={(timerMinutes) => onChange({ timerMinutes })}
-        {...optionalError(message(errors, 'timerMinutes'))}
+        {...optionalError(messageOf(errors, 'timerMinutes'))}
       />
     </div>
   );
@@ -251,108 +262,80 @@ function GroupFields({
   onChange,
   candidates,
 }: FieldProps & { candidates: { id: string; title: string }[] }) {
-  const selected = values.groupMemberIds;
-  const toggle = (taskId: string, checked: boolean) =>
-    onChange({
-      groupMemberIds: checked ? [...selected, taskId] : selected.filter((id) => id !== taskId),
-    });
   return (
     <div className={sharedStyles.stack}>
       <TextField
         label={t('parents.tasks.groupTitleLabel')}
         value={values.groupTitle}
         onChangeText={(groupTitle) => onChange({ groupTitle })}
-        {...optionalError(message(errors, 'groupTitle'))}
+        {...optionalError(messageOf(errors, 'groupTitle'))}
       />
-      <fieldset className={sharedStyles.stack}>
-        <legend>{t('parents.tasks.groupMembersLabel')}</legend>
-        {candidates.length === 0 ? (
-          <p className={sharedStyles.muted}>{t('parents.tasks.groupNoCandidates')}</p>
-        ) : null}
-        {candidates.map((candidate, index) => {
-          const checked = selected.includes(candidate.id);
-          return (
-            <Checkbox
-              key={candidate.id}
-              label={candidate.title}
-              checked={checked}
-              disabled={!checked && selected.length >= 2}
-              onCheckedChange={(next) => toggle(candidate.id, next)}
-              {...(index === 0 ? optionalError(message(errors, 'groupMemberIds')) : {})}
-            />
-          );
-        })}
-      </fieldset>
+      {candidates.length === 0 ? (
+        <p className={sharedStyles.muted}>{t('parents.tasks.groupNoCandidates')}</p>
+      ) : (
+        <PillSet
+          legend={t('parents.tasks.groupMembersLabel')}
+          options={candidates.map((candidate) => ({ id: candidate.id, label: candidate.title }))}
+          selected={values.groupMemberIds}
+          max={2}
+          error={messageOf(errors, 'groupMemberIds')}
+          onChange={(groupMemberIds) => onChange({ groupMemberIds })}
+        />
+      )}
     </div>
   );
 }
 
-function ChildrenCheckboxes({
-  familyChildren,
+/**
+ * Several options chosen at once, as toggle pills in a fieldset. The first pill carries
+ * `aria-invalid` so the form focuses it after a refused submit.
+ */
+function PillSet({
+  legend,
+  options,
   selected,
+  max,
   error,
   onChange,
 }: {
-  familyChildren: Child[];
+  legend: string;
+  options: { id: string; label: string }[];
   selected: string[];
+  max?: number;
   error: string | undefined;
-  onChange: (childIds: string[]) => void;
+  onChange: (selected: string[]) => void;
 }) {
-  if (familyChildren.length === 0) {
-    return <p className={sharedStyles.muted}>{t('parents.tasks.childrenEmpty')}</p>;
-  }
+  const full = max !== undefined && selected.length >= max;
   return (
-    <fieldset className={sharedStyles.stack}>
-      <legend>{t('parents.tasks.who')}</legend>
-      {familyChildren.map((child, index) => (
-        <Checkbox
-          key={child.id}
-          label={child.nickname}
-          checked={selected.includes(child.id)}
-          onCheckedChange={(checked) =>
-            onChange(
-              checked
-                ? [...selected, child.id]
-                : selected.filter((childId) => childId !== child.id),
-            )
-          }
-          {...(index === 0 ? optionalError(error) : {})}
-        />
-      ))}
+    <fieldset className={styles.fieldset}>
+      <legend>{legend}</legend>
+      <div className={styles.pillGroup}>
+        {options.map((option, index) => {
+          const isOn = selected.includes(option.id);
+          return (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={isOn}
+              disabled={!isOn && full}
+              aria-invalid={error && index === 0 ? true : undefined}
+              className={`${styles.pillToggle} ${isOn ? styles.pillSelected : ''}`}
+              onClick={() =>
+                onChange(
+                  isOn ? selected.filter((id) => id !== option.id) : [...selected, option.id],
+                )
+              }
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+      {error ? (
+        <p role="alert" className={styles.errorText}>
+          {error}
+        </p>
+      ) : null}
     </fieldset>
   );
-}
-
-function WeekdayCheckboxes({
-  selected,
-  error,
-  onChange,
-}: {
-  selected: number[];
-  error: string | undefined;
-  onChange: (days: number[]) => void;
-}) {
-  return (
-    <fieldset className={sharedStyles.stack}>
-      <legend>{t('parents.tasks.weekdays')}</legend>
-      {weekdayOptions.map((day, index) => (
-        <Checkbox
-          key={day.value}
-          label={day.long}
-          checked={selected.includes(day.value)}
-          onCheckedChange={(checked) =>
-            onChange(
-              checked ? [...selected, day.value] : selected.filter((value) => value !== day.value),
-            )
-          }
-          {...(index === 0 ? optionalError(error) : {})}
-        />
-      ))}
-    </fieldset>
-  );
-}
-
-/** The field props take the error only when there is one, so ui-web does not mark it invalid. */
-function optionalError(error: string | undefined) {
-  return error ? { error } : {};
 }

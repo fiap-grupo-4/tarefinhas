@@ -147,39 +147,43 @@ export function TaskForm({
         </p>
       ) : null}
       <div className={styles.layout}>
-        <div className={sharedStyles.stack}>
+        <div className={styles.sections}>
           {shown.map((section) => (
-            <section key={section.key} aria-label={t(section.title)}>
-              <Heading level={2}>{t(section.title)}</Heading>
-              {section.key === 'what' ? (
-                <BasicsFields
-                  values={values}
-                  errors={errors}
-                  onChange={change}
-                  categories={options.categories}
-                />
-              ) : null}
-              {section.key === 'whoWhen' ? (
-                <WhoWhenFields
-                  values={values}
-                  errors={errors}
-                  onChange={change}
-                  familyChildren={options.familyChildren}
-                />
-              ) : null}
-              {section.key === 'steps' ? (
-                <StepsSupportFields values={values} errors={errors} onChange={change} />
-              ) : null}
-              {section.key === 'confirm' ? (
-                <ConfirmationFields
-                  values={values}
-                  errors={errors}
-                  onChange={change}
-                  groupLocked={groupLocked}
-                  groupCandidates={options.groupCandidates}
-                />
-              ) : null}
-            </section>
+            <Surface key={section.key} padding={5}>
+              <section aria-label={t(section.title)} className={sharedStyles.stack}>
+                <div className={styles.sectionHeading}>
+                  <Heading level={2}>{t(section.title)}</Heading>
+                </div>
+                {section.key === 'what' ? (
+                  <BasicsFields
+                    values={values}
+                    errors={errors}
+                    onChange={change}
+                    categories={options.categories}
+                  />
+                ) : null}
+                {section.key === 'whoWhen' ? (
+                  <WhoWhenFields
+                    values={values}
+                    errors={errors}
+                    onChange={change}
+                    familyChildren={options.familyChildren}
+                  />
+                ) : null}
+                {section.key === 'steps' ? (
+                  <StepsSupportFields values={values} errors={errors} onChange={change} />
+                ) : null}
+                {section.key === 'confirm' ? (
+                  <ConfirmationFields
+                    values={values}
+                    errors={errors}
+                    onChange={change}
+                    groupLocked={groupLocked}
+                    groupCandidates={options.groupCandidates}
+                  />
+                ) : null}
+              </section>
+            </Surface>
           ))}
         </div>
         {simple ? null : (

@@ -6,40 +6,50 @@
   gap: var(--space-3);
 }
 
-.pills {
+.pillGroup {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-.pill {
+/* A pill is a toggle: 44 px target, the chosen one filled, never told by colour alone. */
+.pillToggle {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
   padding-inline: var(--space-3);
   border: var(--border-width) solid var(--color-border-default);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface-card);
   color: var(--color-text-default);
   font: inherit;
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
 .pillSelected {
-  background: var(--color-action-primary);
-  border-color: var(--color-action-primary);
-  color: var(--color-action-onPrimary);
+  border-color: var(--color-text-default);
+  background: var(--color-text-default);
+  color: var(--color-surface-page);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border-radius: 1rem;
-  background: var(--color-surface-muted);
+  background: var(--color-surface-card);
   overflow-wrap: anywhere;
 }
 
@@ -65,22 +75,33 @@
   font-weight: var(--font-weight-bold);
 }
 
-.pills .pill {
-  min-height: auto;
-  padding-block: 0.125rem;
-  font-size: var(--font-size-caption);
-  cursor: default;
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.toneTrust {
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem var(--space-3);
+  border: var(--border-width) solid currentcolor;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-default);
+}
+
+.pillMint {
   background: var(--color-surface-pastel-mint);
 }
 
-.toneGuardian {
+.pillLavender {
   background: var(--color-surface-pastel-lavender);
 }
 
-.toneEvidence {
+.pillPeach {
   background: var(--color-surface-pastel-peach);
 }
 
@@ -88,12 +109,47 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+}
+
+/* Fieldsets keep their grouping for assistive tech without the browser's raw border. */
+.fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fieldset legend {
+  margin-bottom: var(--space-2);
+  font-weight: var(--font-weight-bold);
+}
+
+.stepRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.stepField {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .layout {
   display: grid;
   gap: var(--space-5);
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.sectionHeading {
+  margin-bottom: var(--space-3);
 }
 
 .aside {
@@ -111,4 +167,14 @@
     flex-direction: column;
     gap: var(--space-3);
   }
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.errorText {
+  margin: 0;
+  color: var(--color-feedback-danger);
 }

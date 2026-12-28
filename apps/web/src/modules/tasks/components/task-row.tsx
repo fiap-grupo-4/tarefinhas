@@ -2,20 +2,27 @@
 
 import type { ConfirmationLevel, Task } from '@app/domain';
 import { t, type MessageKey } from '@app/i18n';
-import { Button, Icon } from '@app/ui-web';
-import Link from 'next/link';
+import { Button, Icon, PointsBadge } from '@app/ui-web';
+import { useRouter } from 'next/navigation';
 import { sharedStyles } from '@/shared';
 import { iconFor } from '../catalog';
 import { summarizeTask } from '../task-summary';
 import styles from './tasks.module.css';
 
 const LEVEL_TONE: Record<ConfirmationLevel, string | undefined> = {
-  TRUST: styles.toneTrust,
-  GUARDIAN: styles.toneGuardian,
-  EVIDENCE: styles.toneEvidence,
+  TRUST: styles.pillMint,
+  GUARDIAN: styles.pillLavender,
+  EVIDENCE: styles.pillPeach,
+};
+
+const LEVEL_KEY: Record<ConfirmationLevel, MessageKey> = {
+  TRUST: 'parents.tasks.trust',
+  GUARDIAN: 'parents.tasks.guardian',
+  EVIDENCE: 'parents.tasks.evidence',
 };
 
 export function TaskRow({ task, onArchive }: { task: Task; onArchive: (task: Task) => void }) {
+  const router = useRouter();
   return (
     <li className={styles.row}>
       <span className={styles.tile} aria-hidden="true">
@@ -24,22 +31,27 @@ export function TaskRow({ task, onArchive }: { task: Task; onArchive: (task: Tas
       <div className={styles.summary}>
         <span className={styles.rowTitle}>{task.title}</span>
         <span className={sharedStyles.muted}>{summarizeTask(task)}</span>
-        <span className={styles.pills}>
-          <span className={[styles.pill, LEVEL_TONE[task.confirmationLevel]].join(' ')}>
-            {t(`parents.tasks.${levelKey(task.confirmationLevel)}` as MessageKey)}
-          </span>
+      </div>
+      <div className={styles.pills}>
+        <span className={`${styles.pill} ${LEVEL_TONE[task.confirmationLevel]}`}>
+          {t(LEVEL_KEY[task.confirmationLevel])}
         </span>
+        <PointsBadge
+          points={task.points}
+          accessibilityLabel={t('parents.tasks.pointsCount', { count: task.points })}
+        />
       </div>
       <div className={styles.actions}>
-        <Link
-          className={sharedStyles.link}
-          href={`/tarefas/${task.id}`}
-          aria-label={t('parents.tasks.editTitle', { title: task.title })}
-        >
-          {t('parents.tasks.editLink')}
-        </Link>
         <Button
           variant="secondary"
+          iconName="pencil"
+          label={t('parents.tasks.editLink')}
+          accessibilityLabel={t('parents.tasks.editTitle', { title: task.title })}
+          onPress={() => router.push(`/tarefas/${task.id}`)}
+        />
+        <Button
+          variant="secondary"
+          iconName="archive"
           label={t('parents.tasks.archive')}
           accessibilityLabel={t('parents.tasks.archiveName', { title: task.title })}
           onPress={() => onArchive(task)}
@@ -48,6 +60,3 @@ export function TaskRow({ task, onArchive }: { task: Task; onArchive: (task: Tas
     </li>
   );
 }
-
-const levelKey = (level: ConfirmationLevel) =>
-  level === 'TRUST' ? 'trust' : level === 'GUARDIAN' ? 'guardian' : 'evidence';

@@ -768,6 +768,53 @@ describe('A removal waits for the child, and never drops what the child just did
   });
 });
 
+describe('Evidence path (RN-25)', () => {
+  it('stores only the path generated for the occurrence', async () => {
+    const occurrenceId = await insertOccurrence({ status: 'IN_PROGRESS' });
+    await db
+      .updateTable('task')
+      .set({ confirmationLevel: 'EVIDENCE' })
+      .where('id', '=', (eb) =>
+        eb.selectFrom('occurrence').select('taskId').where('id', '=', occurrenceId),
+      )
+      .execute();
+    const headers = {
+      authorization: `Bearer user:${ids.guardianUserA}`,
+      'x-active-child-id': ids.child,
+    };
+    const submit = (evidencePath: string, key: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/occurrences/${occurrenceId}/submit`,
+        headers: { ...headers, 'idempotency-key': `${key}-${occurrenceId}` },
+        payload: { evidencePath },
+      });
+    const stored = () =>
+      db
+        .selectFrom('occurrence')
+        .select(['status', 'evidencePath'])
+        .where('id', '=', occurrenceId)
+        .executeTakeFirstOrThrow();
+
+    const folder = `${ids.family}/${ids.child}/${occurrenceId}`;
+    const refused = await submit(`${folder}/${'../'.repeat(8)}auth/v1/logout`, 'traversal');
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json().code).toBe('EVIDENCE_REQUIRED');
+    expect(await stored()).toEqual({ status: 'IN_PROGRESS', evidencePath: null });
+
+    const upload = await app.inject({
+      method: 'POST',
+      url: '/evidence/upload-url',
+      headers,
+      payload: { occurrenceId, extension: 'png' },
+    });
+    const { path } = upload.json();
+    const accepted = await submit(path, 'generated');
+    expect(accepted.statusCode).toBe(200);
+    expect(await stored()).toEqual({ status: 'SUBMITTED', evidencePath: path });
+  });
+});
+
 describe('Scheduled jobs (B-07)', () => {
   it('generates occurrences once and closes past days', async () => {
     const first = await application.useCases.jobs.generateOccurrences();

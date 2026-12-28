@@ -75,7 +75,11 @@ export function useLeaveGuard(): LeaveGuard {
   return guard;
 }
 
-/** Warns before the tab closes while `dirty`, and makes in-app leaves go through `useLeaveGuard`. */
+/**
+ * Warns before the tab closes while `dirty`, and makes in-app leaves go through `useLeaveGuard`.
+ * Limit: the browser's Back and Forward buttons are not guarded. The App Router changes the
+ * page without a hook that can cancel it, so a draft is lost on those two buttons.
+ */
 export function useUnsavedChanges(dirty: boolean) {
   const id = useId();
   const guard = useLeaveGuard();

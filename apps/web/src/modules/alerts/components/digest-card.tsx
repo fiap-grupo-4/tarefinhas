@@ -17,17 +17,24 @@ export function DigestCard() {
         <p className={sharedStyles.muted}>{t('parents.alerts.digestDesc')}</p>
         <QueryState query={digest}>
           {({ digestTime }) => (
-            <SegmentedControl
-              label={t('parents.alerts.digestTime')}
-              options={digestHourOptions(digestTime)}
-              value={selectValueOf(digestTime)}
-              onValueChange={(value) => {
-                // SegmentedControl has no busy state yet, so a change while saving is ignored here.
-                if (!save.isPending) save.mutate(digestTimeOf(value));
-              }}
-            />
+            <div
+              role="group"
+              aria-label={t('parents.alerts.digestTime')}
+              aria-busy={save.isPending}
+            >
+              <SegmentedControl
+                label={t('parents.alerts.digestTime')}
+                options={digestHourOptions(digestTime)}
+                value={selectValueOf(digestTime)}
+                onValueChange={(value) => {
+                  // SegmentedControl has no busy state yet, so a change while saving is ignored here.
+                  if (!save.isPending) save.mutate(digestTimeOf(value));
+                }}
+              />
+            </div>
           )}
         </QueryState>
+        <p role="status">{save.isPending ? t('parents.alerts.digestSaving') : null}</p>
         {save.error ? <Banner tone="danger" message={errorMessage(save.error)} /> : null}
       </div>
     </Surface>

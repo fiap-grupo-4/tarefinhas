@@ -3,8 +3,15 @@
 import type { HelpAnswer } from '@app/domain';
 import { t } from '@app/i18n';
 import { Banner, EmptyState, Heading } from '@app/ui-web';
-import { useRef } from 'react';
-import { errorMessage, focusHeading, Page, QueryState, sharedStyles } from '@/shared';
+import { useRef, useState } from 'react';
+import {
+  errorMessage,
+  focusHeading,
+  focusIfNotTaken,
+  Page,
+  QueryState,
+  sharedStyles,
+} from '@/shared';
 import { DigestCard } from '../components/digest-card';
 import { HelpRequestItem } from '../components/help-request-item';
 import { NotificationRow } from '../components/notification-item';
@@ -23,19 +30,30 @@ export function AlertsScreen() {
   const answer = useAnswerHelpRequest();
   const markRead = useMarkNotificationRead();
   const others = notifications.data?.filter(isOtherNotice);
-  // A second press before the redraw must not send the same answer again: the key is reused by the view model.
+  // Guards the press before the redraw; the state only tells each card whether its own answer runs.
   const sending = useRef(new Set<string>());
+  const [running, setRunning] = useState<ReadonlySet<string>>(() => new Set());
 
   function answerOnce(requestId: string, value: HelpAnswer) {
     if (sending.current.has(requestId)) return;
     sending.current.add(requestId);
-    answer.mutate(
-      { helpRequestId: requestId, answer: value },
-      {
-        onSuccess: () => focusHeading(),
-        onSettled: () => sending.current.delete(requestId),
-      },
-    );
+    setRunning((current) => new Set(current).add(requestId));
+    const origin = document.activeElement;
+    answer
+      .mutateAsync({ helpRequestId: requestId, answer: value })
+      .then(() => focusIfNotTaken(origin, focusHeading))
+      .catch(() => undefined)
+      .finally(() => {
+        sending.current.delete(requestId);
+        setRunning((current) => without(current, requestId));
+      });
+  }
+
+  function markAsRead(notificationId: string) {
+    const origin = document.activeElement;
+    markRead.mutate(notificationId, {
+      onSuccess: () => focusIfNotTaken(origin, focusHeading),
+    });
   }
   const nothingNew = requests.data?.length === 0 && others?.length === 0;
 
@@ -57,7 +75,7 @@ export function AlertsScreen() {
                 <li key={request.id}>
                   <HelpRequestItem
                     request={request}
-                    pending={answer.isPending}
+                    pending={running.has(request.id)}
                     onAnswer={(value) => answerOnce(request.id, value)}
                   />
                 </li>
@@ -81,9 +99,7 @@ export function AlertsScreen() {
                   <NotificationRow
                     notification={notification}
                     pending={markRead.isPending}
-                    onMarkRead={() =>
-                      markRead.mutate(notification.id, { onSuccess: () => focusHeading() })
-                    }
+                    onMarkRead={() => markAsRead(notification.id)}
                   />
                 </li>
               ))}
@@ -95,4 +111,10 @@ export function AlertsScreen() {
       <DigestCard />
     </Page>
   );
+}
+
+function without(ids: ReadonlySet<string>, id: string) {
+  const next = new Set(ids);
+  next.delete(id);
+  return next;
 }

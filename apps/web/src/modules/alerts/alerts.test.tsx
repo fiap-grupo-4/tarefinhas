@@ -11,6 +11,28 @@ import { AlertsScreen } from '.';
 
 const button = (name: string) => screen.getByRole('button', { name });
 
+/** jsdom blurs a disabled button about 16 ms later, so a focus check waits past that. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+function heldAnswer(backend: ReturnType<typeof guardianBackend>['backend']) {
+  const original = backend.help.answer;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const answer = vi.spyOn(backend.help, 'answer').mockImplementationOnce(async (...args) => {
+    await gate;
+    return original.apply(backend.help, args);
+  });
+  return { answer, release };
+}
+
+/** A busy control is still enabled and focusable: only aria-disabled says it is running. */
+function expectRunning(control: HTMLElement) {
+  expect((control as HTMLButtonElement).disabled).toBe(false);
+  expect(control.getAttribute('aria-disabled')).toBe('true');
+}
+
 function brushingOccurrenceId(sample: ReturnType<typeof guardianBackend>) {
   const occurrence = [...sample.backend.occurrences.values()].find(
     (entry) => entry.taskId === sample.tasks.brushTeeth && entry.childId === sample.children.lia,
@@ -107,19 +129,6 @@ describe('a double press before the redraw', () => {
 });
 
 describe('focus while an answer runs', () => {
-  function heldAnswer(backend: ReturnType<typeof guardianBackend>['backend']) {
-    const original = backend.help.answer;
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const answer = vi.spyOn(backend.help, 'answer').mockImplementationOnce(async (...args) => {
-      await gate;
-      return original.apply(backend.help, args);
-    });
-    return { answer, release };
-  }
-
   it('keeps the focus on the button while the answer is held, and a second press sends nothing', async () => {
     const sample = guardianBackend();
     await askForHelp(sample);
@@ -129,6 +138,8 @@ describe('focus while an answer runs', () => {
     onMyWay.focus();
     await view.user.keyboard('{Enter}');
     await view.user.keyboard('{Enter}');
+    expectRunning(onMyWay);
+    await settle();
     expect(document.activeElement).toBe(onMyWay);
     expect(answer).toHaveBeenCalledTimes(1);
     release();
@@ -137,13 +148,22 @@ describe('focus while an answer runs', () => {
   it('keeps the focus on the same button after a failed answer', async () => {
     const sample = guardianBackend();
     await askForHelp(sample);
-    vi.spyOn(sample.backend.help, 'answer').mockResolvedValueOnce(
-      fail(appError('NETWORK_ERROR', 'Offline')),
-    );
+    let fails!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      fails = resolve;
+    });
+    vi.spyOn(sample.backend.help, 'answer').mockImplementationOnce(async () => {
+      await gate;
+      return fail(appError('NETWORK_ERROR', 'Offline'));
+    });
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
     const resolved = await screen.findByRole('button', { name: t('parents.help.resolved') });
     resolved.focus();
     await view.user.keyboard('{Enter}');
+    expectRunning(resolved);
+    await settle();
+    expect(document.activeElement).toBe(resolved);
+    fails();
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(document.activeElement).toBe(resolved);
   });
@@ -151,10 +171,15 @@ describe('focus while an answer runs', () => {
   it('moves the focus to the page heading after a resolved request leaves', async () => {
     const sample = guardianBackend();
     await askForHelp(sample);
+    const { answer, release } = heldAnswer(sample.backend);
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
     const resolved = await screen.findByRole('button', { name: t('parents.help.resolved') });
     resolved.focus();
     await view.user.keyboard('{Enter}');
+    expect(answer).toHaveBeenCalledTimes(1);
+    expectRunning(resolved);
+    await settle();
+    release();
     await waitFor(() => expect(document.activeElement?.tagName).toBe('H1'));
   });
 });
@@ -170,13 +195,24 @@ describe('focus while a notice is marked as read', () => {
   it('keeps the focus on the button after a failed mark as read', async () => {
     const sample = guardianBackend();
     sample.backend.notifications.push(notice);
-    vi.spyOn(sample.backend.notificationsRepository, 'markRead').mockResolvedValueOnce(
-      fail(appError('NETWORK_ERROR', 'Offline')),
+    let fails!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      fails = resolve;
+    });
+    vi.spyOn(sample.backend.notificationsRepository, 'markRead').mockImplementationOnce(
+      async () => {
+        await gate;
+        return fail(appError('NETWORK_ERROR', 'Offline'));
+      },
     );
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
     const markRead = await screen.findByRole('button', { name: t('parents.alerts.markRead') });
     markRead.focus();
     await view.user.keyboard('{Enter}');
+    expectRunning(markRead);
+    await settle();
+    expect(document.activeElement).toBe(markRead);
+    fails();
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(document.activeElement).toBe(markRead);
   });
@@ -184,11 +220,136 @@ describe('focus while a notice is marked as read', () => {
   it('moves the focus to the page heading after the mark as read works', async () => {
     const sample = guardianBackend();
     sample.backend.notifications.push(notice);
+    const original = sample.backend.notificationsRepository.markRead;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(sample.backend.notificationsRepository, 'markRead').mockImplementationOnce(
+      async (...args) => {
+        await gate;
+        return original.apply(sample.backend.notificationsRepository, args);
+      },
+    );
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
     const markRead = await screen.findByRole('button', { name: t('parents.alerts.markRead') });
     markRead.focus();
     await view.user.keyboard('{Enter}');
+    expectRunning(markRead);
+    await settle();
+    release();
     await waitFor(() => expect(document.activeElement?.tagName).toBe('H1'));
+  });
+});
+
+describe('two requests at once', () => {
+  /** A second open request for the same child, on a copy of the occurrence. */
+  async function twoOpenRequests(sample: ReturnType<typeof guardianBackend>) {
+    await askForHelp(sample);
+    const occurrence = [...sample.backend.occurrences.values()].find(
+      (entry) => entry.childId === sample.children.lia,
+    );
+    if (!occurrence) throw new Error('the child has no occurrence');
+    const copy = { ...occurrence, id: sample.backend.uuid() };
+    sample.backend.occurrences.set(copy.id, copy);
+    sample.backend.activeChildId = sample.children.lia;
+    await sample.backend.help.request(copy.id, 'child-help-key-2');
+    sample.backend.activeChildId = undefined;
+  }
+
+  it('releases each request on its own when both are answered in the same tick', async () => {
+    const sample = guardianBackend();
+    await twoOpenRequests(sample);
+    const answer = vi
+      .spyOn(sample.backend.help, 'answer')
+      .mockResolvedValue(fail(appError('NETWORK_ERROR', 'Offline')));
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const [first, second] = (await screen.findAllByRole('button', {
+      name: t('parents.help.resolved'),
+    })) as [HTMLButtonElement, HTMLButtonElement];
+    act(() => {
+      (first as HTMLButtonElement).click();
+      (second as HTMLButtonElement).click();
+    });
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(first.getAttribute('aria-disabled')).toBeNull());
+    await view.user.click(first);
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(3));
+  });
+
+  it('marks only the answered request as running', async () => {
+    const sample = guardianBackend();
+    await twoOpenRequests(sample);
+    const { answer, release } = heldAnswer(sample.backend);
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const [first, second] = (await screen.findAllByRole('button', {
+      name: t('parents.help.resolved'),
+    })) as [HTMLButtonElement, HTMLButtonElement];
+    first.focus();
+    await view.user.keyboard('{Enter}');
+    expectRunning(first);
+    expect(second.getAttribute('aria-disabled')).toBeNull();
+    expect((second as HTMLButtonElement).disabled).toBe(false);
+    await view.user.click(second);
+    expect(answer).toHaveBeenCalledTimes(2);
+    release();
+  });
+});
+
+describe('focus that somebody else took', () => {
+  it('does not move the focus from the control the person went to, and does not scroll', async () => {
+    const sample = guardianBackend();
+    await askForHelp(sample);
+    const { release } = heldAnswer(sample.backend);
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const resolved = await screen.findByRole('button', { name: t('parents.help.resolved') });
+    resolved.focus();
+    await view.user.keyboard('{Enter}');
+    const sevenHours = screen.getByRole('radio', { name: '7h' });
+    sevenHours.focus();
+    await settle();
+    release();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: t('parents.help.resolved') })).toBeNull(),
+    );
+    expect(document.activeElement).toBe(sevenHours);
+  });
+
+  it('moves the focus to the heading without scrolling when nobody took it', async () => {
+    const sample = guardianBackend();
+    await askForHelp(sample);
+    const { release } = heldAnswer(sample.backend);
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const resolved = await screen.findByRole('button', { name: t('parents.help.resolved') });
+    resolved.focus();
+    await view.user.keyboard('{Enter}');
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    await settle();
+    release();
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('H1'));
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    focus.mockRestore();
+  });
+});
+
+describe('the digest says when it is saving', () => {
+  it('shows a status line and marks the group busy, and keeps the focus on the chosen time', async () => {
+    const sample = guardianBackend();
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    const save = vi
+      .spyOn(sample.backend.digestSchedule, 'save')
+      .mockImplementationOnce(() => new Promise(() => {}));
+    const eighteen = await screen.findByRole('radio', { name: '18h' });
+    eighteen.focus();
+    await view.user.keyboard(' ');
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe(t('parents.alerts.digestSaving'));
+    expect(
+      screen.getByRole('group', { name: t('parents.alerts.digestTime') }).getAttribute('aria-busy'),
+    ).toBe('true');
+    await settle();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(eighteen);
   });
 });
 

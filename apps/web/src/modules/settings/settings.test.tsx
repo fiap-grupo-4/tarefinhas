@@ -536,6 +536,9 @@ describe('focus while the preferences save', () => {
     submit.focus();
     await user.keyboard('{Enter}');
     await user.keyboard('{Enter}');
+    expect((submit as HTMLButtonElement).disabled).toBe(false);
+    expect(submit.getAttribute('aria-disabled')).toBe('true');
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(document.activeElement).toBe(submit);
     expect(save).toHaveBeenCalledTimes(1);
     release();
@@ -566,6 +569,31 @@ describe('focus while the preferences save', () => {
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement).not.toBe(button(t('parents.settings.save')));
     expect(document.activeElement?.closest('form')).toBeTruthy();
+  });
+
+  it('keeps the focus where the person went during a held save', async () => {
+    const { user, sample } = setup();
+    const originalSave = sample.backend.preferencesRepository.save;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(sample.backend.preferencesRepository, 'save').mockImplementationOnce(
+      async (profile, prefs) => {
+        await gate;
+        return originalSave(profile, prefs);
+      },
+    );
+    await user.click(await screen.findByRole('radio', { name: '150%' }));
+    await user.click(button(t('parents.settings.save')));
+    const thirty = radio('130%');
+    thirty.focus();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    release();
+    await waitFor(() =>
+      expect((button(t('parents.settings.save')) as HTMLButtonElement).disabled).toBe(true),
+    );
+    expect(document.activeElement).toBe(thirty);
   });
 
   it('moves the focus into the form after Descartar', async () => {

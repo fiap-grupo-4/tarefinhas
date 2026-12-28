@@ -1,3 +1,13 @@
+/**
+ * Runs the focus move only while nobody else has the focus: the person who went on to another control
+ * during a slow answer keeps it. The body is not a choice, so the move is allowed there.
+ */
+export function focusIfNotTaken(origin: Element | null, move: () => boolean) {
+  const active = document.activeElement;
+  if (active && active !== document.body && active !== origin) return false;
+  return move();
+}
+
 /** Puts the focus on the heading of the screen, if one is showing. */
 export function focusHeading() {
   const heading = [...document.querySelectorAll('h1')].find(

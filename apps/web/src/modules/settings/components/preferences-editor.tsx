@@ -5,7 +5,7 @@ import type { Preferences } from '@app/domain';
 import { t } from '@app/i18n';
 import { Banner, Button } from '@app/ui-web';
 import type { Area } from '@app/tokens';
-import { errorMessage, Form, sharedStyles, useUnsavedChanges } from '@/shared';
+import { errorMessage, Form, focusIfNotTaken, sharedStyles, useUnsavedChanges } from '@/shared';
 import { useRef, useState } from 'react';
 import styles from './preferences-editor.module.css';
 import { changedFields, quietHoursError } from '../view-models/draft';
@@ -33,17 +33,23 @@ export function PreferencesEditor({
   const draft: Preferences = { ...saved, ...changes };
   const dirty = Object.keys(changedFields(changes, saved)).length > 0;
   const quietError = quietHoursError(draft.quietHours);
-  /** Disabled buttons lose the focus, so the focus goes to the first field when the saved state or a discard takes the button away. */
-  function focusFirstField() {
-    fields.current
-      ?.querySelector<HTMLElement>('input, select, textarea, [role="radio"], [role="switch"]')
-      ?.focus();
+  // The control that started the save: the focus moves only while it still has it, or nobody does.
+  const saveOrigin = useRef<Element | null>(null);
+  /** Saving or discarding can take the button away, so the focus moves to the first field. */
+  function focusFirstField(origin: Element | null) {
+    focusIfNotTaken(origin, () => {
+      const first = fields.current?.querySelector<HTMLElement>(
+        'input, select, textarea, [role="radio"], [role="switch"]',
+      );
+      first?.focus({ preventScroll: true });
+      return first !== undefined && first !== null;
+    });
   }
   const save = useSavePreferences(
     profile,
     (sent) => {
       setChanges((current) => changedFields(current, sent));
-      focusFirstField();
+      focusFirstField(saveOrigin.current);
     },
     // A failed save keeps the edits, and drops the ones that already match what is saved.
     () => setChanges((current) => changedFields(current, saved)),
@@ -65,6 +71,7 @@ export function PreferencesEditor({
       fields.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus();
       return;
     }
+    saveOrigin.current = document.activeElement;
     save.mutate(draft);
   }
 
@@ -101,8 +108,9 @@ export function PreferencesEditor({
               label={t('parents.settings.discard')}
               disabled={!dirty}
               onPress={() => {
+                const origin = document.activeElement;
                 setChanges({});
-                focusFirstField();
+                focusFirstField(origin);
               }}
             />
           </div>

@@ -14,6 +14,7 @@ export function HelpRequests({ now }: { now: Date }) {
   const requests = useOpenHelpRequests();
   const answer = useAnswerHelp();
   const [message, setMessage] = useState<string>();
+  const [failure, setFailure] = useState<{ requestId: string; message: string }>();
   const messageRef = useRef<HTMLParagraphElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
 
@@ -24,23 +25,24 @@ export function HelpRequests({ now }: { now: Date }) {
 
   // A failed answer keeps its button on screen: the focus goes to the error, so it is not lost.
   useEffect(() => {
-    if (answer.error) errorRef.current?.focus();
-  }, [answer.error]);
+    if (failure) errorRef.current?.focus();
+  }, [failure]);
 
-  function respond(request: HelpRequestSummary, nextAnswer: 'ON_THE_WAY' | 'RESOLVED') {
+  // The failure belongs to its request: answering another one does not erase it.
+  async function respond(request: HelpRequestSummary, nextAnswer: 'ON_THE_WAY' | 'RESOLVED') {
     if (answer.isPending) return;
     setMessage(undefined);
-    answer.mutate(
-      { helpRequestId: request.id, answer: nextAnswer },
-      {
-        onSuccess: () =>
-          setMessage(
-            nextAnswer === 'RESOLVED'
-              ? t('parents.panel.helpResolved')
-              : t('parents.panel.helpAnswered', { name: request.childNickname }),
-          ),
-      },
-    );
+    try {
+      await answer.mutateAsync({ helpRequestId: request.id, answer: nextAnswer });
+      setFailure((current) => (current?.requestId === request.id ? undefined : current));
+      setMessage(
+        nextAnswer === 'RESOLVED'
+          ? t('parents.panel.helpResolved')
+          : t('parents.panel.helpAnswered', { name: request.childNickname }),
+      );
+    } catch (cause) {
+      setFailure({ requestId: request.id, message: errorMessage(cause) });
+    }
   }
 
   return (
@@ -50,9 +52,9 @@ export function HelpRequests({ now }: { now: Date }) {
           {message}
         </p>
       ) : null}
-      {answer.isError ? (
+      {failure ? (
         <p role="alert" tabIndex={-1} ref={errorRef} className={sharedStyles.muted}>
-          {errorMessage(answer.error)}
+          {failure.message}
         </p>
       ) : null}
       <QueryState query={requests} isEmpty={(list) => list.length === 0} empty={null}>

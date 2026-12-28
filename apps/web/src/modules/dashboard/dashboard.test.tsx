@@ -555,6 +555,43 @@ describe('day detail', () => {
     expect(await screen.findByRole('heading', { name: 'Dia de Theo' })).toBeTruthy();
   });
 
+  it('keeps the failure of an earlier help answer while a later one is sent', async () => {
+    const { backend, tasks, children } = familyWithProgress();
+    backend.activeChildId = children.theo;
+    setStatus(backend, tasks.homework, children.theo, 'PENDING');
+    setStatus(backend, tasks.homework, children.lia, 'PENDING');
+    const useCases = createUseCases(backend);
+    await useCases.help.requestHelp.execute({
+      occurrenceId: occurrenceOf(backend, tasks.homework, children.theo).id,
+    });
+    backend.activeChildId = children.lia;
+    await useCases.help.requestHelp.execute({
+      occurrenceId: occurrenceOf(backend, tasks.homework, children.lia).id,
+    });
+    backend.activeChildId = children.theo;
+    const real = backend.help.answer;
+    let calls = 0;
+    backend.help.answer = async (id, answer, key) => {
+      calls += 1;
+      if (calls === 1) return fail(appError('NETWORK_ERROR', 'offline'));
+      return real(id, answer, key);
+    };
+    const view = renderApp(<PanelScreen />, { backend, path: '/painel' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.panel.onMyWayFor', { task: 'Lição de casa', name: 'Theo' }),
+      }),
+    );
+    await screen.findByRole('alert');
+    await view.user.click(
+      screen.getByRole('button', {
+        name: t('parents.panel.onMyWayFor', { task: 'Lição de casa', name: 'Lia' }),
+      }),
+    );
+    await screen.findByText(t('parents.panel.helpAnswered', { name: 'Lia' }));
+    expect(screen.getByRole('alert').textContent).toContain(t('errors.NETWORK_ERROR'));
+  });
+
   it('shows the school events and the help requests of the day', async () => {
     const { backend, tasks, children } = familyWithProgress();
     const useCases = createUseCases(backend);

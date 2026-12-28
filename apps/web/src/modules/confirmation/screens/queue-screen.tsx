@@ -60,6 +60,8 @@ export function QueueScreen() {
   const shown = simple ? items.slice(current, current + 1) : items;
   const busy = approve.isPending || returnTask.isPending;
   const photo = items.find((item) => item.occurrenceId === photoId);
+  // A photo whose row left the queue closes for good, so it does not reopen when the row comes back.
+  if (queue.isSuccess && photoId && !photo) setPhotoId(undefined);
   const approvingIds = new Set(
     approve.isPending ? (approve.variables ?? []).map((ref) => ref.occurrenceId) : [],
   );

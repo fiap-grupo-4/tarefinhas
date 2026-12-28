@@ -505,6 +505,36 @@ describe('confirmation queue', () => {
     expect((again as HTMLInputElement).checked).toBe(false);
   });
 
+  it('does not reopen a photo whose row left the queue and came back by realtime', async () => {
+    const { backend, tasks, children } = familyWithSubmissions();
+    const tidyId = submit(backend, tasks.tidyRoom, children.lia, { evidencePath: 'lia/room.jpg' });
+    function Realtime() {
+      useFamilyRealtime(backend.familyId);
+      return null;
+    }
+    const view = renderApp(
+      <>
+        <Realtime />
+        <QueueScreen />
+      </>,
+      { backend, path: '/confirmacoes' },
+    );
+    await view.user.click(
+      await screen.findByRole('button', { name: new RegExp(t('parents.queue.seePhoto')) }),
+    );
+    expect(screen.getByRole('dialog')).toBeTruthy();
+
+    // With the photo still open, the task is decided elsewhere, then it is submitted again with its photo.
+    const row = backend.occurrences.get(tidyId)!;
+    backend.occurrences.set(tidyId, { ...row, status: 'APPROVED' });
+    backend.emit({ topic: 'occurrence', type: 'UPDATE' });
+    await waitFor(() => expect(screen.queryByText('Arrumar o quarto')).toBeNull());
+    backend.occurrences.set(tidyId, { ...row, status: 'SUBMITTED' });
+    backend.emit({ topic: 'occurrence', type: 'UPDATE' });
+    await screen.findByText('Arrumar o quarto');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('shows the empty state when nothing waits', async () => {
     const { backend } = guardianBackend();
     renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });

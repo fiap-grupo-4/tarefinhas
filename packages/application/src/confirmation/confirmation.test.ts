@@ -104,6 +104,22 @@ describe('Confirmation queue', () => {
     expect(singleKeys).toEqual(['return-once', 'approve-once', 'approve-once']);
   });
 
+  it('sends the batch ids in a fixed order, so the same selection has the same body', async () => {
+    const { useCases, backend, tasks, children } = setup();
+    const first = await submitForGuardian(useCases, backend, tasks.homework, children.lia);
+    const second = await submitForGuardian(useCases, backend, tasks.homework, children.theo);
+    const sent: string[][] = [];
+    const approveBatch = backend.confirmations.approveBatch;
+    backend.confirmations.approveBatch = (ids, key) => {
+      sent.push(ids);
+      return approveBatch(ids, key);
+    };
+    await useCases.confirmation.approveOccurrences.execute({ occurrenceIds: [second, first] });
+    await useCases.confirmation.approveOccurrences.execute({ occurrenceIds: [first, second] });
+    expect(sent[0]).toEqual([first, second].sort());
+    expect(sent[1]).toEqual(sent[0]);
+  });
+
   it('requires a message to return an occurrence', async () => {
     const { useCases, backend, tasks, children } = setup();
     const occurrenceId = await submitForGuardian(useCases, backend, tasks.homework, children.lia);

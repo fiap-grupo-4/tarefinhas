@@ -87,7 +87,8 @@ export class ApproveOccurrences implements UseCase<
 
   /** A retry of the same action passes the key of its first attempt. */
   async execute(input: { occurrenceIds: string[]; idempotencyKey?: string | undefined }) {
-    const ids = [...new Set(input.occurrenceIds)];
+    // A fixed order: the same selection always sends the same body, so its key matches.
+    const ids = [...new Set(input.occurrenceIds)].sort();
     const key = input.idempotencyKey ?? this.deps.keys.create();
     if (ids.length === 0) return fail(appError('VALIDATION_ERROR', 'Select at least one task'));
     if (ids.length > 1) return this.deps.confirmations.approveBatch(ids, key);

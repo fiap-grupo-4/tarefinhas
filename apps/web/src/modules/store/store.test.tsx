@@ -1,0 +1,150 @@
+// @vitest-environment jsdom
+import { appError } from '@app/application';
+import { createUseCases } from '@app/application/testing';
+import { fail } from '@app/domain';
+import { t } from '@app/i18n';
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
+import { RewardsScreen } from '.';
+
+const button = (name: string) => screen.getByRole('button', { name });
+
+/** The sample family with Lia waiting for the film she traded 30 points for. */
+async function withRedemption() {
+  const sample = guardianBackend();
+  const { backend, children, rewardId } = sample;
+  backend.ledger.push({
+    childId: children.lia,
+    amount: 50,
+    reason: 'CREDIT_APPROVAL',
+    referenceId: backend.uuid(),
+  });
+  backend.activeChildId = children.lia;
+  const requested = await createUseCases(backend).store.requestRedemption.execute({
+    childId: children.lia,
+    rewardId,
+  });
+  if (!requested.success) throw new Error(requested.error.code);
+  backend.activeChildId = undefined;
+  return { ...sample, redemptionId: requested.data.redemptionId };
+}
+
+const what = { what: 'Escolher o filme', kid: 'Lia' };
+const deliverName = t('parents.rewards.deliverNamed', what);
+const cancelName = t('parents.rewards.cancelNamed', what);
+const deliveries = () => screen.getByRole('region', { name: t('parents.rewards.toDeliver') });
+const focusedText = () => document.activeElement?.textContent;
+
+describe('RewardsScreen, redemptions', () => {
+  it('delivers a redemption once and leaves the focus on the section', async () => {
+    const { backend, redemptionId } = await withRedemption();
+    const view = renderApp(<RewardsScreen />, { backend });
+    await view.user.dblClick(await screen.findByRole('button', { name: deliverName }));
+    expect(await screen.findByText(t('parents.rewards.delivered', what))).toBeTruthy();
+    expect(backend.redemptions.get(redemptionId)?.status).toBe('DELIVERED');
+    expect(await screen.findByText(t('parents.rewards.emptyDeliveries'))).toBeTruthy();
+    expect(focusedText()).toBe(t('parents.rewards.toDeliver'));
+  });
+
+  it('cancels only after confirmation and says the new balance', async () => {
+    const { backend, children, redemptionId } = await withRedemption();
+    const view = renderApp(<RewardsScreen />, { backend });
+    await view.user.click(await screen.findByRole('button', { name: cancelName }));
+    await view.user.click(button(t('parents.rewards.cancelKeep')));
+    expect(backend.redemptions.get(redemptionId)?.status).toBe('REQUESTED');
+    expect(document.activeElement).toBe(button(cancelName));
+
+    await view.user.click(button(cancelName));
+    await view.user.click(button(t('parents.rewards.cancelConfirm')));
+    const message = t('parents.rewards.cancelled', { kid: 'Lia', points: 30, balance: 50 });
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(backend.balance(children.lia)).toBe(50);
+    await waitFor(() => expect(focusedText()).toBe(t('parents.rewards.toDeliver')));
+  });
+
+  it('shows why a delivery did not go through and lets the guardian try again', async () => {
+    const { backend } = await withRedemption();
+    const deliver = backend.redemptionGateway.deliver;
+    backend.redemptionGateway.deliver = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const view = renderApp(<RewardsScreen />, { backend });
+    await view.user.click(await screen.findByRole('button', { name: deliverName }));
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    backend.redemptionGateway.deliver = deliver;
+    await view.user.click(button(deliverName));
+    expect(await screen.findByText(t('parents.rewards.delivered', what))).toBeTruthy();
+  });
+
+  it('shows one request at a time and no catalogue in simple mode', async () => {
+    const { backend } = await withRedemption();
+    renderApp(<RewardsScreen />, { backend, complexity: 'simple' });
+    expect(await screen.findByRole('button', { name: deliverName })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: cancelName })).toBeNull();
+    expect(screen.queryByText(t('parents.rewards.experiences'))).toBeNull();
+  });
+});
+
+describe('RewardsScreen, experiences', () => {
+  it('creates an experience after showing what is wrong beside each field', async () => {
+    const view = renderApp(<RewardsScreen />);
+    await view.user.click(await screen.findByRole('button', { name: t('parents.rewards.new') }));
+    const title = screen.getByRole('textbox', { name: t('parents.rewards.nameRequired') });
+    const cost = screen.getByRole('textbox', { name: t('parents.rewards.costLabel') });
+    await view.user.type(cost, '0');
+    await view.user.click(button(t('parents.rewards.save')));
+    expect(await screen.findByText(t('parents.rewards.titleInvalid'))).toBeTruthy();
+    expect(screen.getByText(t('parents.rewards.costInvalid'))).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(title));
+
+    await view.user.type(title, 'Piquenique');
+    await view.user.clear(cost);
+    await view.user.type(cost, '80');
+    await view.user.click(button(t('parents.rewards.save')));
+    expect(await screen.findByText('Piquenique')).toBeTruthy();
+    expect([...view.backend.rewards.values()].at(-1)).toMatchObject({ cost: 80, icon: 'gift' });
+    expect(document.activeElement).toBe(button(t('parents.rewards.new')));
+  });
+
+  it('edits an experience keeping its icon, and archives it after confirmation', async () => {
+    const { backend, rewardId } = guardianBackend();
+    const view = renderApp(<RewardsScreen />, { backend });
+    const name = 'Escolher o filme';
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.rewards.editName', { name }) }),
+    );
+    const cost = screen.getByRole('textbox', { name: t('parents.rewards.costLabel') });
+    await view.user.clear(cost);
+    await view.user.type(cost, '45');
+    await view.user.click(button(t('parents.rewards.save')));
+    expect(await screen.findByText(t('parents.rewards.points', { points: 45 }))).toBeTruthy();
+    expect(backend.rewards.get(rewardId)?.icon).toBe('film');
+
+    await view.user.click(button(t('parents.rewards.archiveName', { name })));
+    const dialog = screen.getByRole('dialog');
+    await view.user.click(
+      within(dialog).getByRole('button', { name: t('parents.rewards.archive') }),
+    );
+    expect(await screen.findByText(t('parents.rewards.emptyCatalog'))).toBeTruthy();
+    expect(backend.rewards.get(rewardId)?.archived).toBe(true);
+  });
+
+  it('offers to try again when the store does not load', async () => {
+    const { backend } = guardianBackend();
+    const list = backend.rewardRepository.list;
+    backend.rewardRepository.list = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const view = renderApp(<RewardsScreen />, { backend });
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    backend.rewardRepository.list = list;
+    await view.user.click(button(t('common.actions.tryAgain')));
+    expect(await screen.findByText('Escolher o filme')).toBeTruthy();
+    expect(within(deliveries()).getByText(t('parents.rewards.emptyDeliveries'))).toBeTruthy();
+  });
+
+  it('has no accessibility violations with a request and the form open', async () => {
+    const { backend } = await withRedemption();
+    const view = renderApp(<RewardsScreen />, { backend });
+    await screen.findByRole('button', { name: deliverName });
+    await view.user.click(button(t('parents.rewards.new')));
+    await expectNoAxeViolations(view.container);
+  });
+});

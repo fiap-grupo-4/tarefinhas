@@ -440,7 +440,10 @@ describe('Removing occurrences keeps help requests and frees choices (RN-12, RN-
       .set({ recurrence: JSON.stringify({ type: 'ONCE', date: '2026-12-30' }) })
       .where('id', '=', taskId)
       .execute();
-    const synced = await application.useCases.tasks.syncTaskOccurrences(guardianContext('A'), taskId);
+    const synced = await application.useCases.tasks.syncTaskOccurrences(
+      guardianContext('A'),
+      taskId,
+    );
     expect(synced.success).toBe(true);
 
     const helpKept = await db

@@ -359,6 +359,122 @@ describe('Task changes reach the stored occurrences (RN-12 to RN-14)', () => {
   });
 });
 
+describe('Removing occurrences keeps help requests and frees choices (RN-12, RN-35)', () => {
+  it('keeps an occurrence with an open help request, and frees the choice of a removed one', async () => {
+    const taskId = randomUUID();
+    const groupId = randomUUID();
+    const category = await db
+      .selectFrom('category')
+      .select('id')
+      .where('familyId', 'is', null)
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto('choiceGroup')
+      .values({ id: groupId, familyId: ids.family, title: 'Escolha da noite' })
+      .execute();
+    await db
+      .insertInto('task')
+      .values({
+        id: taskId,
+        familyId: ids.family,
+        categoryId: category.id,
+        choiceGroupId: groupId,
+        title: 'Desenhar',
+        icon: 'palette',
+        recurrence: JSON.stringify({ type: 'DAILY' }),
+        period: 'NIGHT',
+        confirmationLevel: 'TRUST',
+        points: 5,
+      })
+      .execute();
+    await db
+      .insertInto('taskAssignment')
+      .values({ taskId, childId: ids.child, familyId: ids.family })
+      .execute();
+    const [withHelp, chosen] = await db
+      .insertInto('occurrence')
+      .values([
+        {
+          familyId: ids.family,
+          taskId,
+          childId: ids.child,
+          day: '2026-12-20',
+          status: 'PENDING',
+          pointsSnapshot: 5,
+          titleSnapshot: 'Desenhar',
+        },
+        {
+          familyId: ids.family,
+          taskId,
+          childId: ids.child,
+          day: '2026-12-22',
+          status: 'PENDING',
+          pointsSnapshot: 5,
+          titleSnapshot: 'Desenhar',
+        },
+      ])
+      .returning('id')
+      .execute();
+    await db
+      .insertInto('helpRequest')
+      .values({
+        familyId: ids.family,
+        occurrenceId: withHelp?.id as string,
+        childId: ids.child,
+        status: 'OPEN',
+      })
+      .execute();
+    await db
+      .insertInto('dailyChoice')
+      .values({
+        familyId: ids.family,
+        choiceGroupId: groupId,
+        childId: ids.child,
+        day: '2026-12-22',
+        chosenTaskId: taskId,
+      })
+      .execute();
+
+    await db
+      .updateTable('task')
+      .set({ recurrence: JSON.stringify({ type: 'ONCE', date: '2026-12-30' }) })
+      .where('id', '=', taskId)
+      .execute();
+    const synced = await application.useCases.tasks.syncTaskOccurrences(guardianContext('A'), taskId);
+    expect(synced.success).toBe(true);
+
+    const helpKept = await db
+      .selectFrom('helpRequest')
+      .select('id')
+      .where('occurrenceId', '=', withHelp?.id as string)
+      .execute();
+    expect(helpKept).toHaveLength(1);
+    const occurrenceKept = await db
+      .selectFrom('occurrence')
+      .select('id')
+      .where('id', '=', withHelp?.id as string)
+      .executeTakeFirst();
+    expect(occurrenceKept).toBeDefined();
+    const removedChoice = await db
+      .selectFrom('occurrence')
+      .select('id')
+      .where('id', '=', chosen?.id as string)
+      .executeTakeFirst();
+    expect(removedChoice).toBeUndefined();
+    const choice = await db
+      .selectFrom('dailyChoice')
+      .select('chosenTaskId')
+      .where('choiceGroupId', '=', groupId)
+      .where('childId', '=', ids.child)
+      .where('day', '=', '2026-12-22')
+      .executeTakeFirst();
+    expect(choice).toBeUndefined();
+
+    await db.deleteFrom('task').where('id', '=', taskId).execute();
+    await db.deleteFrom('choiceGroup').where('id', '=', groupId).execute();
+  });
+});
+
 describe('Scheduled jobs (B-07)', () => {
   it('generates occurrences once and closes past days', async () => {
     const first = await application.useCases.jobs.generateOccurrences();

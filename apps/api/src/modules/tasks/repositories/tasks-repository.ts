@@ -283,11 +283,19 @@ export function createTasksRepository(db: DbExecutor): TasksRepository {
 
     async deleteOccurrences(ids) {
       if (ids.length === 0) return;
-      await db
-        .deleteFrom('occurrence')
-        .where('id', 'in', ids)
-        .where('status', '=', 'PENDING')
-        .execute();
+      // Only pending occurrences with no open help request go: the help request cascade would
+      // drop a request nobody has answered, and a choice made for a removed occurrence would keep
+      // hiding the other options of its group.
+      const removable = sql`select o.id from occurrence o
+        where o.id = any(${ids}::uuid[]) and o.status = 'PENDING'
+        and not exists (select 1 from help_request h
+          where h.occurrence_id = o.id and h.status in ('OPEN', 'ON_THE_WAY'))`;
+      await sql`delete from daily_choice dc using occurrence o, task t
+        where o.id in (${removable})
+        and dc.child_id = o.child_id and dc.day = o.day
+        and t.id = o.task_id and dc.choice_group_id = t.choice_group_id
+        and dc.chosen_task_id = o.task_id`.execute(db);
+      await sql`delete from occurrence where id in (${removable})`.execute(db);
     },
 
     async findChoiceGroup(id) {

@@ -9,15 +9,19 @@ import { taskFormFromTask, toGroupRequest, toTaskInput, type TaskFormValues } fr
 /** What a save left undone. The task itself is always saved when these are listed. */
 export type TaskPending = 'group' | 'occurrences';
 
+/**
+ * `attempts` is every draft the guardian has sent for this task, the current one last. A lost
+ * response can leave any of them stored, and a retry must recognise it.
+ */
 export type SaveTaskInput =
-  /** `firstAttempt` is the draft as the first create sent it, before any retry. */
-  | { mode: 'create'; draftId: string; form: TaskFormValues; firstAttempt: TaskFormValues }
+  | { mode: 'create'; draftId: string; form: TaskFormValues; attempts: TaskFormValues[] }
   | {
       mode: 'edit';
       taskId: string;
       expectedUpdatedAt: string;
       form: TaskFormValues;
       groupLocked: boolean;
+      attempts: TaskFormValues[];
     };
 
 export interface SaveTaskOutcome {
@@ -29,14 +33,17 @@ export interface SaveTaskOutcome {
 }
 
 type CreateInput = Extract<SaveTaskInput, { mode: 'create' }>;
+type EditInput = Extract<SaveTaskInput, { mode: 'edit' }>;
+type StoredTask = { task: Task; childIds: string[]; updatedAt: string };
 
-/** The stored task is what the first attempt wrote: nobody has changed or archived it since. */
-function isFirstAttemptStored(
-  stored: { task: Task; childIds: string[] },
-  firstAttempt: TaskFormValues,
-): boolean {
+/** The stored task is one of ours when it is not archived and equals a draft this guardian sent. */
+function isOneOfAttempts(stored: { task: Task; childIds: string[] }, attempts: TaskFormValues[]) {
   if (stored.task.archived) return false;
-  const written = toTaskInput(firstAttempt);
+  return attempts.some((attempt) => sameContent(stored, attempt));
+}
+
+function sameContent(stored: { task: Task; childIds: string[] }, form: TaskFormValues): boolean {
+  const written = toTaskInput(form);
   const current = toTaskInput(taskFormFromTask(stored.task, stored.childIds));
   return (
     JSON.stringify(written.input) === JSON.stringify(current.input) &&
@@ -45,28 +52,61 @@ function isFirstAttemptStored(
 }
 
 /**
- * A retry of a create whose response was lost finds the id stored. When the stored task is still
- * the first attempt, the retry saves as an edit of it, with the version it has now. Anything else
- * is a real conflict and reaches the guardian with the draft kept.
+ * A save refused as a conflict may be our own lost response. When the stored task is one of the
+ * drafts sent, it is ours: the save finishes against its version, or is reported as saved when it
+ * already holds this draft. A failed read is a network error, not a conflict. Anything else is a
+ * real conflict, and the caller reports it.
  */
+async function resumeOwnSave(
+  useCases: UseCases,
+  taskId: string,
+  form: TaskFormValues,
+  attempts: TaskFormValues[],
+): Promise<SaveResult | undefined> {
+  const fetched = await useCases.tasks.getTask.execute({ taskId });
+  if (!fetched.success) throw new AppFailure(fetched.error);
+  const stored: StoredTask | undefined = fetched.data;
+  if (!stored || !isOneOfAttempts(stored, attempts)) return undefined;
+  if (sameContent(stored, form)) {
+    return { task: stored.task, updatedAt: stored.updatedAt, occurrencesPending: false };
+  }
+  const { input: changes, childIds } = toTaskInput(form);
+  return unwrap(
+    useCases.tasks.updateTask.execute({
+      taskId,
+      expectedUpdatedAt: stored.updatedAt,
+      changes,
+      childIds,
+    }),
+  );
+}
+
+type SaveResult = { task: Task; updatedAt: string; occurrencesPending: boolean };
+
 async function createOrResume(useCases: UseCases, familyId: string, input: CreateInput) {
   const { input: changes, childIds } = toTaskInput(input.form);
   const request = { familyId, task: { ...changes, id: input.draftId }, childIds };
   const created = await useCases.tasks.createTask.execute(request);
   if (created.success) return created.data;
   if (created.error.code !== 'CONFLICT') throw new AppFailure(created.error);
-  const stored = await useCases.tasks.getTask.execute({ taskId: input.draftId });
-  if (!stored.success || !stored.data || !isFirstAttemptStored(stored.data, input.firstAttempt)) {
-    throw new AppFailure(created.error);
-  }
-  return unwrap(
-    useCases.tasks.updateTask.execute({
-      taskId: input.draftId,
-      expectedUpdatedAt: stored.data.updatedAt,
-      changes,
-      childIds,
-    }),
-  );
+  const resumed = await resumeOwnSave(useCases, input.draftId, input.form, input.attempts);
+  if (resumed) return resumed;
+  throw new AppFailure(created.error);
+}
+
+async function editTask(useCases: UseCases, input: EditInput): Promise<SaveResult> {
+  const { input: changes, childIds } = toTaskInput(input.form);
+  const updated = await useCases.tasks.updateTask.execute({
+    taskId: input.taskId,
+    expectedUpdatedAt: input.expectedUpdatedAt,
+    changes,
+    childIds,
+  });
+  if (updated.success) return updated.data;
+  if (updated.error.code !== 'CONFLICT') throw new AppFailure(updated.error);
+  const resumed = await resumeOwnSave(useCases, input.taskId, input.form, input.attempts);
+  if (resumed) return resumed;
+  throw new AppFailure(updated.error);
 }
 
 /**
@@ -83,6 +123,7 @@ async function saveTask(
       ? await createOrResume(useCases, familyId, input)
       : await editTask(useCases, input);
   const pending: TaskPending[] = [];
+  let updatedAt = saved.updatedAt;
   const group = toGroupRequest(input.form, {
     groupLocked: input.mode === 'edit' && input.groupLocked,
   });
@@ -92,22 +133,17 @@ async function saveTask(
       title: group.title,
       taskIds: [saved.task.id, ...group.taskIds],
     });
-    if (!formed.success) pending.push('group');
+    if (formed.success) {
+      // Forming the group writes the task again: the next save must carry the version it left.
+      const current = await useCases.tasks.getTask.execute({ taskId: saved.task.id });
+      if (!current.success) throw new AppFailure(current.error);
+      updatedAt = current.data.updatedAt;
+    } else {
+      pending.push('group');
+    }
   }
   if (saved.occurrencesPending) pending.push('occurrences');
-  return { taskId: saved.task.id, task: saved.task, updatedAt: saved.updatedAt, pending };
-}
-
-async function editTask(useCases: UseCases, input: Extract<SaveTaskInput, { mode: 'edit' }>) {
-  const { input: changes, childIds } = toTaskInput(input.form);
-  return unwrap(
-    useCases.tasks.updateTask.execute({
-      taskId: input.taskId,
-      expectedUpdatedAt: input.expectedUpdatedAt,
-      changes,
-      childIds,
-    }),
-  );
+  return { taskId: saved.task.id, task: saved.task, updatedAt, pending };
 }
 
 export function useTaskActions() {

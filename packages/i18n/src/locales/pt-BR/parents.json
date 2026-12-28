@@ -437,6 +437,7 @@
     "previewFallback": "Prévia da tarefa",
     "newTaskAction": "Nova tarefa",
     "reloadCurrent": "Recarregar a versão atual",
+    "openCreated": "Abrir a tarefa criada",
     "childEmpty": "Nenhuma tarefa para {{name}} por enquanto.",
     "datePast": "Escolha hoje ou uma data que ainda não passou.",
     "datePlaceholder": "dd/mm/aaaa",

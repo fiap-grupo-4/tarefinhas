@@ -57,7 +57,8 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   const [reloadFailure, setReloadFailure] = useState<unknown>(undefined);
   // Created once per draft: a retried create reuses it, so a lost response cannot save twice.
   const [draftId] = useState(() => crypto.randomUUID());
-  const firstAttempt = useRef<TaskFormValues | undefined>(undefined);
+  // Every draft sent for this task, so a lost response can be recognised whichever one it was.
+  const attempts = useRef<TaskFormValues[]>([]);
   if (
     taskId !== undefined &&
     baseline === undefined &&
@@ -69,7 +70,11 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
 
   const queries = [categories, children, tasks, ...(taskId ? [detail] : [])];
   // A failed refetch keeps the data it had, so only a failure with nothing to show blocks the form.
-  const failed = queries.find((query) => query.isError && query.data === undefined);
+  // A cached task whose refresh failed has no fresh version to start from, so it blocks too.
+  const unpinned = taskId !== undefined && baseline === undefined && detail.isError;
+  const failed =
+    queries.find((query) => query.isError && query.data === undefined) ??
+    (unpinned ? detail : undefined);
   if (failed) {
     return (
       <Page title={title} backTo={backTo}>
@@ -111,7 +116,7 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   }
 
   async function submit(form: TaskFormValues) {
-    firstAttempt.current ??= form;
+    attempts.current = [...attempts.current, form];
     const outcome = await actions.save.mutateAsync(
       savedTask
         ? {
@@ -120,8 +125,9 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
             expectedUpdatedAt: savedTask.updatedAt,
             groupLocked,
             form,
+            attempts: attempts.current,
           }
-        : { mode: 'create', draftId, form, firstAttempt: firstAttempt.current },
+        : { mode: 'create', draftId, form, attempts: attempts.current },
     );
     finish(outcome);
   }
@@ -198,7 +204,14 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
             : t('parents.tasks.conflictHint')
         }
         onSubmit={submit}
-        onReload={taskId === undefined ? undefined : reloadCurrent}
+        conflictRecovery={
+          taskId === undefined
+            ? {
+                label: t('parents.tasks.openCreated'),
+                run: () => router.push(`/tarefas/${draftId}`),
+              }
+            : { label: t('parents.tasks.reloadCurrent'), run: reloadCurrent }
+        }
       />
     </Page>
   );

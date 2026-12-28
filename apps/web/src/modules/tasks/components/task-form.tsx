@@ -35,6 +35,12 @@ export interface TaskFormOptions {
 
 type SectionKey = 'what' | 'whoWhen' | 'steps' | 'confirm';
 
+/** A conflict's way out, named for the guardian. */
+export interface ConflictRecovery {
+  label: string;
+  run: () => unknown;
+}
+
 // Each simple-mode step asks only for the fields in it, so an error never hides behind a later step.
 const SECTIONS: { key: SectionKey; title: MessageKey; fields: TaskFormField[] }[] = [
   {
@@ -68,8 +74,8 @@ interface TaskFormProps {
   pending: boolean;
   failure: unknown;
   onSubmit: (values: TaskFormValues) => Promise<unknown>;
-  /** Replaces the draft with the current saved values, after a conflict. */
-  onReload?: (() => unknown) | undefined;
+  /** What a conflict offers: the current saved values, or the task the create made. */
+  conflictRecovery?: ConflictRecovery | undefined;
   conflictHint: string;
 }
 
@@ -116,7 +122,7 @@ export function TaskForm({
   pending,
   failure,
   onSubmit,
-  onReload,
+  conflictRecovery,
   conflictHint,
 }: TaskFormProps) {
   const simple = useSimpleMode();
@@ -162,8 +168,8 @@ export function TaskForm({
             <Banner
               tone="danger"
               message={failureCode(failure) === 'CONFLICT' ? conflictHint : errorMessage(failure)}
-              {...(failureCode(failure) === 'CONFLICT' && onReload
-                ? { actionLabel: t('parents.tasks.reloadCurrent'), onAction: onReload }
+              {...(failureCode(failure) === 'CONFLICT' && conflictRecovery
+                ? { actionLabel: conflictRecovery.label, onAction: conflictRecovery.run }
                 : {})}
             />
           </RefusalNotice>

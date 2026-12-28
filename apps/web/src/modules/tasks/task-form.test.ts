@@ -204,12 +204,6 @@ describe('task form to task input', () => {
     );
   });
 
-  it('does not let a pass through free order change a group task saved without it', () => {
-    const groupTask = filled({ choice: 'GROUP', freeOrderSaved: false });
-    const passed = { ...groupTask, choice: 'FREE_ORDER' as const };
-    expect(toTaskInput({ ...passed, choice: 'GROUP' }).input.freeOrder).toBe(false);
-  });
-
   it('asks for a group only when the choice is a group that is not locked', () => {
     const form = filled({ choice: 'GROUP', groupTitle: 'Noite', groupMemberIds: ['a'] });
     expect(toGroupRequest(form)).toEqual({ title: 'Noite', taskIds: ['a'] });

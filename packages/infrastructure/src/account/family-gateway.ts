@@ -1,4 +1,9 @@
-import type { AppResult, FamilyGateway, GuardianSummary } from '@app/application';
+import {
+  appError,
+  type AppResult,
+  type FamilyGateway,
+  type GuardianSummary,
+} from '@app/application';
 import { remoteError } from '../supabase';
 import { fail, ok } from '@app/domain';
 import type { DbClient } from '../supabase';
@@ -12,7 +17,14 @@ export class SupabaseFamilyGateway implements FamilyGateway {
       p_family_name: input.familyName,
       p_display_name: input.displayName,
     });
-    if (error) return fail(remoteError(error));
+    if (error) {
+      // create_family raises unique_violation when the account already has a family.
+      return fail(
+        error.code === '23505'
+          ? appError('FAMILY_ALREADY_EXISTS', error.message)
+          : remoteError(error),
+      );
+    }
     return ok({ familyId: data });
   }
 

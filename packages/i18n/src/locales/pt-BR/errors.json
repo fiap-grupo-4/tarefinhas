@@ -50,5 +50,12 @@
   "REMOTE_ERROR": "Não foi possível falar com o servidor. Tente novamente.",
   "NETWORK_ERROR": "Sem conexão com o servidor. Verifique a internet e tente novamente.",
   "RECOVERY_LINK_EXPIRED": "Este link venceu ou já foi usado. Peça um novo.",
-  "RECOVERY_LINK_INVALID": "Este link não é válido. Peça um novo link de recuperação."
+  "RECOVERY_LINK_INVALID": "Este link não é válido. Peça um novo link de recuperação.",
+  "FAMILY_ALREADY_EXISTS": "Esta conta já pertence a uma família.",
+  "INVALID_CREDENTIALS": "E-mail ou senha incorretos.",
+  "INVALID_EMAIL": "Informe um e-mail válido.",
+  "EMAIL_ALREADY_REGISTERED": "Este e-mail já tem uma conta. Entre ou recupere a senha.",
+  "ANONYMOUS_SIGN_IN_DISABLED": "Não é possível conectar este aparelho agora. Tente novamente mais tarde.",
+  "TERMS_REQUIRED": "É preciso aceitar o consentimento para criar a conta.",
+  "CONFIRMATION_REQUIRED": "Confirme a exclusão para continuar."
 }

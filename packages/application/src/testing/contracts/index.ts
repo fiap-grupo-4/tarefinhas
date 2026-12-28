@@ -153,9 +153,8 @@ export function describeTaskAtomicityContract(name: string, factory: Factory<Tas
         [uniqueId()],
         version,
       );
-      // Rejected for the child, not for the version.
-      expect(failed).not.toMatchObject({ error: { code: 'CONFLICT' } });
-      expect(failed.success).toBe(false);
+      // The same code from every implementation.
+      expect(failed).toMatchObject({ success: false, error: { code: 'FORBIDDEN' } });
 
       const stored = await unwrap(repository.get(task.id));
       expect(stored?.task.title).toBe('Antes');

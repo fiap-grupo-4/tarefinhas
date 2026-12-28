@@ -39,7 +39,7 @@ function toEntry(row: MyDayRow): MyDayEntry {
     title: row.title ?? '',
     icon: row.icon ?? 'check',
     period: (row.period ?? 'MORNING') as Period,
-    scheduledTime: row.scheduled_time ?? undefined,
+    scheduledTime: row.scheduled_time?.slice(0, 5) ?? undefined,
   };
   if (row.item_type === 'SCHOOL_EVENT') {
     return {

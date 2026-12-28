@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DbClient } from '../supabase';
-import { SupabaseWeeklyPanelQuery } from './queries';
+import { SupabaseMyDayQuery, SupabaseWeeklyPanelQuery } from './queries';
 
 /** A client that records what the panel asks for and answers with the given rows. */
 function fakeClient(rows: unknown[]) {
@@ -11,6 +11,7 @@ function fakeClient(rows: unknown[]) {
     eq: (column: string, value: unknown) => (filters.push(['eq', column, value]), query),
     gte: (column: string, value: unknown) => (filters.push(['gte', column, value]), query),
     lte: (column: string, value: unknown) => (filters.push(['lte', column, value]), query),
+    order: () => query,
     then: (resolve: (result: unknown) => void) => resolve({ data: rows, error: null }),
   };
   const client = {
@@ -50,5 +51,18 @@ describe('SupabaseWeeklyPanelQuery', () => {
         { day: '2041-05-13', status: 'PENDING' },
       ],
     });
+  });
+});
+
+describe('SupabaseMyDayQuery', () => {
+  it('gives the scheduled time as hours and minutes, and none when there is none', async () => {
+    const { client } = fakeClient([
+      { id: 'a', item_type: 'OCCURRENCE', scheduled_time: '07:30:00' },
+      { id: 'b', item_type: 'SCHOOL_EVENT', scheduled_time: '16:00:00' },
+      { id: 'c', item_type: 'OCCURRENCE', scheduled_time: null },
+    ]);
+    const result = await new SupabaseMyDayQuery(client).items('child-1', '2041-05-12');
+    if (!result.success) throw new Error('expected the day');
+    expect(result.data.map((entry) => entry.scheduledTime)).toEqual(['07:30', '16:00', undefined]);
   });
 });

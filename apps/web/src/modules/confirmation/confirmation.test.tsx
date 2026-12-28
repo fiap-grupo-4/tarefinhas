@@ -445,6 +445,52 @@ describe('confirmation queue', () => {
     expect(note.getAttribute('aria-live')).toBe('polite');
   });
 
+  it('sends a lost return again with the same idempotency key', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const real = backend.confirmations.decide;
+    const keys: string[] = [];
+    backend.confirmations.decide = async (input, key) => {
+      keys.push(key);
+      if (keys.length === 1) return fail(appError('NETWORK_ERROR', 'offline'));
+      return real(input, key);
+    };
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.returnItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    await view.user.type(screen.getByLabelText(t('parents.queue.returnLabel')), 'Guarde o lápis');
+    await view.user.click(screen.getByRole('button', { name: t('parents.queue.returnSend') }));
+    await screen.findByRole('alert');
+    await view.user.click(screen.getByRole('button', { name: t('parents.queue.returnSend') }));
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it('sends a return again with a new idempotency key after a known refusal', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const real = backend.confirmations.decide;
+    const keys: string[] = [];
+    backend.confirmations.decide = async (input, key) => {
+      keys.push(key);
+      if (keys.length === 1) return fail(appError('FORBIDDEN', 'no'));
+      return real(input, key);
+    };
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.returnItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    await view.user.type(screen.getByLabelText(t('parents.queue.returnLabel')), 'Guarde o lápis');
+    await view.user.click(screen.getByRole('button', { name: t('parents.queue.returnSend') }));
+    await screen.findByRole('alert');
+    await view.user.click(screen.getByRole('button', { name: t('parents.queue.returnSend') }));
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
   it('says the outcome is unknown when the server failed after the task left the queue', async () => {
     const { backend, tasks, children } = familyWithSubmissions();
     const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });

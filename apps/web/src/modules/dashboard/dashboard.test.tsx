@@ -411,6 +411,56 @@ describe('panel of the week', () => {
     expect(document.activeElement).toBe(error);
   });
 
+  it('sends a lost help answer again with the same idempotency key', async () => {
+    const { backend, tasks, children } = familyWithProgress();
+    backend.activeChildId = children.theo;
+    setStatus(backend, tasks.homework, children.theo, 'PENDING');
+    await createUseCases(backend).help.requestHelp.execute({
+      occurrenceId: occurrenceOf(backend, tasks.homework, children.theo).id,
+    });
+    const real = backend.help.answer;
+    const keys: string[] = [];
+    backend.help.answer = async (id, answer, key) => {
+      keys.push(key);
+      if (keys.length === 1) return fail(appError('NETWORK_ERROR', 'offline'));
+      return real(id, answer, key);
+    };
+    const view = renderApp(<PanelScreen />, { backend, path: '/painel' });
+    const name = { task: 'Lição de casa', name: 'Theo' };
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.panel.onMyWayFor', name) }),
+    );
+    await screen.findByRole('alert');
+    await view.user.click(screen.getByRole('button', { name: t('parents.panel.onMyWayFor', name) }));
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it('sends a help answer again with a new idempotency key after a known refusal', async () => {
+    const { backend, tasks, children } = familyWithProgress();
+    backend.activeChildId = children.theo;
+    setStatus(backend, tasks.homework, children.theo, 'PENDING');
+    await createUseCases(backend).help.requestHelp.execute({
+      occurrenceId: occurrenceOf(backend, tasks.homework, children.theo).id,
+    });
+    const real = backend.help.answer;
+    const keys: string[] = [];
+    backend.help.answer = async (id, answer, key) => {
+      keys.push(key);
+      if (keys.length === 1) return fail(appError('FORBIDDEN', 'no'));
+      return real(id, answer, key);
+    };
+    const view = renderApp(<PanelScreen />, { backend, path: '/painel' });
+    const name = { task: 'Lição de casa', name: 'Theo' };
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.panel.onMyWayFor', name) }),
+    );
+    await screen.findByRole('alert');
+    await view.user.click(screen.getByRole('button', { name: t('parents.panel.onMyWayFor', name) }));
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
   it('invites to add a child when the family has none', async () => {
     const { backend } = guardianBackend();
     backend.children.clear();

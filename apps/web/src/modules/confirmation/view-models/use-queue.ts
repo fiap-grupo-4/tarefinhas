@@ -47,8 +47,12 @@ function useRefreshAfterDecision() {
     );
 }
 
-/** A connection error may be retried with the same key; any other refusal ends the action. */
-const isTransportError = (cause: unknown) => failureCode(cause) === 'NETWORK_ERROR';
+/**
+ * When the answer never arrived or the server failed, the decision may have been applied: a retry
+ * must reuse the key. Any other refusal ends the action.
+ */
+const UNKNOWN_OUTCOME_CODES = new Set(['NETWORK_ERROR', 'REMOTE_ERROR', 'IDEMPOTENCY_CONFLICT']);
+const isUnknownOutcome = (cause: unknown) => UNKNOWN_OUTCOME_CODES.has(failureCode(cause) ?? '');
 
 /** Approves one occurrence or a batch. A retry of the same selection reuses its key. */
 export function useApproveOccurrences() {
@@ -64,7 +68,7 @@ export function useApproveOccurrences() {
     {
       onSuccess: (_, refs) => keys.settle(approveActionOf(refs)),
       onError: (cause, refs) => {
-        if (!isTransportError(cause)) keys.settle(approveActionOf(refs));
+        if (!isUnknownOutcome(cause)) keys.settle(approveActionOf(refs));
       },
       onSettled: () => refresh(),
     },
@@ -85,7 +89,7 @@ export function useReturnOccurrence() {
     {
       onSuccess: (_, input) => keys.settle(returnActionOf(input)),
       onError: (cause, input) => {
-        if (!isTransportError(cause)) keys.settle(returnActionOf(input));
+        if (!isUnknownOutcome(cause)) keys.settle(returnActionOf(input));
       },
       onSettled: () => refresh(),
     },

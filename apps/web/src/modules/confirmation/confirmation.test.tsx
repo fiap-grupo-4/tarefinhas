@@ -249,6 +249,28 @@ describe('confirmation queue', () => {
     expect(keys[2]).not.toBe(keys[0]);
   });
 
+  it('keeps the key of an approval whose answer is unknown, even when the server failed', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const keys: string[] = [];
+    const decide = backend.confirmations.decide;
+    let failNext = true;
+    backend.confirmations.decide = (input, key) => {
+      keys.push(key);
+      if (failNext) {
+        failNext = false;
+        return Promise.resolve(fail(appError('REMOTE_ERROR', 'unavailable')));
+      }
+      return decide(input, key);
+    };
+    const homework = t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' });
+    await view.user.click(await screen.findByRole('button', { name: homework }));
+    await screen.findByText(t('errors.REMOTE_ERROR'));
+    await view.user.click(screen.getByRole('button', { name: homework }));
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[1]).toBe(keys[0]);
+  });
+
   it('reads the queue again after a failed approval, so the row shows its real state', async () => {
     const { backend } = familyWithSubmissions();
     const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });

@@ -6,7 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { NewAccountForm, type NewAccount } from '@/modules/account';
+import { nameError, NewAccountForm, type NewAccount } from '@/modules/account';
 import {
   errorMessage,
   Failure,
@@ -23,8 +23,11 @@ import {
   useToast,
 } from '@/shared';
 
+// The server calls a link cut short or mistyped invalid data: to the guest it does not exist.
 const inviteFailure = (cause: unknown) =>
-  failureCode(cause) === 'NOT_FOUND' ? t('parents.family.notFound') : errorMessage(cause);
+  ['NOT_FOUND', 'VALIDATION_ERROR'].includes(failureCode(cause) ?? '')
+    ? t('parents.family.notFound')
+    : errorMessage(cause);
 
 function JoinForm({
   pending,
@@ -38,7 +41,7 @@ function JoinForm({
   const signOut = useSignOut();
 
   function submit() {
-    const message = displayName.trim() ? undefined : t('parents.auth.nameMissing');
+    const message = nameError(displayName);
     setError(message);
     if (!message) return onJoin(displayName.trim());
   }

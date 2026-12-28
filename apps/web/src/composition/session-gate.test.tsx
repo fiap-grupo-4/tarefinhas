@@ -62,7 +62,7 @@ describe('family area', () => {
     await expectNoAxeViolations(view.container);
 
     await view.user.type(pin, '9999{Enter}');
-    expect(await screen.findByText(t('errors.INVALID_PIN'))).toBeTruthy();
+    expect(await screen.findByText(t('parents.childMode.wrongPin'))).toBeTruthy();
     expect(screen.queryByText(secret)).toBeNull();
 
     await view.user.clear(pin);

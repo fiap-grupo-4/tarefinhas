@@ -126,6 +126,29 @@ describe('accept invite', () => {
     expect(await screen.findByText(t('parents.family.notFound'))).toBeTruthy();
   });
 
+  it('reads a malformed link as one that does not exist', async () => {
+    const { backend } = guardianBackend();
+    backend.currentUserId = undefined;
+    backend.account.acceptInvite = async () => ({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'x' },
+    });
+    const view = renderApp(<AcceptInviteScreen token="cut-short" />, { backend });
+    await createAccount(view);
+    expect(await screen.findByText(t('parents.family.notFound'))).toBeTruthy();
+  });
+
+  it('refuses a name the server would refuse, before creating the account', async () => {
+    const { backend } = guardianBackend();
+    const { token } = await inviteFrom(backend);
+    const signUp = vi.spyOn(backend.auth, 'signUp');
+    const view = renderApp(<AcceptInviteScreen token={token} />, { backend });
+    await view.user.type(await findField(t('parents.auth.name')), 'B'.repeat(61));
+    await view.user.click(button(t('parents.family.createAndJoin')));
+    expect(await screen.findByText(t('parents.auth.nameTooLong'))).toBeTruthy();
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
   it('does not accept with an account that already has a family', async () => {
     const accept = vi.fn();
     const { backend } = guardianBackend();

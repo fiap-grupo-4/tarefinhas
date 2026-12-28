@@ -6,6 +6,7 @@ import { Button } from '@app/ui-web';
 import { useState } from 'react';
 import {
   errorMessage,
+  failureCode,
   Form,
   sharedStyles,
   StandalonePage,
@@ -24,7 +25,12 @@ export function ChildModeScreen() {
     (value: string) => useCases.account.exitChildMode.execute({ pin: value }),
     { onSuccess: refreshSession },
   );
-  const error = invalid ?? (leave.error ? errorMessage(leave.error) : undefined);
+  // The server calls a PIN that does not match "invalid", which reads as a format problem.
+  const refusal =
+    failureCode(leave.error) === 'INVALID_PIN'
+      ? t('parents.childMode.wrongPin')
+      : leave.error && errorMessage(leave.error);
+  const error = invalid ?? refusal ?? undefined;
 
   function submit() {
     if (!validateGuardianPin(pin).success) return setInvalid(t('parents.pin.fourDigits'));

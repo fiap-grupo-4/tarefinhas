@@ -32,44 +32,28 @@ export function useMarkNotificationRead() {
   );
 }
 
-interface AnswerAttempt {
+interface AnswerInput {
   helpRequestId: string;
   answer: HelpAnswer;
-  idempotencyKey: string;
 }
 
-function attemptFor(
-  attempt: { current: AnswerAttempt | undefined },
-  input: { helpRequestId: string; answer: HelpAnswer },
-): AnswerAttempt {
-  const previous = attempt.current;
-  if (
-    previous &&
-    previous.helpRequestId === input.helpRequestId &&
-    previous.answer === input.answer
-  ) {
-    return previous;
-  }
-  return { ...input, idempotencyKey: crypto.randomUUID() };
-}
+/** One key per request and answer: a retry reuses it even after another answer went in between. */
+const attemptKey = ({ helpRequestId, answer }: AnswerInput) => `${helpRequestId}:${answer}`;
 
-/** A retry of the same answer keeps its key, so the API treats it as one command. */
 export function useAnswerHelpRequest() {
   const useCases = useUseCases();
   const queryClient = useQueryClient();
-  const attempt = useRef<AnswerAttempt | undefined>(undefined);
+  const keys = useRef(new Map<string, string>());
   return useAppMutation(
-    (input: { helpRequestId: string; answer: HelpAnswer }) => {
-      const current = attemptFor(attempt, input);
-      attempt.current = current;
-      return useCases.help.answerHelpRequest.execute({
-        ...input,
-        idempotencyKey: current.idempotencyKey,
-      });
+    (input: AnswerInput) => {
+      const key = attemptKey(input);
+      const idempotencyKey = keys.current.get(key) ?? crypto.randomUUID();
+      keys.current.set(key, idempotencyKey);
+      return useCases.help.answerHelpRequest.execute({ ...input, idempotencyKey });
     },
     {
-      onSuccess: async () => {
-        attempt.current = undefined;
+      onSuccess: async (_output, input) => {
+        keys.current.delete(attemptKey(input));
         await queryClient.invalidateQueries({ queryKey: helpKey });
       },
     },

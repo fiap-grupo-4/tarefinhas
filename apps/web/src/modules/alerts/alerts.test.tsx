@@ -5,6 +5,7 @@ import { t } from '@app/i18n';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useFamilyRealtime } from '@/shared';
+import { useAnswerHelpRequest } from './view-models/use-alerts';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { AlertsScreen } from '.';
 
@@ -85,6 +86,39 @@ describe('help requests on the alerts screen', () => {
     await waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
     const [firstKey, secondKey] = answer.mock.calls.map((call) => call[2]);
     expect(secondKey).toBe(firstKey);
+  });
+});
+
+describe('idempotency keys across answers', () => {
+  it('retries a failed answer with its own key, after another answer went in between', async () => {
+    const sample = guardianBackend();
+    const answer = vi
+      .spyOn(sample.backend.help, 'answer')
+      .mockResolvedValueOnce(fail(appError('UNAVAILABLE', 'Offline')));
+    function Probe() {
+      const mutation = useAnswerHelpRequest();
+      return (
+        <>
+          <button onClick={() => mutation.mutate({ helpRequestId: 'a', answer: 'RESOLVED' })}>
+            A
+          </button>
+          <button onClick={() => mutation.mutate({ helpRequestId: 'b', answer: 'ON_THE_WAY' })}>
+            B
+          </button>
+        </>
+      );
+    }
+    const view = renderApp(<Probe />, { backend: sample.backend });
+    await view.user.click(screen.getByRole('button', { name: 'A' }));
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+    await view.user.click(screen.getByRole('button', { name: 'B' }));
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
+    await view.user.click(screen.getByRole('button', { name: 'A' }));
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(3));
+
+    const keys = answer.mock.calls.map((call) => call[2]);
+    expect(keys[2]).toBe(keys[0]);
+    expect(keys[1]).not.toBe(keys[0]);
   });
 });
 

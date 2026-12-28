@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(82);
+select plan(90);
 
 -- Fixture: two families, a guardian each, a paired device for child A1 and an outsider account.
 
@@ -378,6 +378,70 @@ select throws_ok(
   '42501', null, 'visitors cannot call the task function'
 );
 set local role authenticated;
+
+-- References from a task or an assignment stay inside the family.
+
+reset role;
+
+insert into public.category (id, family_id, skill_id, name, icon)
+select 'bbbbbbbb-9999-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000000', id, 'Family B only', 'star'
+from public.skill limit 1;
+insert into public.category (id, family_id, skill_id, name, icon)
+select 'aaaaaaaa-9999-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000000', id, 'Family A only', 'star'
+from public.skill limit 1;
+insert into public.choice_group (id, family_id, title) values
+  ('bbbbbbbb-7777-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000000', 'Family B group');
+insert into public.school_event (id, family_id, child_id, type, title, day) values
+  ('bbbbbbbb-6666-0000-0000-000000000009', 'bbbbbbbb-0000-0000-0000-000000000000', 'bbbbbbbb-2222-0000-0000-000000000001', 'EXAM', 'B exam', current_date),
+  ('aaaaaaaa-6666-0000-0000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-2222-0000-0000-000000000001', 'EXAM', 'A exam', current_date);
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+
+select throws_ok(
+  $$update public.task set category_id = 'bbbbbbbb-9999-0000-0000-000000000001'
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001'$$,
+  '23503', null, 'a task cannot use a category of another family'
+);
+select throws_ok(
+  $$update public.task set choice_group_id = 'bbbbbbbb-7777-0000-0000-000000000001'
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001'$$,
+  '23503', null, 'a task cannot join a choice group of another family'
+);
+select throws_ok(
+  $$update public.task set school_event_id = 'bbbbbbbb-6666-0000-0000-000000000009'
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001'$$,
+  '23503', null, 'a task cannot point at a school event of another family'
+);
+select throws_ok(
+  $$insert into public.task (family_id, category_id, title, icon, recurrence, period, confirmation_level, points)
+    values ('aaaaaaaa-0000-0000-0000-000000000000', 'bbbbbbbb-9999-0000-0000-000000000001', 'X', 'x',
+      '{"type":"DAILY"}', 'MORNING', 'TRUST', 1)$$,
+  '23503', null, 'nor be created with a category of another family'
+);
+select isnt_empty(
+  $$update public.task set category_id = 'aaaaaaaa-9999-0000-0000-000000000001',
+      school_event_id = 'aaaaaaaa-6666-0000-0000-000000000009'
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001' returning id$$,
+  'family references are accepted'
+);
+select isnt_empty(
+  $$update public.task set category_id = (select id from public.category where family_id is null limit 1),
+      choice_group_id = null, school_event_id = null
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001' returning id$$,
+  'shared categories and empty references are accepted'
+);
+select throws_ok(
+  $$insert into public.task_assignment (task_id, child_id, family_id)
+    values ('aaaaaaaa-4444-0000-0000-000000000001', 'bbbbbbbb-2222-0000-0000-000000000001',
+      'aaaaaaaa-0000-0000-0000-000000000000')$$,
+  '42501', null, 'a child of another family cannot be assigned by insert'
+);
+select throws_ok(
+  $$update public.task_assignment set child_id = 'bbbbbbbb-2222-0000-0000-000000000001'
+    where task_id = 'aaaaaaaa-4444-0000-0000-000000000001'$$,
+  '42501', null, 'nor by update'
+);
 
 -- History is append-only and the revoked device loses access.
 

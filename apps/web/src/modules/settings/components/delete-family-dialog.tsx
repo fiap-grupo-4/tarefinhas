@@ -26,13 +26,19 @@ export function DeleteFamilyPrompt({ onClose }: { onClose: () => void }) {
     if (pinError) pinField.current?.querySelector('input')?.focus();
   }, [pinError]);
 
+  // Once the deletion is sent, the answer decides: leaving now would hide a deletion that goes through.
+  function close() {
+    if (!remove.isPending) onClose();
+  }
+
   function submit() {
+    if (remove.isPending) return;
     if (!pinPattern.test(pin)) {
       setPinMessage(t('parents.settings.deletePinMissing'));
       return;
     }
     setPinMessage(undefined);
-    remove.mutate({ pin });
+    remove.mutateAsync({ pin }).catch(() => undefined);
   }
 
   return (
@@ -40,20 +46,28 @@ export function DeleteFamilyPrompt({ onClose }: { onClose: () => void }) {
       open
       title={t('parents.settings.deleteFamily')}
       description={t('parents.settings.deleteWarning')}
-      onClose={onClose}
+      onClose={close}
       closeLabel={t('common.actions.close')}
       secondaryAction={{
         label: t('common.actions.cancel'),
         variant: 'secondary',
-        onPress: onClose,
+        disabled: remove.isPending,
+        onPress: close,
       }}
       primaryAction={{
         label: t('parents.settings.deleteAction'),
-        disabled: !confirmed || remove.isPending,
+        disabled: !confirmed,
+        busy: remove.isPending,
         onPress: submit,
       }}
     >
       <div className={sharedStyles.stack}>
+        <p className={sharedStyles.muted}>{t('parents.settings.deleteKeepsLogins')}</p>
+        {remove.isPending ? (
+          <p role="status" className={sharedStyles.muted}>
+            {t('parents.settings.deleteRunning')}
+          </p>
+        ) : null}
         <div ref={pinField}>
           <TextField
             label={t('parents.settings.deletePin')}

@@ -565,7 +565,9 @@
     "previewTaskMeta": "3 etapas · 10 min · 5 pontos",
     "previewWaitingLabel": "Aguardando",
     "previewWaitingRow": "Arrumar a mochila",
-    "previewSampleChildNone": "Criança"
+    "previewSampleChildNone": "Criança",
+    "deleteRunning": "Excluindo a família. Isso pode levar alguns segundos e não pode ser desfeito.",
+    "deleteKeepsLogins": "Só a família e os dados dela são apagados. Os logins dos responsáveis (e-mail e senha) não são apagados."
   },
   "help": {
     "title": "Pedido de ajuda",

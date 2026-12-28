@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { appError } from '@app/application';
+import { fail } from '@app/domain';
 import { t } from '@app/i18n';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
@@ -555,7 +557,10 @@ describe('the sign-out mark after a refused deletion', () => {
       const deleteFamily = useDeleteFamily();
       const marked = useSignedOutByChoice();
       return (
-        <button type="button" onClick={() => deleteFamily.mutate({ pin: '0000' })}>
+        <button
+          type="button"
+          onClick={() => deleteFamily.mutateAsync({ pin: '0000' }).catch(() => undefined)}
+        >
           {marked ? 'marcado' : 'livre'}
         </button>
       );
@@ -613,5 +618,157 @@ describe('deleting the family behind the session gate', () => {
     await waitFor(() => expect(view.router.path).toBe('/entrar'));
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(view.router.path).toBe('/entrar');
+  });
+});
+
+/** Opens the deletion, types the PIN and the word, and presses the action. */
+async function startDeletion(user: UserEvent) {
+  await user.click(await screen.findByRole('button', { name: t('parents.settings.deleteFamily') }));
+  const dialog = await screen.findByRole('dialog');
+  await user.type(within(dialog).getByLabelText(t('parents.settings.deletePin')), '1234');
+  await user.type(
+    within(dialog).getByLabelText(t('parents.settings.deleteConfirmLabel')),
+    'EXCLUIR',
+  );
+  await user.click(
+    within(dialog).getByRole('button', { name: t('parents.settings.deleteAction') }),
+  );
+  return dialog;
+}
+
+describe('deleting the family cannot be taken back', () => {
+  it('ignores cancel, the close button and Escape while the deletion runs', async () => {
+    const { user, sample } = setup();
+    vi.spyOn(sample.backend.account, 'deleteFamily').mockImplementation(
+      () => new Promise(() => {}),
+    );
+    await startDeletion(user);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: t('common.actions.cancel') }).getAttribute('disabled'),
+      ).not.toBeNull(),
+    );
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: t('common.actions.close') }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain(t('parents.settings.deleteRunning'));
+  });
+
+  it('keeps the dialog and the family when the deletion is refused and the family is still there', async () => {
+    const { user, sample, router } = setup();
+    vi.spyOn(sample.backend.account, 'deleteFamily').mockResolvedValueOnce(
+      fail(appError('NETWORK_ERROR', 'Offline')),
+    );
+    const dialog = await startDeletion(user);
+    expect(await within(dialog).findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(sample.backend.children.size).toBeGreaterThan(0);
+    expect(router.path).toBe('/configuracoes');
+  });
+
+  it('ends at the sign in page when the answer is lost but the family is already gone', async () => {
+    const sample = guardianBackend();
+    const original = sample.backend.account.deleteFamily;
+    vi.spyOn(sample.backend.account, 'deleteFamily').mockImplementationOnce(async (pin) => {
+      await original(pin);
+      return fail(appError('NETWORK_ERROR', 'The answer was lost'));
+    });
+    const view = renderApp(
+      <SessionGate>
+        <RealtimeFor familyId={sample.backend.familyId} />
+        <OwnPreferencesSync guardianId={sample.backend.guardianId} />
+        <SettingsScreen />
+      </SessionGate>,
+      { backend: sample.backend, path: '/configuracoes' },
+    );
+    await startDeletion(view.user);
+    await waitFor(() => expect(view.router.path).toBe('/entrar'));
+  });
+
+  it('says the result is unknown when the answer is lost and the check fails too', async () => {
+    const sample = guardianBackend();
+    const original = sample.backend.auth.currentUser;
+    let answerLost = false;
+    vi.spyOn(sample.backend.account, 'deleteFamily').mockImplementationOnce(async () => {
+      answerLost = true;
+      return fail(appError('NETWORK_ERROR', 'The answer was lost'));
+    });
+    vi.spyOn(sample.backend.auth, 'currentUser').mockImplementation(async () =>
+      answerLost ? fail(appError('NETWORK_ERROR', 'Offline')) : original(),
+    );
+    const view = renderApp(<SettingsScreen />, { backend: sample.backend, path: '/configuracoes' });
+    const dialog = await startDeletion(view.user);
+    expect(await within(dialog).findByText(t('errors.DELETE_RESULT_UNKNOWN'))).toBeTruthy();
+    expect(view.router.path).toBe('/configuracoes');
+  });
+
+  it('does not keep the PIN in the mutation after a refusal', async () => {
+    const { user, sample, queryClient } = setup();
+    vi.spyOn(sample.backend.account, 'deleteFamily').mockResolvedValueOnce(
+      fail(appError('INVALID_PIN', 'The PIN does not match')),
+    );
+    await startDeletion(user);
+    await waitFor(() =>
+      expect(
+        queryClient
+          .getMutationCache()
+          .getAll()
+          .some((mutation) => mutation.state.status === 'error'),
+      ).toBe(true),
+    );
+    const mutations = queryClient
+      .getMutationCache()
+      .getAll()
+      .filter(
+        (mutation) => JSON.stringify(mutation.options.mutationKey) === JSON.stringify(SIGN_OUT_KEY),
+      );
+    for (const mutation of mutations) expect(mutation.state.variables).toBeUndefined();
+  });
+
+  it('says the logins of the guardians are kept', async () => {
+    const { user } = setup();
+    const dialog = await startDeletion(user);
+    expect(within(dialog).getByText(t('parents.settings.deleteKeepsLogins'))).toBeTruthy();
+  });
+});
+
+describe('a pending leave does not follow the account', () => {
+  it('drops the pending discard when the account changes', async () => {
+    const { user, sample, queryClient } = setup();
+    await user.click(await screen.findByRole('radio', { name: '150%' }));
+    await chooseProfile(user, 'Lia');
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    sample.backend.currentUserId = undefined;
+    await queryClient.invalidateQueries({ queryKey: queryKeys.session });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
+
+describe('a failed save and the draft', () => {
+  it('lets a remote save reach the form after an edit made during a failed save matched the saved values', async () => {
+    const sample = guardianBackend();
+    const { backend } = sample;
+    const view = renderApp(
+      <>
+        <RealtimeFor familyId={backend.familyId} />
+        <SettingsScreen />
+      </>,
+      { backend, path: '/configuracoes' },
+    );
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(backend.preferencesRepository, 'save').mockImplementationOnce(async () => {
+      await gate;
+      return fail(appError('NETWORK_ERROR', 'Offline'));
+    });
+    await view.user.click(await screen.findByRole('radio', { name: '150%' }));
+    await view.user.click(button(t('parents.settings.save')));
+    await view.user.click(radio('100%'));
+    release();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    backend.preferences.set(`GUARDIAN:${backend.guardianId}`, { ...darkSaved, fontLevel: 3 });
+    emitFamilyEvent(backend, 'preferences');
+    expect(await screen.findByRole('radio', { name: '130%', checked: true })).toBeTruthy();
   });
 });

@@ -29,4 +29,11 @@ describe('useCommandKeys', () => {
     result.current.settle('approve:b');
     expect(result.current.keyFor('approve:a')).toBe(first);
   });
+
+  it('keeps the key of an action that failed while another action ran', () => {
+    const { result } = renderHook(() => useCommandKeys());
+    const first = result.current.keyFor('approve:a');
+    result.current.keyFor('approve:b');
+    expect(result.current.keyFor('approve:a')).toBe(first);
+  });
 });

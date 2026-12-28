@@ -45,9 +45,15 @@ export class SupabaseAuthGateway implements AuthGateway {
     return ok(toAuthUser(data.user));
   }
 
-  async signOut() {
-    const { error } = await this.supabase.auth.signOut();
-    return error ? fail(remoteError(error)) : ok(undefined);
+  async signOut(options?: { localOnly?: boolean }) {
+    try {
+      const { error } = await this.supabase.auth.signOut(
+        options?.localOnly ? { scope: 'local' } : undefined,
+      );
+      return error ? fail(remoteError(error)) : ok(undefined);
+    } catch (cause) {
+      return fail(appError('REMOTE_ERROR', 'Could not sign out', { cause: String(cause) }));
+    }
   }
 
   async requestPasswordReset(email: string, redirectTo?: string) {

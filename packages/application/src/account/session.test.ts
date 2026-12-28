@@ -155,3 +155,65 @@ describe('OpenRecoverySession', () => {
     }
   });
 });
+
+describe('A paired child device', () => {
+  it('is told apart from an anonymous session without family', async () => {
+    const { backend, children } = createSampleFamily();
+    const useCases = createUseCases(backend);
+    const code = await useCases.account.createPairingCode.execute({ childId: children.lia });
+    await backend.auth.signOut();
+    await backend.auth.signInAnonymously();
+    const unpaired = await useCases.account.getCurrentSession.execute();
+    expect(unpaired.success && unpaired.data.status).toBe('NO_FAMILY');
+
+    await useCases.account.pairDevice.execute({ code: code.success ? code.data.code : '' });
+
+    const paired = await useCases.account.getCurrentSession.execute();
+    expect(paired.success && paired.data).toMatchObject({
+      status: 'CHILD_DEVICE',
+      childId: children.lia,
+    });
+  });
+});
+
+describe('Child mode left on the device', () => {
+  const credentials = { email: 'ana@exemplo.com', password: 'brand-new-pass' };
+
+  async function setup() {
+    const sample = createSampleFamily();
+    const useCases = createUseCases(sample.backend);
+    await useCases.account.updatePassword.execute({ password: credentials.password });
+    return { ...sample, useCases };
+  }
+
+  it('survives a sign-in while it points at a child of the family (RN-07)', async () => {
+    const { backend, children, useCases } = await setup();
+    await backend.activeChild.set(children.lia);
+    await useCases.account.signIn.execute(credentials);
+    expect(await backend.activeChild.get()).toBe(children.lia);
+  });
+
+  it('is cleared on sign-in when the child is not in the family', async () => {
+    const { backend, useCases } = await setup();
+    await backend.activeChild.set('child-of-a-deleted-family');
+    await useCases.account.signIn.execute(credentials);
+    expect(await backend.activeChild.get()).toBeUndefined();
+  });
+
+  it('is cleared when the family is deleted, even if signing out fails', async () => {
+    const { backend, children, useCases } = await setup();
+    await backend.activeChild.set(children.lia);
+    const signOut = vi
+      .spyOn(backend.auth, 'signOut')
+      .mockResolvedValue({ success: false, error: appError('NETWORK_ERROR', 'offline') });
+
+    const deleted = await useCases.account.deleteFamily.execute({
+      pin: '1234',
+      confirmation: true,
+    });
+
+    expect(deleted.success).toBe(true);
+    expect(signOut).toHaveBeenCalledWith({ localOnly: true });
+    expect(await backend.activeChild.get()).toBeUndefined();
+  });
+});

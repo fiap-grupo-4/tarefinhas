@@ -68,21 +68,48 @@ export class CreateFamily implements UseCase<
 }
 
 export class SignIn implements UseCase<{ email: string; password: string }, AuthUser> {
-  constructor(private readonly auth: AuthGateway) {}
+  constructor(
+    private readonly deps: {
+      auth: AuthGateway;
+      activeChild: ActiveChildStore;
+      children: ChildRepository;
+      recovery: RecoverySessionStore;
+    },
+  ) {}
 
   async execute(input: { email: string; password: string }) {
     if (!emailPattern.test(input.email) || !input.password) {
       return fail(appError('INVALID_CREDENTIALS', 'Email or password is invalid'));
     }
-    return this.auth.signIn(input);
+    const signedIn = await this.deps.auth.signIn(input);
+    if (!signedIn.success) return signedIn;
+    await this.deps.recovery.set(undefined);
+    await this.dropForeignChildMode();
+    return signedIn;
+  }
+
+  // Signing in never ends child mode for a child of this family: a saved password would then get
+  // around the PIN (RN-07). Only a leftover pointing at no child of the family is cleared.
+  private async dropForeignChildMode() {
+    const childId = await this.deps.activeChild.get();
+    if (!childId) return;
+    const child = await this.deps.children.get(childId);
+    if (child.success && !child.data) await this.deps.activeChild.set(undefined);
   }
 }
 
 export class SignOut implements UseCase<void, void> {
-  constructor(private readonly deps: { auth: AuthGateway; activeChild: ActiveChildStore }) {}
+  constructor(
+    private readonly deps: {
+      auth: AuthGateway;
+      activeChild: ActiveChildStore;
+      recovery: RecoverySessionStore;
+    },
+  ) {}
 
   async execute() {
     await this.deps.activeChild.set(undefined);
+    await this.deps.recovery.set(undefined);
     return this.deps.auth.signOut();
   }
 }
@@ -149,6 +176,15 @@ export class GetCurrentSession implements UseCase<void, CurrentSession> {
     if (!user) return ok<CurrentSession>({ status: 'SIGNED_OUT' });
     if ((await this.deps.recovery.get()) === user.id) {
       return ok<CurrentSession>({ status: 'PASSWORD_RECOVERY', user });
+    }
+    if (user.isAnonymous) {
+      const paired = await this.deps.families.currentPairedChild();
+      if (!paired.success) return paired;
+      return ok<CurrentSession>(
+        paired.data
+          ? { status: 'CHILD_DEVICE', user, childId: paired.data.childId }
+          : { status: 'NO_FAMILY', user },
+      );
     }
     const guardian = await this.deps.families.currentGuardian();
     if (!guardian.success) return guardian;
@@ -285,7 +321,14 @@ export class ListGuardians implements UseCase<void, GuardianSummary[]> {
 }
 
 export class DeleteFamily implements UseCase<{ pin: string; confirmation: boolean }, void> {
-  constructor(private readonly deps: { account: AccountGateway; auth: AuthGateway }) {}
+  constructor(
+    private readonly deps: {
+      account: AccountGateway;
+      auth: AuthGateway;
+      activeChild: ActiveChildStore;
+      recovery: RecoverySessionStore;
+    },
+  ) {}
 
   async execute(input: { pin: string; confirmation: boolean }) {
     if (!input.confirmation)
@@ -293,7 +336,12 @@ export class DeleteFamily implements UseCase<{ pin: string; confirmation: boolea
     const pin = fromDomain(validateGuardianPin(input.pin));
     if (!pin.success) return pin;
     const deleted = await this.deps.account.deleteFamily(pin.data);
-    if (deleted.success) await this.deps.auth.signOut();
+    if (!deleted.success) return deleted;
+    await this.deps.activeChild.set(undefined);
+    await this.deps.recovery.set(undefined);
+    // The account is gone, so this stays a success even if signing out reports a failure. The
+    // local session is dropped without depending on the server.
+    await this.deps.auth.signOut({ localOnly: true });
     return deleted;
   }
 }

@@ -121,6 +121,7 @@ const operations: [string, () => Promise<unknown>][] = [
     () => new SupabaseWeeklyPanelQuery(offline()).occurrences('c', range.from, range.to),
   ],
   ['guardians', () => new SupabaseFamilyGateway(offline()).listGuardians()],
+  ['paired child', () => new SupabaseFamilyGateway(offline()).currentPairedChild()],
   ['open help requests', () => new HybridHelpGateway(api, offline()).listActive()],
   ['preferences get', () => new SupabasePreferencesRepository(offline()).get(profile)],
   [

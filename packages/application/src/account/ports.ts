@@ -10,7 +10,8 @@ export interface AuthGateway {
   signUp(input: { email: string; password: string }): Promise<AppResult<AuthUser>>;
   signIn(input: { email: string; password: string }): Promise<AppResult<AuthUser>>;
   signInAnonymously(): Promise<AppResult<AuthUser>>;
-  signOut(): Promise<AppResult<void>>;
+  /** `localOnly` drops the session of this device without depending on the server. */
+  signOut(options?: { localOnly?: boolean }): Promise<AppResult<void>>;
   requestPasswordReset(email: string, redirectTo?: string): Promise<AppResult<void>>;
   updatePassword(password: string): Promise<AppResult<void>>;
   /**
@@ -46,9 +47,13 @@ export type CurrentSession =
   /** Signed in from a recovery link: ask for the new password. */
   | { status: 'PASSWORD_RECOVERY'; user: AuthUser }
   | { status: 'NO_FAMILY'; user: AuthUser }
+  /** A device paired to a child, without a guardian. */
+  | { status: 'CHILD_DEVICE'; user: AuthUser; childId: string }
   | ({ status: 'GUARDIAN'; user: AuthUser } & CurrentGuardian);
 
 export interface FamilyGateway {
+  /** `undefined` unless this session is a child device with a pairing that was not revoked. */
+  currentPairedChild(): Promise<AppResult<{ childId: string } | undefined>>;
   /** `undefined` when the signed-in account is not a guardian of any family. */
   currentGuardian(): Promise<AppResult<CurrentGuardian | undefined>>;
   createFamily(input: {

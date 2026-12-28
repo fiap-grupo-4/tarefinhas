@@ -98,3 +98,14 @@ describe('SupabaseAuthGateway recovery link', () => {
     expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
   });
 });
+
+describe('SupabaseAuthGateway sign out', () => {
+  it('can drop only the session of this device and never rejects', async () => {
+    const signOut = vi.fn().mockResolvedValueOnce({ error: null });
+    signOut.mockRejectedValueOnce(new Error('storage unavailable'));
+    const auth = gateway({ signOut });
+    await auth.signOut({ localOnly: true });
+    expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(await auth.signOut()).toMatchObject({ success: false });
+  });
+});

@@ -139,16 +139,54 @@ describeDigestScheduleContract('SupabaseDigestScheduleRepository', async () => (
   ...(await context()),
 }));
 
-// Help requests are written only by the API, so seeding one needs the local service role key.
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+// Some fixtures are written only by the API, so seeding them needs the local service role key.
+function adminClient() {
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceRoleKey) {
+    throw new Error(
+      'SUPABASE_SERVICE_ROLE_KEY is required: take SERVICE_ROLE_KEY from `supabase status -o env`',
+    );
+  }
+  return createSupabaseClient({
+    url: process.env.SUPABASE_URL as string,
+    publishableKey: serviceRoleKey,
+    persistSession: false,
+  });
+}
 
-describe.runIf(serviceRoleKey)('help history', () => {
-  describeHelpHistoryContract('HybridHelpGateway', async () => {
-    const admin = createSupabaseClient({
+describe('paired child device', () => {
+  it('knows its child until the pairing is revoked', async () => {
+    const device = createSupabaseClient({
       url: process.env.SUPABASE_URL as string,
-      publishableKey: serviceRoleKey as string,
+      publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY as string,
       persistSession: false,
     });
+    const families = new SupabaseFamilyGateway(device);
+    const session = await device.auth.signInAnonymously();
+    const userId = session.data.user?.id as string;
+    expect(await families.currentPairedChild()).toEqual({ success: true, data: undefined });
+
+    const admin = adminClient();
+    // Other contracts leave archived children behind, and those cannot be paired.
+    const active = await fixture.supabase.from('child').select('id').eq('archived', false).limit(1);
+    const childId = active.data?.[0]?.id as string;
+    const paired = await admin
+      .from('child_device')
+      .insert({ family_id: fixture.familyId, child_id: childId, auth_user_id: userId });
+    expect(paired.error).toBeNull();
+    expect(await families.currentPairedChild()).toEqual({ success: true, data: { childId } });
+
+    await admin
+      .from('child_device')
+      .update({ revoked_at: new Date().toISOString() })
+      .eq('auth_user_id', userId);
+    expect(await families.currentPairedChild()).toEqual({ success: true, data: undefined });
+  });
+});
+
+describe('help history', () => {
+  describeHelpHistoryContract('HybridHelpGateway', async () => {
+    const admin = adminClient();
     const childId = fixture.childIds[0] as string;
     const tasks = new SupabaseTaskRepository(fixture.supabase);
     const listed = await tasks.list();

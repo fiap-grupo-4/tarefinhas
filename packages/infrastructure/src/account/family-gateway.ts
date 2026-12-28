@@ -28,6 +28,12 @@ export class SupabaseFamilyGateway implements FamilyGateway {
     return ok({ familyId: data });
   }
 
+  async currentPairedChild() {
+    const { data, error } = await this.supabase.rpc('current_child_id');
+    if (error) return fail(remoteError(error));
+    return ok(data ? { childId: data } : undefined);
+  }
+
   async currentGuardian() {
     const { data: auth, error: authError } = await this.supabase.auth.getUser();
     if (authError && !isSignedOut(authError)) return fail(remoteError(authError));

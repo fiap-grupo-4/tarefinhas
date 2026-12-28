@@ -303,6 +303,10 @@ export class InMemoryBackend {
   };
 
   readonly families: FamilyGateway = {
+    currentPairedChild: async () => {
+      const childId = this.devices.get(this.currentUserId ?? '');
+      return ok(childId ? { childId } : undefined);
+    },
     currentGuardian: async () => {
       const guardian = this.guardians.find((entry) => entry.userId === this.currentUserId);
       return ok(

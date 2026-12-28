@@ -253,6 +253,50 @@ describe('RewardsScreen, a refusal that takes the request away', () => {
     await expectFocusOnTheReason();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('does not bring the old dialog back when another request is delivered', async () => {
+    const { backend, children, rewardId } = await withRedemption();
+    backend.ledger.push({
+      childId: children.lia,
+      amount: 30,
+      reason: 'CREDIT_APPROVAL',
+      referenceId: backend.uuid(),
+    });
+    backend.activeChildId = children.lia;
+    await createUseCases(backend).store.requestRedemption.execute({
+      childId: children.lia,
+      rewardId,
+    });
+    backend.activeChildId = undefined;
+    backend.redemptionGateway.cancel = async (id) => {
+      const redemption = backend.redemptions.get(id)!;
+      backend.redemptions.set(id, { ...redemption, status: 'CANCELLED' });
+      return fail(appError('INVALID_TRANSITION', 'resolved elsewhere'));
+    };
+    // Held back, so that the screen is seen while the delivery is on its way.
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const deliver = backend.redemptionGateway.deliver;
+    backend.redemptionGateway.deliver = async (id) => {
+      await held;
+      return deliver(id);
+    };
+    const view = renderApp(<RewardsScreen />, { backend });
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: cancelName })).toHaveLength(2),
+    );
+    await view.user.click(screen.getAllByRole('button', { name: cancelName })[0]!);
+    await view.user.click(button(t('parents.rewards.cancelConfirm')));
+    await waitFor(() => expect(focusedText()).toBe(t('errors.INVALID_TRANSITION')));
+    await view.user.click(button(deliverName));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    answer();
+    expect(await screen.findByText(t('parents.rewards.delivered', what))).toBeTruthy();
+    expect([...backend.redemptions.values()].map(({ status }) => status).sort()).toEqual([
+      'CANCELLED',
+      'DELIVERED',
+    ]);
+  });
 });
 
 describe('RewardsScreen, field errors', () => {

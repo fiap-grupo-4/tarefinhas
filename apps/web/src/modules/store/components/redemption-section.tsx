@@ -43,7 +43,8 @@ export function RedemptionSection() {
   useEffect(() => {
     if (gone) reason.current?.focus();
   }, [gone]);
-  const asking = cancelling !== undefined && !gone;
+  // Forgotten, not just hidden: the next command clears the refusal and it would open again.
+  if (gone && cancelling) setCancelling(undefined);
 
   return (
     <FocusableSection title={t('parents.rewards.toDeliver')} headingRef={heading}>
@@ -52,7 +53,7 @@ export function RedemptionSection() {
           {t('parents.rewards.waitingCount', { count: waiting })}
         </p>
       )}
-      {resolution.failure && !asking ? (
+      {resolution.failure && !cancelling ? (
         <div ref={reason} tabIndex={-1}>
           <Banner tone="danger" message={errorMessage(resolution.failure)} />
         </div>
@@ -87,7 +88,7 @@ export function RedemptionSection() {
         )}
       </QueryState>
       <Dialog
-        open={asking}
+        open={cancelling !== undefined}
         title={t('parents.rewards.cancelTitle', { kid: cancelling?.childNickname ?? '' })}
         description={t('parents.rewards.cancelDetail', {
           what: cancelling?.title ?? '',

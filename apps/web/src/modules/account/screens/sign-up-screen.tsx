@@ -19,6 +19,7 @@ import {
   useFieldErrors,
   useSecretMutation,
   KeepOnFailure,
+  sessionIdentity,
 } from '@/shared';
 import { ConsentField } from '../components/consent-field';
 import { NewAccountForm, type NewAccount } from '../components/new-account-form';
@@ -106,6 +107,7 @@ export function SignUpScreen() {
     if (lastStep === 'family' && !createAccount.isPending) {
       return (
         <FamilyForm
+          key={sessionIdentity(session)}
           pending={createFamily.isPending}
           failure={createFamily.error ?? createAccount.error}
           onSubmit={(displayName) => createFamily.mutateAsync(displayName).finally(refreshSession)}

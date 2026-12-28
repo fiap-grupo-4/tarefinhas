@@ -47,7 +47,8 @@ export function ChildModeScreen() {
           value={pin}
           onChangeText={(typed) => {
             setInvalid(undefined);
-            leave.reset();
+            // Resetting a check on its way would hide that it is running.
+            if (leave.error) leave.reset();
             setPin(typed);
           }}
           error={error}

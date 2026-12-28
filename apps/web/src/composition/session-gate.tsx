@@ -21,7 +21,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const redirected = useRef(false);
   const signedOutByChoice = useSignedOutByChoice();
-  const access = session.data ? familyAccess(session.data, path) : undefined;
+  // The query is read from the address: `useSearchParams` would ask for a Suspense boundary at
+  // build time, and there is a session only in the browser.
+  const access = session.data
+    ? familyAccess(session.data, path + window.location.search)
+    : undefined;
   // A failed check decides nothing: what it last answered may no longer hold.
   const answer = session.isError ? undefined : access;
   const leaving = signedOutByChoice && !session.isError && session.data?.status === 'SIGNED_OUT';

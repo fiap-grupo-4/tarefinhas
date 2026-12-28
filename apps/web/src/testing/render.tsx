@@ -39,7 +39,14 @@ export function renderApp(
     backend = guardianBackend().backend,
     path = '/',
     complexity,
-  }: { backend?: InMemoryBackend; path?: string; complexity?: 'simple' } = {},
+    retries,
+  }: {
+    backend?: InMemoryBackend;
+    path?: string;
+    complexity?: 'simple';
+    /** Queries retry as they do in the application. */
+    retries?: true;
+  } = {},
 ) {
   window.matchMedia ??= (query: string) =>
     ({
@@ -50,7 +57,7 @@ export function renderApp(
     }) as unknown as MediaQueryList;
   router.reset(path);
   const user = userEvent.setup();
-  const queryClient = createQueryClient({ retry: false });
+  const queryClient = createQueryClient(retries ? {} : { retry: false });
   const view = render(
     <ThemeProvider initialPreferences={complexity ? { complexity } : {}}>
       <AppProviders services={servicesFor(backend)} queryClient={queryClient}>
@@ -64,9 +71,21 @@ export function renderApp(
 export async function expectNoAxeViolations(container: Element) {
   const { violations } = await axe.run(container, {
     // jsdom computes no colours; contrast is verified on the tokens and in the browser.
-    rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    rules: {
+      'color-contrast': { enabled: false },
+      region: { enabled: false },
+    },
   });
   expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+  expectNamesToContainTheirText(container);
+}
+
+/** WCAG 2.5.3: voice users say the text they see. The axe rule for it finds nothing in jsdom. */
+function expectNamesToContainTheirText(container: Element) {
+  for (const control of container.querySelectorAll('button[aria-label], a[aria-label]')) {
+    const text = control.textContent?.trim().toLowerCase();
+    if (text) expect(control.getAttribute('aria-label')?.toLowerCase()).toContain(text);
+  }
 }
 
 export { vi };

@@ -15,9 +15,15 @@ import {
   useToast,
   useUseCases,
 } from '@/shared';
-import { formatDate } from '../format';
+import { formatDate, formatDateTime } from '../format';
 
 const emailOf = (invite: InviteSummary) => invite.email ?? t('parents.family.noEmail');
+
+/** Without an e-mail, only the validity tells one invite from another. */
+const cancelName = ({ email, expiresAt }: InviteSummary) =>
+  email
+    ? t('parents.family.cancelName', { email })
+    : t('parents.family.cancelNameNoEmail', { date: formatDateTime(expiresAt) });
 
 export function InviteList() {
   const useCases = useUseCases();
@@ -65,9 +71,7 @@ export function InviteList() {
                       <Button
                         variant="secondary"
                         label={t('parents.family.cancelInvite')}
-                        accessibilityLabel={t('parents.family.cancelName', {
-                          email: emailOf(invite),
-                        })}
+                        accessibilityLabel={cancelName(invite)}
                         onPress={() => {
                           cancel.reset();
                           setCancelling(invite);

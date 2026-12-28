@@ -8,11 +8,14 @@ import {
   errorMessage,
   Failure,
   Form,
+  KeepOnFailure,
   Loading,
   sharedStyles,
   StandalonePage,
   useSecretMutation,
   useRefreshSession,
+  useSession,
+  sessionIdentity,
   useSimpleMode,
   useUseCases,
 } from '@/shared';
@@ -20,15 +23,20 @@ import { PinInput } from '../components/pin-input';
 import { PinDots, PinKeypad } from '../components/pin-keypad';
 import { stepPaths, useRedirect, useSignUpStep } from '../view-models/use-sign-up-step';
 
+/** The key starts the screen over for another account: what was typed is not theirs. */
+export function PinScreen() {
+  return <PinSteps key={sessionIdentity(useSession().data)} />;
+}
+
 /**
  * First PIN only: once there is one, this step is behind the guardian. One value at a time: the PIN,
  * then the same PIN again.
  */
-export function PinScreen() {
+function PinSteps() {
   const useCases = useUseCases();
   const refreshSession = useRefreshSession();
   const simple = useSimpleMode();
-  const { step, failure, retry } = useSignUpStep();
+  const { step, lastStep, failure, retry } = useSignUpStep();
   const [chosen, setChosen] = useState<string>();
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<string>();
@@ -90,35 +98,38 @@ export function PinScreen() {
   );
 
   function content() {
-    if (failure) return <Failure cause={failure} onRetry={retry} />;
-    if (step !== 'pin') return <Loading />;
+    if (lastStep !== 'pin') {
+      return failure ? <Failure cause={failure} onRetry={retry} /> : <Loading />;
+    }
     return (
-      <Form onSubmit={submit}>
-        <div ref={entry} className={sharedStyles.stack}>
-          <PinDots value={typed} />
-          <PinInput
-            key={confirming ? 'confirmation' : 'pin'}
-            label={confirming ? t('parents.pin.confirmLabel') : t('parents.pin.label')}
-            value={typed}
-            onChangeText={type}
-            error={error}
-          />
-          <PinKeypad value={typed} onChange={type} />
-        </div>
-        {save.error ? <Banner tone="danger" message={errorMessage(save.error)} /> : null}
-        <Button
-          submit
-          label={confirming ? t('parents.auth.pinNext') : t('common.actions.continue')}
-          loading={save.isPending}
-        />
-        {confirming ? (
+      <KeepOnFailure failure={failure} onRetry={retry}>
+        <Form onSubmit={submit}>
+          <div ref={entry} className={sharedStyles.stack}>
+            <PinDots value={typed} />
+            <PinInput
+              key={confirming ? 'confirmation' : 'pin'}
+              label={confirming ? t('parents.pin.confirmLabel') : t('parents.pin.label')}
+              value={typed}
+              onChangeText={type}
+              error={error}
+            />
+            <PinKeypad value={typed} onChange={type} />
+          </div>
+          {save.error ? <Banner tone="danger" message={errorMessage(save.error)} /> : null}
           <Button
-            variant="quiet"
-            label={t('parents.pin.startOver')}
-            onPress={() => goTo(undefined)}
+            submit
+            label={confirming ? t('parents.auth.pinNext') : t('common.actions.continue')}
+            loading={save.isPending}
           />
-        ) : null}
-      </Form>
+          {confirming ? (
+            <Button
+              variant="quiet"
+              label={t('parents.pin.startOver')}
+              onPress={() => goTo(undefined)}
+            />
+          ) : null}
+        </Form>
+      </KeepOnFailure>
     );
   }
 

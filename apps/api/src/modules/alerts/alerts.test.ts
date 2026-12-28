@@ -99,6 +99,50 @@ describe('Daily digest (B-15, RN-49)', () => {
   });
 });
 
+describe('Daily digest failures', () => {
+  async function setupTwo() {
+    await setup();
+    const alerts = context.repositories.alerts;
+    alerts.content.pendingConfirmations = 1;
+    alerts.recipients.push({
+      guardianId: 'guardian-second',
+      familyId: ids.familyA,
+      timezone: 'America/Sao_Paulo',
+      digestTime: '12:00',
+    });
+    return alerts;
+  }
+
+  const runDigest = () => app.inject({ method: 'POST', url: '/jobs/daily-digest', headers: jobs });
+
+  it('keeps going and leaves an unsent digest to be retried', async () => {
+    const alerts = await setupTwo();
+    const insert = alerts.insertNotifications.bind(alerts);
+    alerts.insertNotifications = async (items) => {
+      if (items.some((item) => item.guardianId === ids.guardianA)) throw new Error('insert failed');
+      await insert(items);
+    };
+
+    const first = await runDigest();
+    expect(first.json()).toEqual({ evaluated: 2, sent: 1 });
+    expect(context.eventErrors).toHaveLength(1);
+
+    alerts.insertNotifications = insert;
+    const retry = await runDigest();
+    expect(retry.json()).toEqual({ evaluated: 2, sent: 1 });
+    expect(alerts.notifications.map((item) => item.guardianId).sort()).toEqual(
+      [ids.guardianA, 'guardian-second'].sort(),
+    );
+  });
+
+  it('skips a recipient with an invalid timezone without stopping the others', async () => {
+    const alerts = await setupTwo();
+    alerts.recipients[0]!.timezone = 'Not/AZone';
+    const response = await runDigest();
+    expect(response.json()).toEqual({ evaluated: 2, sent: 1 });
+  });
+});
+
 describe('Quiet hours', () => {
   // The fixed clock reads 12:00 in America/Sao_Paulo.
   const around = { start: '11:00', end: '13:00' };
@@ -157,6 +201,38 @@ describe('Quiet hours', () => {
     context.repositories.alerts.content.pendingConfirmations = 1;
     await app.inject({ method: 'POST', url: '/jobs/daily-digest', headers: jobs });
     expect(silentByToken()['ExponentPushToken[guardian-a]']).toBe(true);
+  });
+
+  it('silences across midnight', async () => {
+    await setup();
+    // 15:00Z is 00:00 in Tokyo, inside a window that starts the previous day.
+    context.repositories.alerts.quietHours.set(ids.guardianA, overnight);
+    context.repositories.alerts.timezone = 'Asia/Tokyo';
+    await askForHelp();
+    expect(silentByToken()['ExponentPushToken[guardian-a]']).toBe(true);
+  });
+
+  it('sends the help push with sound when quiet hours cannot be read', async () => {
+    await setup();
+    context.repositories.alerts.quietHours.set(ids.guardianA, around);
+    context.repositories.alerts.guardianQuietHours = async () => {
+      throw new Error('database unavailable');
+    };
+    await askForHelp();
+    expect(silentByToken()).toEqual({
+      'ExponentPushToken[guardian-a]': false,
+      'ExponentPushToken[awake]': false,
+    });
+    expect(context.eventErrors).toHaveLength(1);
+  });
+
+  it('sends the help push with sound when the family timezone is invalid', async () => {
+    await setup();
+    context.repositories.alerts.quietHours.set(ids.guardianA, around);
+    context.repositories.alerts.timezone = 'Not/AZone';
+    await askForHelp();
+    expect(silentByToken()['ExponentPushToken[guardian-a]']).toBe(false);
+    expect(context.eventErrors).toHaveLength(1);
   });
 
   it('keeps the sound outside the window', async () => {

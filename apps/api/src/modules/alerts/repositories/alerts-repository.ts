@@ -59,7 +59,10 @@ export interface AlertsRepository {
   insertNotifications(notifications: NotificationInput[]): Promise<void>;
   digestRecipients(): Promise<DigestRecipient[]>;
   digestContent(familyId: string, fromDay: string, toDay: string): Promise<DigestContent>;
+  /** Claims the digest of that day. `false` when it was already claimed. */
   markDigestSent(guardianId: string, familyId: string, day: string): Promise<boolean>;
+  /** Gives the claim back when the digest could not be delivered. */
+  releaseDigest(guardianId: string, day: string): Promise<void>;
 }
 
 export function createAlertsRepository(db: DbExecutor): AlertsRepository {
@@ -233,6 +236,14 @@ export function createAlertsRepository(db: DbExecutor): AlertsRepository {
         .returning('guardianId')
         .execute();
       return rows.length > 0;
+    },
+
+    async releaseDigest(guardianId, day) {
+      await db
+        .deleteFrom('digestLog')
+        .where('guardianId', '=', guardianId)
+        .where('day', '=', day)
+        .execute();
     },
   };
 }

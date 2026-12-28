@@ -276,6 +276,18 @@ describe('Scheduled jobs (B-07)', () => {
   });
 });
 
+describe('Digest claim', () => {
+  it('can be claimed once per day and given back', async () => {
+    const { alerts } = repositoriesFor(db);
+    const claim = () => alerts.markDigestSent(ids.guardianA, ids.family, '2026-01-02');
+    expect(await claim()).toBe(true);
+    expect(await claim()).toBe(false);
+    await alerts.releaseDigest(ids.guardianA, '2026-01-02');
+    expect(await claim()).toBe(true);
+    await alerts.releaseDigest(ids.guardianA, '2026-01-02');
+  });
+});
+
 describe('Quiet hours', () => {
   it('reads the family timezone and the window of each guardian', async () => {
     await db

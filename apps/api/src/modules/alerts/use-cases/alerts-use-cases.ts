@@ -18,12 +18,18 @@ import type { Actor } from '../../../shared/actor';
 import type { Clock } from '../../../shared/clock';
 import type { DomainEvents } from '../../../shared/events';
 import type { PushGateway, PushMessage } from '../push-gateway';
-import type { AlertsRepository, PushPlatform } from '../repositories/alerts-repository';
+import type {
+  AlertsRepository,
+  DigestRecipient,
+  PushPlatform,
+} from '../repositories/alerts-repository';
 
 export function createAlertsUseCases(deps: {
   repository: AlertsRepository;
   push: PushGateway;
   clock: Clock;
+  /** Failures that are absorbed so the rest of the work goes on. */
+  onError: (error: unknown, context: string) => void;
 }) {
   const { repository, push } = deps;
 
@@ -33,15 +39,27 @@ export function createAlertsUseCases(deps: {
     message: Omit<PushMessage, 'to' | 'silent'>,
   ) {
     if (tokens.length === 0) return;
-    const { timezone, quietHours } = await repository.guardianQuietHours(familyId);
-    const localTime = localTimeIn(timezone, deps.clock.now());
+    const silenceFor = await quietHoursFor(familyId);
     await push.send(
       tokens.map(({ guardianId, token }) => ({
         to: token,
         ...message,
-        ...guardianPushFor({ quietHours: quietHours.get(guardianId) ?? null, localTime }),
+        ...silenceFor(guardianId),
       })),
     );
+  }
+
+  // Quiet hours only mute. When they cannot be judged the push goes with sound, never lost.
+  async function quietHoursFor(familyId: string) {
+    try {
+      const { timezone, quietHours } = await repository.guardianQuietHours(familyId);
+      const localTime = localTimeIn(timezone, deps.clock.now());
+      return (guardianId: string) =>
+        guardianPushFor({ quietHours: quietHours.get(guardianId) ?? null, localTime });
+    } catch (error) {
+      deps.onError(error, 'quiet-hours');
+      return () => ({ silent: false });
+    }
   }
 
   async function notifyGuardians(
@@ -68,6 +86,49 @@ export function createAlertsUseCases(deps: {
     await repository.insertNotifications([{ familyId, childId, kind, payload }]);
     const tokens = await repository.childTokens(childId);
     await push.send(tokens.map((token) => ({ to: token, ...message, data: payload })));
+  }
+
+  async function sendDigest(recipient: DigestRecipient, now: Date): Promise<boolean> {
+    if (!isDigestDue(recipient.digestTime, localHourIn(recipient.timezone, now))) return false;
+    const today = localDateIn(recipient.timezone, now);
+    const content = await repository.digestContent(
+      recipient.familyId,
+      today,
+      addDays(today, businessRules.digest.schoolEventsLookaheadDays),
+    );
+    const digest = buildDailyDigest(content);
+    if (
+      !digest ||
+      !(await repository.markDigestSent(recipient.guardianId, recipient.familyId, today))
+    ) {
+      return false;
+    }
+
+    // The claim above keeps concurrent runs from sending twice; a failed delivery gives it back.
+    try {
+      const payload = {
+        confirmations: digest.pendingConfirmations,
+        redemptions: digest.redemptionsToDeliver,
+        events: digest.upcomingSchoolEvents.length,
+      };
+      const tokens = await repository.guardianTokens(recipient.familyId, recipient.guardianId);
+      await repository.insertNotifications([
+        {
+          familyId: recipient.familyId,
+          guardianId: recipient.guardianId,
+          kind: 'DAILY_DIGEST',
+          payload,
+        },
+      ]);
+      await pushToGuardians(recipient.familyId, tokens, {
+        title: t('notifications.dailyDigest.title'),
+        body: t('notifications.dailyDigest.body', payload),
+      });
+    } catch (error) {
+      await repository.releaseDigest(recipient.guardianId, today);
+      throw error;
+    }
+    return true;
   }
 
   return {
@@ -170,39 +231,11 @@ export function createAlertsUseCases(deps: {
       let sent = 0;
       const recipients = await repository.digestRecipients();
       for (const recipient of recipients) {
-        if (!isDigestDue(recipient.digestTime, localHourIn(recipient.timezone, now))) continue;
-        const today = localDateIn(recipient.timezone, now);
-        const content = await repository.digestContent(
-          recipient.familyId,
-          today,
-          addDays(today, businessRules.digest.schoolEventsLookaheadDays),
-        );
-        const digest = buildDailyDigest(content);
-        if (
-          !digest ||
-          !(await repository.markDigestSent(recipient.guardianId, recipient.familyId, today))
-        )
-          continue;
-
-        const payload = {
-          confirmations: digest.pendingConfirmations,
-          redemptions: digest.redemptionsToDeliver,
-          events: digest.upcomingSchoolEvents.length,
-        };
-        await repository.insertNotifications([
-          {
-            familyId: recipient.familyId,
-            guardianId: recipient.guardianId,
-            kind: 'DAILY_DIGEST',
-            payload,
-          },
-        ]);
-        const tokens = await repository.guardianTokens(recipient.familyId, recipient.guardianId);
-        await pushToGuardians(recipient.familyId, tokens, {
-          title: t('notifications.dailyDigest.title'),
-          body: t('notifications.dailyDigest.body', payload),
-        });
-        sent += 1;
+        try {
+          if (await sendDigest(recipient, now)) sent += 1;
+        } catch (error) {
+          deps.onError(error, 'daily-digest');
+        }
       }
       return { evaluated: recipients.length, sent };
     },

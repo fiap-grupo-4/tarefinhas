@@ -97,4 +97,8 @@ export class InMemoryAlertsRepository implements AlertsRepository {
     this.digestLog.add(key);
     return true;
   }
+
+  async releaseDigest(guardianId: string, day: string) {
+    this.digestLog.delete(`${guardianId}:${day}`);
+  }
 }

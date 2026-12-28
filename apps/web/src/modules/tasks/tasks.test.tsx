@@ -5,6 +5,7 @@ import { t } from '@app/i18n';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { EditTaskScreen, NewTaskScreen, TasksScreen } from '.';
@@ -13,6 +14,31 @@ import { EditTaskScreen, NewTaskScreen, TasksScreen } from '.';
 function EditPage({ taskId }: { taskId: string }) {
   const pendencies = useSearchParams().get('pendencias') ?? undefined;
   return <EditTaskScreen taskId={taskId} pendencies={pendencies} />;
+}
+
+/** A host that can leave: the screen unmounts, the providers (toasts) stay, as in the app. */
+function ListHost() {
+  const [shown, setShown] = useState(true);
+  return (
+    <>
+      {shown ? <TasksScreen /> : null}
+      <button type="button" onClick={() => setShown(false)}>
+        Sair da tela
+      </button>
+    </>
+  );
+}
+
+function EditHost({ taskId }: { taskId: string }) {
+  const [shown, setShown] = useState(true);
+  return (
+    <>
+      {shown ? <EditPage taskId={taskId} /> : null}
+      <button type="button" onClick={() => setShown(false)}>
+        Sair da tela
+      </button>
+    </>
+  );
 }
 
 // The label may carry the required mark, so only its start is matched.
@@ -153,6 +179,39 @@ describe('task list', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(document.activeElement?.tagName).toBe('H1'));
+  });
+
+  it('sends the archive of a task again when it is pressed after its earlier dialog was cancelled', async () => {
+    const { backend } = guardianBackend();
+    const stored = backend.taskRepository.get.bind(backend.taskRepository);
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const read = vi.spyOn(backend.taskRepository, 'get').mockImplementationOnce(async (id) => {
+      await held;
+      return stored(id);
+    });
+    const save = vi.spyOn(backend.taskRepository, 'save');
+    const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+    await view.user.click(await archiveButton('Lição de casa'));
+    await view.user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('parents.tasks.archive') }),
+    );
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    await view.user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('common.actions.cancel') }),
+    );
+
+    await view.user.click(await archiveButton('Lição de casa'));
+    await view.user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('parents.tasks.archive') }),
+    );
+
+    expect(await screen.findByText(t('parents.tasks.archivedToast'))).toBeTruthy();
+    release();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(save).toHaveBeenCalledOnce();
   });
 
   it('does not send the archive of a task whose read answers after its dialog was closed', async () => {
@@ -432,6 +491,79 @@ describe('task list recovery', () => {
     expect(
       await screen.findAllByRole('button', { name: t('parents.tasks.retrySync') }),
     ).toHaveLength(2);
+  });
+
+  it('keeps one failure banner for a task whose retry fails again', async () => {
+    const { backend } = guardianBackend();
+    vi.spyOn(backend.commands, 'syncTaskOccurrences').mockResolvedValue(
+      fail(appError('REMOTE_ERROR', 'down')),
+    );
+    const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+    await view.user.click(await archiveButton('Lição de casa'));
+    await view.user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('parents.tasks.archive') }),
+    );
+    const failed = t('parents.tasks.failedFor', {
+      title: 'Lição de casa',
+      reason: t('errors.REMOTE_ERROR'),
+    });
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.tasks.retrySync') }),
+    );
+    await screen.findByText(failed);
+    await view.user.click(button(t('parents.tasks.retrySync')));
+
+    await waitFor(() => expect(screen.getAllByText(failed)).toHaveLength(1));
+  });
+
+  it('says a pending sync that arrives after the guardian left the list in a toast', async () => {
+    const { backend } = guardianBackend();
+    let release: () => void = () => {};
+    const held = new Promise<Awaited<ReturnType<typeof backend.commands.syncTaskOccurrences>>>(
+      (resolve) => {
+        release = () => resolve(fail(appError('REMOTE_ERROR', 'down')));
+      },
+    );
+    const sync = vi
+      .spyOn(backend.commands, 'syncTaskOccurrences')
+      .mockImplementationOnce(() => held);
+    const view = renderApp(<ListHost />, { backend, path: '/tarefas' });
+    await view.user.click(await archiveButton('Lição de casa'));
+    await view.user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('parents.tasks.archive') }),
+    );
+    await waitFor(() => expect(sync).toHaveBeenCalled());
+    await view.user.click(button('Sair da tela'));
+
+    release();
+
+    expect(
+      await screen.findByText(t('parents.tasks.pendingSyncArchive', { title: 'Lição de casa' })),
+    ).toBeTruthy();
+  });
+
+  it('says a failed archive that answers after the guardian left the list, naming the task', async () => {
+    const { backend } = guardianBackend();
+    let release: () => void = () => {};
+    const held = new Promise<Awaited<ReturnType<typeof backend.taskRepository.save>>>((resolve) => {
+      release = () => resolve(fail(appError('CONFLICT', 'changed')));
+    });
+    vi.spyOn(backend.taskRepository, 'save').mockImplementationOnce(() => held);
+    const view = renderApp(<ListHost />, { backend, path: '/tarefas' });
+    await view.user.click(await archiveButton('Lição de casa'));
+    await view.user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('parents.tasks.archive') }),
+    );
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
+    await view.user.click(button('Sair da tela'));
+
+    release();
+
+    expect(
+      await screen.findByText(
+        t('parents.tasks.failedFor', { title: 'Lição de casa', reason: t('errors.CONFLICT') }),
+      ),
+    ).toBeTruthy();
   });
 
   it('keeps the result of each retry when two retries overlap', async () => {
@@ -1097,13 +1229,14 @@ describe('retries and stored versions', () => {
       backend,
       path: `/tarefas/${tasks.homework}`,
     });
-    expect(await screen.findByText(t('parents.tasks.archivedWhileEditing'))).toBeTruthy();
+    expect(await screen.findByText(t('parents.tasks.archivedOnOpen'))).toBeTruthy();
+    expect(screen.queryByText(t('parents.tasks.archivedWhileEditing'))).toBeNull();
     const save = vi.spyOn(backend.taskRepository, 'save');
 
     await view.user.click(await saveButton());
 
     expect(save).not.toHaveBeenCalled();
-    expect(screen.getByText(t('parents.tasks.archivedWhileEditing'))).toBeTruthy();
+    expect(screen.getByText(t('parents.tasks.archivedOnOpen'))).toBeTruthy();
   });
 
   it('keeps the focus in the field the guardian is typing in when a sync answer arrives', async () => {
@@ -1135,10 +1268,10 @@ describe('retries and stored versions', () => {
     expect(document.activeElement).toBe(await nameField());
   });
 
-  it('does not save an edit whose read answers after the guardian left the form', async () => {
+  it('saves an edit whose read answers after the guardian left the form', async () => {
     const { backend, tasks } = guardianBackend();
     const stored = backend.taskRepository.get.bind(backend.taskRepository);
-    const view = renderApp(<EditPage taskId={tasks.homework} />, {
+    const view = renderApp(<EditHost taskId={tasks.homework} />, {
       backend,
       path: `/tarefas/${tasks.homework}`,
     });
@@ -1155,11 +1288,40 @@ describe('retries and stored versions', () => {
     });
     await view.user.click(await saveButton());
 
-    view.unmount();
+    await view.user.click(button('Sair da tela'));
     release();
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
-    expect(save).not.toHaveBeenCalled();
+    expect(await screen.findByText(t('parents.tasks.saved'))).toBeTruthy();
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('says a save that fails after the guardian left the form in a toast, naming the task', async () => {
+    const { backend, tasks } = guardianBackend();
+    let release: () => void = () => {};
+    const held = new Promise<Awaited<ReturnType<typeof backend.taskRepository.save>>>((resolve) => {
+      release = () => resolve(fail(appError('CONFLICT', 'changed')));
+    });
+    const save = vi.spyOn(backend.taskRepository, 'save').mockImplementationOnce(() => held);
+    const view = renderApp(<EditHost taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    await view.user.clear(await nameField());
+    await view.user.type(await nameField(), 'Saindo');
+    await view.user.click(await saveButton());
+    await waitFor(() => expect(save).toHaveBeenCalled());
+
+    await view.user.click(button('Sair da tela'));
+    release();
+
+    expect(
+      await screen.findByText(
+        t('parents.tasks.saveFailedAfterLeaving', {
+          title: 'Saindo',
+          reason: t('errors.CONFLICT'),
+        }),
+      ),
+    ).toBeTruthy();
   });
 
   it('moves the focus to the heading after a reload, because the notice that held it is gone', async () => {

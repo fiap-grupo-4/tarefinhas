@@ -55,17 +55,7 @@ interface SavedTask {
   occurrencesPending: boolean;
 }
 
-/** Set by the screen when the guardian leaves it: a save not yet sent then is not sent. */
-export interface Cancellable {
-  signal?: AbortSignal | undefined;
-}
-
-async function writeTask(
-  useCases: UseCases,
-  familyId: string,
-  input: SaveTaskInput,
-  { signal }: Cancellable,
-) {
+async function writeTask(useCases: UseCases, familyId: string, input: SaveTaskInput) {
   const { input: changes, childIds } = toTaskInput(input.form);
   if (input.mode === 'create') {
     return unwrap(
@@ -82,7 +72,6 @@ async function writeTask(
       expectedUpdatedAt: input.expectedUpdatedAt,
       changes,
       childIds,
-      signal,
     }),
   );
 }
@@ -104,9 +93,8 @@ async function saveTask(
   useCases: UseCases,
   familyId: string,
   input: SaveTaskInput,
-  cancellable: Cancellable,
 ): Promise<SaveTaskOutcome> {
-  const saved = await writeTask(useCases, familyId, input, cancellable);
+  const saved = await writeTask(useCases, familyId, input);
   const pending: TaskPending[] = [];
   let current: TaskVersion = saved;
   const group = toGroupRequest(input.form, {
@@ -134,6 +122,11 @@ export type OpenedTask = 'synced' | 'pending' | 'archived';
  * Opens a saved task. A lost answer leaves its occurrences ungenerated, so the sync runs here too;
  * it is idempotent. An archived task is not generated for, and an unreadable one is an error.
  */
+/** Set by the screen when the guardian leaves it: an open not yet synced then does not sync. */
+export interface Cancellable {
+  signal?: AbortSignal | undefined;
+}
+
 async function openSavedTask(
   useCases: UseCases,
   { taskId, signal }: { taskId: string } & Cancellable,
@@ -164,8 +157,7 @@ export function useTaskActions() {
   // later, when the network comes back, for a screen the guardian has already left.
   return {
     save: useAppMutation(
-      async ({ input, signal }: { input: SaveTaskInput } & Cancellable) =>
-        ok(await saveTask(useCases, familyId, input, { signal })),
+      async (input: SaveTaskInput) => ok(await saveTask(useCases, familyId, input)),
       { onSettled: refresh },
     ),
     openSaved: useAppMutation(

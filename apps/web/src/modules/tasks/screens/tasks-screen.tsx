@@ -13,6 +13,10 @@ import { useAllFamilyChildren, useTaskList } from '../view-models/use-task-queri
 
 const ALL = 'ALL';
 
+function failedForText(failure: TaskFailure) {
+  return t('parents.tasks.failedFor', { title: failure.title, reason: failure.message });
+}
+
 interface SyncPending {
   taskId: string;
   title: string;
@@ -46,6 +50,15 @@ export function TasksScreen() {
   const syncInFlight = useRef(new Set<string>());
   // The archived row leaves the list, and the dialog gives back the focus to it: the heading takes it.
   const headingFocus = useRef(false);
+  // Answers that come after the guardian left the list cannot change it: they go to a toast.
+  const listed = useRef(true);
+
+  useEffect(() => {
+    listed.current = true;
+    return () => {
+      listed.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (archiving || !headingFocus.current) return;
@@ -59,8 +72,23 @@ export function TasksScreen() {
   }
 
   function closeDialog() {
-    if (openTask.current) archiveInFlight.current.get(openTask.current.id)?.abort();
+    if (openTask.current) cancelArchive(openTask.current.id);
     showDialog(undefined);
+  }
+
+  /** Forgets the archive of a task that was not sent yet, so its next press is not lost. */
+  function cancelArchive(taskId: string) {
+    archiveInFlight.current.get(taskId)?.abort();
+    archiveInFlight.current.delete(taskId);
+    setSending((current) => current.filter((id) => id !== taskId));
+  }
+
+  /** A failure replaces the earlier one of the same task, so each task keeps one banner. */
+  function keepFailure(failure: TaskFailure) {
+    setFailures((current) => [
+      ...current.filter((entry) => entry.taskId !== failure.taskId),
+      failure,
+    ]);
   }
 
   function openArchive(task: Task) {
@@ -80,8 +108,10 @@ export function TasksScreen() {
       });
       toast.show(t('parents.tasks.archivedToast'));
       setFailures((current) => current.filter((failure) => failure.taskId !== task.id));
-      if (saved.occurrencesPending) {
+      if (saved.occurrencesPending && listed.current) {
         setSyncPending((current) => [...current, { taskId: task.id, title: task.title }]);
+      } else if (saved.occurrencesPending) {
+        toast.show(t('parents.tasks.pendingSyncArchive', { title: task.title }));
       }
       if (openTask.current?.id === task.id) {
         showDialog(undefined);
@@ -91,11 +121,15 @@ export function TasksScreen() {
       // Cancelled by closing the dialog before the save: nothing was sent, so nothing is said.
       if (failureCode(error) === 'CANCELLED') return;
       const failure = { taskId: task.id, title: task.title, message: errorMessage(error) };
-      if (openTask.current?.id === task.id) setDialogError(failure);
-      else setFailures((current) => [...current, failure]);
+      if (!listed.current) toast.show(failedForText(failure));
+      else if (openTask.current?.id === task.id) setDialogError(failure);
+      else keepFailure(failure);
     } finally {
-      archiveInFlight.current.delete(task.id);
-      setSending((current) => current.filter((id) => id !== task.id));
+      // A cancelled attempt must not clear the attempt that replaced it.
+      if (archiveInFlight.current.get(task.id) === controller) {
+        archiveInFlight.current.delete(task.id);
+        setSending((current) => current.filter((id) => id !== task.id));
+      }
     }
   }
 
@@ -108,7 +142,8 @@ export function TasksScreen() {
       setFailures((current) => current.filter((failure) => failure.taskId !== item.taskId));
     } catch (error) {
       const failure = { taskId: item.taskId, title: item.title, message: errorMessage(error) };
-      setFailures((current) => [...current, failure]);
+      if (listed.current) keepFailure(failure);
+      else toast.show(failedForText(failure));
     } finally {
       syncInFlight.current.delete(item.taskId);
     }

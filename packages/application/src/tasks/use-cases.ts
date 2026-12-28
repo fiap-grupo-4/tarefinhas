@@ -98,8 +98,6 @@ export interface UpdateTaskInput {
   expectedUpdatedAt: string;
   changes: Partial<TaskInput>;
   childIds?: string[];
-  /** Aborting it before the save stops the save; once the save is sent, it is not undone. */
-  signal?: CancelSignal | undefined;
 }
 
 /** Any abort signal fits: the application layer does not depend on the DOM types. */
@@ -126,7 +124,6 @@ export class UpdateTask implements UseCase<UpdateTaskInput, SavedTask> {
     if (!children.success) return children;
     const task = fromDomain(updateTask(current.task, input.changes));
     if (!task.success) return task;
-    if (input.signal?.aborted) return CANCELLED();
     const saved = await this.deps.tasks.save(task.data, childIds, input.expectedUpdatedAt);
     if (!saved.success) return saved;
     return syncAfterSave(this.deps.commands, task.data, saved.data);

@@ -133,7 +133,8 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   const savedTask = taskId === undefined ? undefined : baseline;
   const groupLocked = Boolean(savedTask?.task.choiceGroupId);
   // Archived on load, or archived while the guardian edited (the reload tells it).
-  const archived = archivedWhileEditing || Boolean(savedTask?.task.archived);
+  const archivedOnOpen = Boolean(savedTask?.task.archived);
+  const archived = archivedWhileEditing || archivedOnOpen;
   const savedChildIds = savedTask?.childIds ?? [];
   // An archived child stays choosable only on the tasks that already have it, so it can be removed.
   const formChildren = (children.data ?? []).filter(
@@ -161,7 +162,16 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
     router.replace(`/tarefas/${outcome.taskId}?pendencias=${outcome.pending.join(',')}`);
   }
 
-  function submit(form: TaskFormValues) {
+  /** A save answer that comes after the guardian left: the screen is gone, so a toast says it. */
+  function saidAfterLeaving(outcome: SaveTaskOutcome, title: string) {
+    toast.show(
+      outcome.pending.length === 0
+        ? t('parents.tasks.saved')
+        : t('parents.tasks.pendingAfterLeaving', { title }),
+    );
+  }
+
+  async function submit(form: TaskFormValues) {
     // An archived task cannot be saved: its notice stays on screen, and nothing is reported as saved.
     if (archived) return;
     const input = savedTask
@@ -173,27 +183,35 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
           form,
         }
       : { mode: 'create' as const, draftId, form };
-    // Callbacks of mutate do not run once the guardian has left, so a late answer moves nobody.
-    actions.save.mutate(
-      { input, signal: leaving.signal },
-      {
-        onSuccess: (outcome) => {
-          setUnknownBefore(false);
-          finish(outcome);
-        },
-        onError: (error) => {
-          if (!isUnknownOutcome(error)) return;
-          setUnknownBefore(true);
-          // The group comes after the task: when the task answer was lost, the group was never asked for.
-          // Neither the task nor the group is confirmed, so no notice may say that one of them was saved.
-          const groupAsked = !groupLocked && Boolean(toGroupRequest(form, { groupLocked: false }));
-          if (groupAsked) {
-            setGroupPending(undefined);
-            setGroupUnknown(true);
-          }
-        },
-      },
-    );
+    // A pressed save is sent even if the guardian leaves while it is read: the answer is then a toast.
+    try {
+      const outcome = await actions.save.mutateAsync(input);
+      if (leaving.hasLeft()) {
+        saidAfterLeaving(outcome, form.title);
+        return;
+      }
+      setUnknownBefore(false);
+      finish(outcome);
+    } catch (error) {
+      if (leaving.hasLeft()) {
+        toast.show(
+          t('parents.tasks.saveFailedAfterLeaving', {
+            title: form.title,
+            reason: errorMessage(error),
+          }),
+        );
+        return;
+      }
+      if (!isUnknownOutcome(error)) return;
+      setUnknownBefore(true);
+      // The group comes after the task: when the task answer was lost, the group was never asked for.
+      // Neither the task nor the group is confirmed, so no notice may say that one of them was saved.
+      const groupAsked = !groupLocked && Boolean(toGroupRequest(form, { groupLocked: false }));
+      if (groupAsked) {
+        setGroupPending(undefined);
+        setGroupUnknown(true);
+      }
+    }
   }
 
   /** Opens the task stored under the draft; the sync runs there, so a lost answer is made good. */
@@ -332,7 +350,14 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
       ) : null}
       {archived ? (
         <RefusalNotice cause={archived}>
-          <Banner tone="danger" message={t('parents.tasks.archivedWhileEditing')} />
+          <Banner
+            tone="danger"
+            message={t(
+              archivedWhileEditing
+                ? 'parents.tasks.archivedWhileEditing'
+                : 'parents.tasks.archivedOnOpen',
+            )}
+          />
         </RefusalNotice>
       ) : null}
       {actions.openSaved.error ? (

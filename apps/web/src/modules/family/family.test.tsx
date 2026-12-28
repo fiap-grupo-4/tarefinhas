@@ -45,6 +45,30 @@ describe('family', () => {
   });
 });
 
+describe('cancelling an invite', () => {
+  it('announces inside the dialog that it did not work', async () => {
+    const { backend } = guardianBackend();
+    await backend.account.createInvite('bruno@demo.dev');
+    backend.account.cancelInvite = async () => ({
+      success: false,
+      error: { code: 'NETWORK_ERROR', message: 'x' },
+    });
+    const view = renderApp(<FamilyScreen />, { backend, path: '/familia' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.family.cancelName', { email: 'bruno@demo.dev' }),
+      }),
+    );
+    const dialog = screen.getByRole('dialog');
+    await view.user.click(
+      within(dialog).getByRole('button', { name: t('parents.family.cancelInvite') }),
+    );
+    expect((await within(dialog).findByRole('alert')).textContent).toContain(
+      t('errors.NETWORK_ERROR'),
+    );
+  });
+});
+
 describe('accept invite', () => {
   async function createAccount(view: ReturnType<typeof renderApp>) {
     await view.user.type(await findField(t('parents.auth.name')), 'Bruno');
@@ -98,8 +122,30 @@ describe('accept invite', () => {
     const { token } = await inviteFrom(backend);
     await backend.auth.signUp({ email: 'bruno@demo.dev', password: 'senha-muito-boa' });
     const view = renderApp(<AcceptInviteScreen token={token} />, { backend });
-    await view.user.type(await findField(t('parents.auth.name')), 'Bruno{Enter}');
+    await view.user.type(await findField(t('parents.auth.name')), 'Bruno');
+    await view.user.click(field(t('parents.auth.consent')));
+    await view.user.click(button(t('parents.family.join')));
     await waitFor(() => expect(view.router.path).toBe('/painel'));
+  });
+
+  it('requires the consent of an existing account too', async () => {
+    const { backend } = guardianBackend();
+    const { token } = await inviteFrom(backend);
+    await backend.auth.signUp({ email: 'bruno@demo.dev', password: 'senha-muito-boa' });
+    const accept = vi.spyOn(backend.account, 'acceptInvite');
+    const view = renderApp(<AcceptInviteScreen token={token} />, { backend });
+    await view.user.type(await findField(t('parents.auth.name')), 'Bruno{Enter}');
+    expect(await screen.findByText(t('parents.auth.consentMissing'))).toBeTruthy();
+    expect(accept).not.toHaveBeenCalled();
+    await expectNoAxeViolations(view.container);
+  });
+
+  it('keeps the invite when the guest switches accounts', async () => {
+    const view = renderApp(<AcceptInviteScreen token="abc" />, { path: '/convite/abc' });
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.auth.useOtherAccount') }),
+    );
+    await waitFor(() => expect(view.router.path).toBe('/entrar?next=%2Fconvite%2Fabc'));
   });
 
   it.each(['INVITE_ALREADY_USED', 'INVITE_EXPIRED', 'INVITE_CANCELLED'] as const)(

@@ -1,3 +1,4 @@
+export { ConsentField } from './components/consent-field';
 export { NewAccountForm, type NewAccount } from './components/new-account-form';
 export { ChildDeviceScreen, ChildModeScreen } from './screens/child-mode-screen';
 export { NewPasswordScreen } from './screens/new-password-screen';

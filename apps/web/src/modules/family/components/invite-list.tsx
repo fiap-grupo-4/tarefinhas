@@ -2,7 +2,7 @@
 
 import type { InviteSummary } from '@app/application';
 import { t, type MessageKey } from '@app/i18n';
-import { Button, Dialog } from '@app/ui-web';
+import { Banner, Button, Dialog } from '@app/ui-web';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -78,7 +78,7 @@ export function InviteList() {
       <Dialog
         open={cancelling !== undefined}
         title={t('parents.family.cancelTitle')}
-        description={cancel.error ? errorMessage(cancel.error) : t('parents.family.cancelDesc')}
+        description={t('parents.family.cancelDesc')}
         onClose={() => setCancelling(undefined)}
         closeLabel={t('common.actions.close')}
         primaryAction={{
@@ -90,7 +90,9 @@ export function InviteList() {
           label: t('parents.family.keep'),
           onPress: () => setCancelling(undefined),
         }}
-      />
+      >
+        {cancel.error ? <Banner tone="danger" message={errorMessage(cancel.error)} /> : null}
+      </Dialog>
     </>
   );
 }

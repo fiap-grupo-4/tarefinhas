@@ -32,3 +32,11 @@ export function useFamilyChildren() {
   const useCases = useUseCases();
   return useAppQuery(queryKeys.children, () => useCases.children.listChildren.execute({}));
 }
+
+/** Archived children keep their tasks, so the list needs their names too. */
+export function useAllFamilyChildren() {
+  const useCases = useUseCases();
+  return useAppQuery([...queryKeys.children, 'including-archived'], () =>
+    useCases.children.listChildren.execute({ includeArchived: true }),
+  );
+}

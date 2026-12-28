@@ -27,7 +27,7 @@ export interface TaskFormValues {
   categoryId: string;
   childIds: string[];
   recurrenceType: RecurrenceType;
-  /** `AAAA-MM-DD`, for a one-off task. */
+  /** `dd/mm/aaaa` as typed, for a one-off task. */
   date: string;
   weekdays: number[];
   weekday: number;
@@ -68,6 +68,7 @@ export type TaskFormErrorCode =
   | 'categoryRequired'
   | 'childrenRequired'
   | 'dateInvalid'
+  | 'datePast'
   | 'daysRequired'
   | 'timeMissing'
   | 'timerInvalid'
@@ -81,7 +82,7 @@ const TITLE_MAX_LENGTH = 80;
 const TIMER_MAX_MINUTES = 240;
 const GROUP_MIN_OTHERS = 1;
 const GROUP_MAX_OTHERS = 2;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const BR_DATE_PATTERN = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function newStepDraft(): StepDraft {
@@ -120,7 +121,7 @@ export function taskFormFromTask(task: Task, childIds: string[]): TaskFormValues
     categoryId: task.categoryId,
     childIds,
     recurrenceType: recurrence.type,
-    date: recurrence.type === 'ONCE' ? recurrence.date : '',
+    date: recurrence.type === 'ONCE' ? formatBrDate(recurrence.date) : '',
     weekdays: recurrence.type === 'WEEKDAYS' ? [...recurrence.days] : [],
     weekday: recurrence.type === 'WEEKLY' ? recurrence.weekday : 1,
     timing: task.scheduledTime ? 'EXACT' : (task.period ?? 'MORNING'),
@@ -144,6 +145,9 @@ export function taskFormFromTask(task: Task, childIds: string[]): TaskFormValues
 interface ValidationOptions {
   /** The task already belongs to a group, so the group fields are read only. */
   groupLocked?: boolean;
+  /** `AAAA-MM-DD`. A one-off date in the past is refused, unless it is the date already saved. */
+  today?: string;
+  savedDate?: string | undefined;
 }
 
 export function validateTaskForm(
@@ -157,7 +161,13 @@ export function validateTaskForm(
   if (!form.icon) errors.icon = 'iconRequired';
   if (!form.categoryId) errors.categoryId = 'categoryRequired';
   if (form.childIds.length === 0) errors.childIds = 'childrenRequired';
-  if (form.recurrenceType === 'ONCE' && !isIsoDate(form.date)) errors.date = 'dateInvalid';
+  if (form.recurrenceType === 'ONCE') {
+    const date = parseBrDate(form.date);
+    if (!date) errors.date = 'dateInvalid';
+    else if (options.today && date < options.today && date !== options.savedDate) {
+      errors.date = 'datePast';
+    }
+  }
   if (form.recurrenceType === 'WEEKDAYS' && form.weekdays.length === 0) {
     errors.weekdays = 'daysRequired';
   }
@@ -210,7 +220,7 @@ export function toTaskInput(form: TaskFormValues): { input: TaskInput; childIds:
 function toRecurrence(form: TaskFormValues): Recurrence {
   switch (form.recurrenceType) {
     case 'ONCE':
-      return { type: 'ONCE', date: form.date };
+      return { type: 'ONCE', date: requireIsoDate(form.date) };
     case 'WEEKDAYS':
       return { type: 'WEEKDAYS', days: [...form.weekdays].sort((a, b) => a - b) };
     case 'WEEKLY':
@@ -232,10 +242,32 @@ function periodFromTime(time: string): Period {
   return result.data;
 }
 
-function isIsoDate(value: string) {
-  if (!DATE_PATTERN.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+/** Shows a stored `AAAA-MM-DD` date the way the guardian types it. */
+export function formatBrDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-');
+  return `${day}/${month}/${year}`;
+}
+
+/** The stored `AAAA-MM-DD` for a typed `dd/mm/aaaa`, or undefined when it is not a real date. */
+export function parseBrDate(text: string): string | undefined {
+  const match = BR_DATE_PATTERN.exec(text.trim());
+  if (!match) return undefined;
+  const [, day, month, year] = match;
+  const iso = `${year}-${month}-${day}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(iso) ? iso : undefined;
+}
+
+/** Local calendar day as `AAAA-MM-DD`, the day a one-off task can start from. */
+export function todayIso(now: Date = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function requireIsoDate(text: string): string {
+  const date = parseBrDate(text);
+  if (!date) throw new Error('The date was validated before saving');
+  return date;
 }
 
 function isValidTimer(value: string) {

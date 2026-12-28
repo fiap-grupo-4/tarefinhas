@@ -62,9 +62,39 @@ describe('task form validation', () => {
   });
 
   it('needs a valid date for a one-off task', () => {
-    const form = filled({ recurrenceType: 'ONCE', date: '2026-02-31' });
-    expect(validateTaskForm(form).date).toBeTruthy();
-    expect(validateTaskForm({ ...form, date: '2026-12-30' }).date).toBeUndefined();
+    const form = filled({ recurrenceType: 'ONCE', date: '31/02/2026' });
+    expect(validateTaskForm(form).date).toBe('dateInvalid');
+    expect(validateTaskForm({ ...form, date: '30/12/2026' }).date).toBeUndefined();
+    expect(validateTaskForm({ ...form, date: '2026-12-30' }).date).toBe('dateInvalid');
+  });
+
+  it('refuses a new one-off date in the past, but keeps the date already saved', () => {
+    const past = filled({ recurrenceType: 'ONCE', date: '01/12/2026' });
+    const options = { today: '2026-12-28' };
+    expect(validateTaskForm(past, options).date).toBe('datePast');
+    expect(validateTaskForm(past, { ...options, savedDate: '2026-12-01' }).date).toBeUndefined();
+    expect(validateTaskForm({ ...past, date: '28/12/2026' }, options).date).toBeUndefined();
+  });
+
+  it('keeps the stored one-off date as dd/mm/aaaa in the form and back as ISO', () => {
+    const task = createTask({
+      id: '6f1c1a52-0c7e-4a4e-9a7e-000000000001',
+      familyId: '6f1c1a52-0c7e-4a4e-9a7e-000000000002',
+      categoryId: '6f1c1a52-0c7e-4a4e-9a7e-000000000003',
+      title: 'Pagar a multa',
+      icon: 'backpack',
+      recurrence: { type: 'ONCE', date: '2026-12-31' },
+      period: 'MORNING',
+      confirmationLevel: 'TRUST',
+      points: 5,
+      freeOrder: false,
+      archived: false,
+      supportLevel: 'FULL',
+    });
+    if (!task.success) throw new Error('The fixture task is invalid');
+    const form = taskFormFromTask(task.data, ['child-1']);
+    expect(form.date).toBe('31/12/2026');
+    expect(toTaskInput(form).input.recurrence).toEqual({ type: 'ONCE', date: '2026-12-31' });
   });
 
   it('needs at least one weekday for a weekday recurrence', () => {
@@ -142,7 +172,7 @@ describe('task form to task input', () => {
       weekday: 6,
     });
     expect(
-      toTaskInput(filled({ recurrenceType: 'ONCE', date: '2026-12-30' })).input.recurrence,
+      toTaskInput(filled({ recurrenceType: 'ONCE', date: '30/12/2026' })).input.recurrence,
     ).toEqual({ type: 'ONCE', date: '2026-12-30' });
   });
 

@@ -110,7 +110,7 @@ export function WhoWhenFields({
       {values.recurrenceType === 'ONCE' ? (
         <TextField
           label={t('parents.tasks.dateLabel')}
-          placeholder="AAAA-MM-DD"
+          placeholder={t('parents.tasks.datePlaceholder')}
           value={values.date}
           onChangeText={(date) => onChange({ date })}
           {...optionalError(messageOf(errors, 'date'))}
@@ -230,6 +230,8 @@ export function ConfirmationFields({
       <Stepper
         label={t('parents.tasks.pointsRange')}
         value={values.points}
+        increaseLabel={t('parents.tasks.pointsIncrease')}
+        decreaseLabel={t('parents.tasks.pointsDecrease')}
         min={0}
         max={MAX_POINTS}
         step={POINTS_STEP}
@@ -239,6 +241,7 @@ export function ConfirmationFields({
         label={t('parents.tasks.choice')}
         options={choiceOptions}
         value={values.choice}
+        disabled={groupLocked}
         onValueChange={(choice) =>
           onChange({
             choice,

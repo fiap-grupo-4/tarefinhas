@@ -19,18 +19,19 @@ const archiveButton = async (title: string) =>
   (
     await screen.findAllByRole('button', { name: t('parents.tasks.archiveName', { title }) })
   )[0] as HTMLElement;
-const increasePoints = () => button(`Increase ${t('parents.tasks.pointsRange')}`);
+const increasePoints = () => button(t('parents.tasks.pointsIncrease'));
 
 describe('task list', () => {
   it('lists the tasks by child and filters them by one child', async () => {
-    const { backend, children } = guardianBackend();
+    const { backend } = guardianBackend();
     const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
     expect((await screen.findAllByText('Escovar os dentes')).length).toBeGreaterThan(0);
     await expectNoAxeViolations(view.container);
 
     await view.user.click(button('Lia'));
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Lia']);
-    expect(children.lia).toBeDefined();
+    expect(button('Lia').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('heading', { name: 'Theo' })).toBeNull();
   });
 
   it('names each row action after its task and says the changes sentence once', async () => {
@@ -107,13 +108,105 @@ describe('task list', () => {
       within(screen.getByRole('dialog')).getByRole('button', { name: t('parents.tasks.archive') }),
     );
 
-    expect(await screen.findByText(t('parents.tasks.pendingSyncArchive'))).toBeTruthy();
+    expect(
+      await screen.findByText(t('parents.tasks.pendingSyncArchive', { title: 'Lição de casa' })),
+    ).toBeTruthy();
     expect(backend.tasks.get(tasks.homework)?.task.archived).toBe(true);
     await view.user.click(button(t('parents.tasks.retrySync')));
     await waitFor(() =>
-      expect(screen.queryByText(t('parents.tasks.pendingSyncArchive'))).toBeNull(),
+      expect(
+        screen.queryByText(t('parents.tasks.pendingSyncArchive', { title: 'Lição de casa' })),
+      ).toBeNull(),
     );
     expect(sync).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('task list recovery', () => {
+  it('keeps a task visible under its archived child', async () => {
+    const { backend, tasks, children } = guardianBackend();
+    const theo = backend.children.get(children.theo);
+    const entry = backend.tasks.get(tasks.homework);
+    if (!theo || !entry) throw new Error('The sample family is missing');
+    backend.children.set(theo.id, { ...theo, archived: true });
+    backend.tasks.set(tasks.homework, { ...entry, childIds: [children.theo] });
+
+    renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+
+    expect(await screen.findByText('Lição de casa')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: theo.nickname })).toBeTruthy();
+  });
+
+  it('says when the chosen child has no tasks', async () => {
+    const { backend, tasks, children } = guardianBackend();
+    const theo = backend.children.get(children.theo);
+    if (!theo) throw new Error('The sample child is missing');
+    for (const [id, entry] of backend.tasks) {
+      backend.tasks.set(id, { ...entry, childIds: [children.lia] });
+    }
+    const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+    await view.user.click(await screen.findByRole('button', { name: theo.nickname }));
+
+    expect(
+      await screen.findByText(t('parents.tasks.childEmpty', { name: theo.nickname })),
+    ).toBeTruthy();
+  });
+
+  it('shows a failed retry of the sync instead of leaving the banner as it was', async () => {
+    const { backend } = guardianBackend();
+    vi.spyOn(backend.commands, 'syncTaskOccurrences').mockResolvedValue(
+      fail(appError('REMOTE_ERROR', 'down')),
+    );
+    const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+    await view.user.click(await archiveButton('Lição de casa'));
+    await view.user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('parents.tasks.archive') }),
+    );
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.tasks.retrySync') }),
+    );
+
+    expect(await screen.findByText(t('errors.REMOTE_ERROR'))).toBeTruthy();
+  });
+
+  it('keeps one retry for each task whose sync is still pending', async () => {
+    const { backend } = guardianBackend();
+    vi.spyOn(backend.commands, 'syncTaskOccurrences').mockResolvedValue(
+      fail(appError('REMOTE_ERROR', 'down')),
+    );
+    const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+    await view.user.click(await archiveButton('Lição de casa'));
+    await view.user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('parents.tasks.archive') }),
+    );
+    await view.user.click(await archiveButton('Escovar os dentes'));
+    await view.user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('parents.tasks.archive') }),
+    );
+
+    expect(
+      await screen.findAllByRole('button', { name: t('parents.tasks.retrySync') }),
+    ).toHaveLength(2);
+  });
+
+  it('does not show an earlier archive error in the next dialog', async () => {
+    const { backend } = guardianBackend();
+    vi.spyOn(backend.taskRepository, 'save').mockResolvedValueOnce(
+      fail(appError('CONFLICT', 'changed')),
+    );
+    const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+    await view.user.click(await archiveButton('Lição de casa'));
+    await view.user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('parents.tasks.archive') }),
+    );
+    await screen.findByText(t('errors.CONFLICT'));
+    await view.user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: t('common.actions.cancel') }),
+    );
+
+    await view.user.click(await archiveButton('Escovar os dentes'));
+
+    expect(within(screen.getByRole('dialog')).queryByText(t('errors.CONFLICT'))).toBeNull();
   });
 });
 
@@ -181,11 +274,12 @@ describe('new task', () => {
     const { backend } = guardianBackend();
     const tasksBefore = backend.tasks.size;
     const stored = backend.taskRepository.save.bind(backend.taskRepository);
-    vi.spyOn(backend.taskRepository, 'save')
-      .mockImplementationOnce(async (task, childIds, expected) => {
+    vi.spyOn(backend.taskRepository, 'save').mockImplementationOnce(
+      async (task, childIds, expected) => {
         await stored(task, childIds, expected);
         return fail(appError('NETWORK_ERROR', 'The response was lost'));
-      });
+      },
+    );
     const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
     await view.user.type(await nameField(), 'Guardar o caderno');
     await view.user.click(radio('Mochila'));
@@ -222,7 +316,7 @@ describe('new task', () => {
   });
 
   it('keeps the task and sends the user to finish the pending sync', async () => {
-    const { backend } = guardianBackend();
+    const { backend, children } = guardianBackend();
     vi.spyOn(backend.commands, 'syncTaskOccurrences').mockResolvedValueOnce(
       fail(appError('REMOTE_ERROR', 'down')),
     );
@@ -237,7 +331,8 @@ describe('new task', () => {
     const created = [...backend.tasks.values()].find(
       (entry) => entry.task.title === 'Ler um conto',
     );
-    expect(created).toBeDefined();
+    expect(created?.childIds).toEqual([children.theo]);
+    expect(created?.task.icon).toBe('book-open');
   });
 
   it('retries only the sync from the task page while occurrences are pending', async () => {
@@ -415,6 +510,7 @@ describe('edit task', () => {
     await view.user.click(await saveButton());
 
     await waitFor(() => expect(view.router.url.pathname).toBe('/tarefas'));
+    expect(backend.tasks.get(tasks.homework)?.task.title).toBe('Lição com novo nome');
     expect(backend.occurrences.get(started.id)?.titleSnapshot).toBe('Lição de casa');
   });
 });

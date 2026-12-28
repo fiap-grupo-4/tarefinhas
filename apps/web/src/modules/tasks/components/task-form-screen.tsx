@@ -5,7 +5,7 @@ import { Banner } from '@app/ui-web';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { errorMessage, Failure, Loading, Page, useToast } from '@/shared';
-import { emptyTaskForm, taskFormFromTask, type TaskFormValues } from '../task-form';
+import { emptyTaskForm, taskFormFromTask, todayIso, type TaskFormValues } from '../task-form';
 import {
   type SaveTaskOutcome,
   type TaskPending,
@@ -144,6 +144,9 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
         options={{
           categories: categories.data ?? [],
           familyChildren: familyChildren.data ?? [],
+          today: todayIso(),
+          savedDate:
+            savedTask?.task.recurrence.type === 'ONCE' ? savedTask.task.recurrence.date : undefined,
           groupCandidates: (tasks.data ?? [])
             .filter((entry) => !entry.task.choiceGroupId && entry.task.id !== taskId)
             .map((entry) => ({ id: entry.task.id, title: entry.task.title })),

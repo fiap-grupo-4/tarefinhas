@@ -88,6 +88,7 @@ export const errorMessages: Record<TaskFormErrorCode, string> = {
   categoryRequired: t('parents.tasks.categoryRequired'),
   childrenRequired: t('parents.tasks.childrenRequired'),
   dateInvalid: t('parents.tasks.dateInvalid'),
+  datePast: t('parents.tasks.datePast'),
   daysRequired: t('parents.tasks.daysRequired'),
   timeMissing: t('parents.tasks.timeMissing'),
   timerInvalid: t('parents.tasks.timerInvalid'),

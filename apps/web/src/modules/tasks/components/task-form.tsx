@@ -24,6 +24,10 @@ import {
 export interface TaskFormOptions {
   categories: Category[];
   familyChildren: Child[];
+  /** `AAAA-MM-DD`, the earliest day a new one-off date can take. */
+  today: string;
+  /** The one-off date already saved, which may stay even when it is in the past. */
+  savedDate: string | undefined;
   /** Ungrouped tasks that can join a new choice group with this one. */
   groupCandidates: { id: string; title: string }[];
 }
@@ -113,6 +117,7 @@ export function TaskForm({
   onReload,
 }: TaskFormProps) {
   const simple = useSimpleMode();
+  const validation = { groupLocked, today: options.today, savedDate: options.savedDate };
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<TaskFormErrors>({});
   const [step, setStep] = useState(0);
@@ -123,7 +128,7 @@ export function TaskForm({
   }
 
   function save() {
-    const found = validateTaskForm(values, { groupLocked });
+    const found = validateTaskForm(values, validation);
     setErrors(found);
     if (Object.keys(found).length > 0) {
       if (simple) setStep(firstSectionWithError(found));
@@ -135,7 +140,7 @@ export function TaskForm({
   function submit() {
     const last = step === SECTIONS.length - 1;
     if (!simple || last) return save();
-    const found = validateTaskForm(values, { groupLocked });
+    const found = validateTaskForm(values, validation);
     const sectionFields = SECTIONS[step]?.fields ?? [];
     const sectionInvalid = sectionFields.some((field) => found[field] !== undefined);
     setErrors(found);

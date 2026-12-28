@@ -357,7 +357,7 @@
     "countMany": "{{count}} tarefas ativas.",
     "filterLabel": "Mostrar tarefas de",
     "dateLabel": "Data",
-    "dateInvalid": "Escolha uma data no formato AAAA-MM-DD.",
+    "dateInvalid": "Escreva a data como dd/mm/aaaa, uma data que existe.",
     "weekdayLabel": "Dia da semana",
     "weekdayShort": {
       "0": "Dom",
@@ -395,7 +395,7 @@
     "saved": "Tarefa salva.",
     "archivedToast": "Tarefa arquivada.",
     "pendingSync": "A tarefa foi salva, mas as ocorrências ainda não foram geradas. Gere de novo para as próximas aparecerem para a criança.",
-    "pendingSyncArchive": "A tarefa foi arquivada, mas as próximas ocorrências ainda não foram removidas. Tente de novo.",
+    "pendingSyncArchive": "A tarefa {{title}} foi arquivada, mas as próximas ocorrências ainda não foram removidas. Tente de novo.",
     "pendingGroup": "A tarefa foi salva, mas o grupo de escolha ainda não foi criado. Escolha as outras tarefas do grupo e salve de novo.",
     "retrySync": "Gerar ocorrências de novo",
     "conflictHint": "Outra pessoa alterou esta tarefa. O que você digitou continua aqui; salve de novo ou recarregue a versão atual.",
@@ -430,7 +430,12 @@
     "previewStatus": "Para fazer",
     "previewFallback": "Prévia da tarefa",
     "newTaskAction": "Nova tarefa",
-    "reloadCurrent": "Recarregar a versão atual"
+    "reloadCurrent": "Recarregar a versão atual",
+    "childEmpty": "Nenhuma tarefa para {{name}} por enquanto.",
+    "datePast": "Escolha hoje ou uma data que ainda não passou.",
+    "datePlaceholder": "dd/mm/aaaa",
+    "pointsIncrease": "Aumentar pontos",
+    "pointsDecrease": "Diminuir pontos"
   },
   "rewards": {
     "title": "Loja da família",

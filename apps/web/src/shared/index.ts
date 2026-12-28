@@ -10,6 +10,7 @@ export { AppFailure, failureCode, unwrap } from './result';
 export { safeReturnPath } from './return-path';
 export { AppProviders, useServices, useUseCases, type AppServices } from './services';
 export {
+  SIGN_OUT_KEY,
   useRefreshSession,
   useSession,
   useSignedOutByChoice,

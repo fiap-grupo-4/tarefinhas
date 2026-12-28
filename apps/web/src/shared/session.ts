@@ -9,6 +9,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { useTheme } from '@/composition/theme-provider';
 import { useCallback } from 'react';
 import { errorMessage } from './errors';
 import { queryKeys } from './query-keys';
@@ -16,7 +17,9 @@ import { unwrap } from './result';
 import { useUseCases } from './services';
 import { useToast } from './toast';
 
-const SIGN_OUT = ['sign-out'];
+/** Marks a sign out by choice, deletion included, while it runs: the gate then sends no return path. */
+export const SIGN_OUT_KEY = ['sign-out'];
+const SIGN_OUT = SIGN_OUT_KEY;
 
 /** Who is signed in, and to which family: what screens and caches belong to. */
 export function sessionIdentity(session: CurrentSession | undefined) {
@@ -78,11 +81,14 @@ export function useSignOut(destination = '/entrar') {
   const queryClient = useQueryClient();
   const router = useRouter();
   const { show } = useToast();
+  const { replacePreferences } = useTheme();
   const signOut = useMutation({
     mutationKey: SIGN_OUT,
     mutationFn: () => unwrap(useCases.account.signOut.execute()),
     onSuccess: async () => {
       router.replace(destination);
+      // The look of the account that left must not stay on the device for the next person.
+      replacePreferences({});
       forgetPreviousAccount(queryClient);
       // Reset, not invalidate: nothing private stays on screen while the session is asked again.
       await queryClient.resetQueries({ queryKey: queryKeys.session });

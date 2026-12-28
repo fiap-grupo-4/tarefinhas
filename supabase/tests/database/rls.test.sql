@@ -430,21 +430,6 @@ select is(
   false, 'the reference check runs with the caller privileges'
 );
 
-set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
--- Same answer whether or not family A owns the referenced row.
-select throws_ok(
-  $$insert into public.task (family_id, category_id, title, icon, recurrence, period, confirmation_level, points)
-    values ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-9999-0000-0000-000000000001', 'X', 'x',
-      '{"type":"DAILY"}', 'MORNING', 'TRUST', 1)$$,
-  '42501', null, 'writing into another family is refused before its references are looked at'
-);
-select throws_ok(
-  $$insert into public.task (family_id, category_id, title, icon, recurrence, period, confirmation_level, points)
-    values ('aaaaaaaa-0000-0000-0000-000000000000', gen_random_uuid(), 'X', 'x',
-      '{"type":"DAILY"}', 'MORNING', 'TRUST', 1)$$,
-  '42501', null, 'whether or not the referenced row exists'
-);
-
 set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
 update public.task set school_event_id = 'aaaaaaaa-6666-0000-0000-000000000009'
 where id = 'aaaaaaaa-4444-0000-0000-000000000001';
@@ -537,6 +522,21 @@ select is_empty(
 select is_empty(
   $$update public.guardian set digest_time = null returning id$$,
   'child cannot change digest times'
+);
+
+set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
+-- Same answer whether or not family A owns the referenced row.
+select throws_ok(
+  $$insert into public.task (family_id, category_id, title, icon, recurrence, period, confirmation_level, points)
+    values ('aaaaaaaa-0000-0000-0000-000000000000', 'aaaaaaaa-9999-0000-0000-000000000001', 'X', 'x',
+      '{"type":"DAILY"}', 'MORNING', 'TRUST', 1)$$,
+  '42501', null, 'writing into another family is refused before its references are looked at'
+);
+select throws_ok(
+  $$insert into public.task (family_id, category_id, title, icon, recurrence, period, confirmation_level, points)
+    values ('aaaaaaaa-0000-0000-0000-000000000000', gen_random_uuid(), 'X', 'x',
+      '{"type":"DAILY"}', 'MORNING', 'TRUST', 1)$$,
+  '42501', null, 'whether or not the referenced row exists'
 );
 
 -- History is append-only and the revoked device loses access.

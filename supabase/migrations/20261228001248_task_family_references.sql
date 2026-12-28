@@ -1,8 +1,8 @@
 -- A task can only reference rows of its own family. Foreign keys ignore RLS, so
 -- without this a guardian could point a task at another family's row by id.
--- Runs with the caller privileges: a row the caller cannot see is rejected like a missing one, so
--- the error code says nothing about other families. It runs after the write, so row level security
--- has already refused anyone who may not write the row at all.
+-- Runs with the caller privileges: a row the caller cannot see is rejected with the same SQLSTATE as
+-- a missing one, though the message differs (this check, or the foreign key). It runs after the
+-- write, so row level security has already refused anyone who may not write the row at all.
 -- Rows already stored are checked only when one of these columns is written again.
 
 create function public.check_task_family_references()

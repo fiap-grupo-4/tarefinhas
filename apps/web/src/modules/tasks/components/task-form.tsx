@@ -6,6 +6,7 @@ import { t, type MessageKey } from '@app/i18n';
 import { Banner, Button, Heading, Surface, TaskCard } from '@app/ui-web';
 import { type KeyboardEvent, type MouseEvent, useState } from 'react';
 import { iconFor } from '../catalog';
+import { RefusalNotice } from './refusal-notice';
 import styles from './tasks.module.css';
 import { errorMessage, failureCode, Form, sharedStyles, useSimpleMode } from '@/shared';
 import {
@@ -157,13 +158,15 @@ export function TaskForm({
     <div onClickCapture={ignoreRepeatedSubmit} onKeyDownCapture={ignoreRepeatedSubmit}>
       <Form onSubmit={submit}>
         {failure ? (
-          <Banner
-            tone="danger"
-            message={failureCode(failure) === 'CONFLICT' ? conflictHint : errorMessage(failure)}
-            {...(failureCode(failure) === 'CONFLICT' && onReload
-              ? { actionLabel: t('parents.tasks.reloadCurrent'), onAction: onReload }
-              : {})}
-          />
+          <RefusalNotice cause={failure}>
+            <Banner
+              tone="danger"
+              message={failureCode(failure) === 'CONFLICT' ? conflictHint : errorMessage(failure)}
+              {...(failureCode(failure) === 'CONFLICT' && onReload
+                ? { actionLabel: t('parents.tasks.reloadCurrent'), onAction: onReload }
+                : {})}
+            />
+          </RefusalNotice>
         ) : null}
         {simple ? (
           <p className={sharedStyles.muted}>

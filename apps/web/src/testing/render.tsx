@@ -40,12 +40,15 @@ export function renderApp(
     path = '/',
     complexity,
     retries,
+    queryClient: cache,
   }: {
     backend?: InMemoryBackend;
     path?: string;
     complexity?: 'simple';
     /** Queries retry as they do in the application. */
     retries?: true;
+    /** A visit that starts from the cache an earlier visit left behind. */
+    queryClient?: QueryClient;
   } = {},
 ) {
   window.matchMedia ??= (query: string) =>
@@ -57,7 +60,7 @@ export function renderApp(
     }) as unknown as MediaQueryList;
   router.reset(path);
   const user = userEvent.setup();
-  const queryClient = createQueryClient(retries ? {} : { retry: false });
+  const queryClient = cache ?? createQueryClient(retries ? {} : { retry: false });
   const view = render(
     <ThemeProvider initialPreferences={complexity ? { complexity } : {}}>
       <AppProviders services={servicesFor(backend)} queryClient={queryClient}>

@@ -576,6 +576,69 @@ describe('edit task', () => {
     expect(((await nameField()) as HTMLInputElement).value).toBe('Lição de casa de hoje');
   });
 
+  it('starts the form from the version fetched on this visit, not from a stale cache', async () => {
+    const { backend, tasks } = guardianBackend();
+    const entry = backend.tasks.get(tasks.homework);
+    if (!entry) throw new Error('The sample task is missing');
+    const firstVisit = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    await nameField();
+    const cache = firstVisit.queryClient;
+    firstVisit.unmount();
+    await backend.taskRepository.save(
+      { ...entry.task, title: 'Versão da outra pessoa' },
+      entry.childIds,
+      backend.taskVersion(tasks.homework),
+    );
+
+    const secondVisit = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+      queryClient: cache,
+    });
+    await waitFor(async () =>
+      expect(((await nameField()) as HTMLInputElement).value).toBe('Versão da outra pessoa'),
+    );
+    await secondVisit.user.click(await saveButton());
+
+    await waitFor(() =>
+      expect(backend.tasks.get(tasks.homework)?.task.title).toBe('Versão da outra pessoa'),
+    );
+    expect(screen.queryByText(t('parents.tasks.conflictHint'))).toBeNull();
+  });
+
+  it('moves the focus to the conflict notice and scrolls it into view', async () => {
+    const { backend, tasks } = guardianBackend();
+    const entry = backend.tasks.get(tasks.homework);
+    if (!entry) throw new Error('The sample task is missing');
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+    try {
+      const view = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
+        backend,
+        path: `/tarefas/${tasks.homework}`,
+      });
+      const title = await nameField();
+      await view.user.clear(title);
+      await view.user.type(title, 'Minha versão');
+      await backend.taskRepository.save(
+        { ...entry.task, title: 'Versão da outra pessoa' },
+        entry.childIds,
+        backend.taskVersion(tasks.homework),
+      );
+
+      await view.user.click(await saveButton());
+      await screen.findByText(t('parents.tasks.conflictHint'));
+
+      const notice = scrollIntoView.mock.contexts[0] as HTMLElement | undefined;
+      expect(notice?.textContent).toContain(t('parents.tasks.conflictHint'));
+      expect(document.activeElement).toBe(notice);
+    } finally {
+      scrollIntoView.mockRestore();
+    }
+  });
+
   it('keeps refusing a second save of a stale draft instead of overwriting the other edit', async () => {
     const { backend, tasks } = guardianBackend();
     const entry = backend.tasks.get(tasks.homework);

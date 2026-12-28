@@ -16,6 +16,11 @@ vi.mock('next/navigation', () => {
   };
 });
 
+// jsdom has no layout: scrolling into view is a no-op here, and a test that cares spies on it.
+if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {};
+}
+
 afterEach(() => {
   if (typeof document !== 'undefined') cleanup();
 });

@@ -17,6 +17,7 @@ import {
   useTaskDetail,
   useTaskList,
 } from '../view-models/use-task-queries';
+import { RefusalNotice } from './refusal-notice';
 import { TaskForm } from './task-form';
 
 const PENDING_KINDS: TaskPending[] = ['group', 'occurrences'];
@@ -162,12 +163,18 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
         />
       ) : null}
       {actions.syncOccurrences.error ? (
-        <Banner tone="danger" message={errorMessage(actions.syncOccurrences.error)} />
+        <RefusalNotice cause={actions.syncOccurrences.error}>
+          <Banner tone="danger" message={errorMessage(actions.syncOccurrences.error)} />
+        </RefusalNotice>
       ) : null}
       {pending.includes('group') ? (
         <Banner tone="warning" message={t('parents.tasks.pendingGroup')} />
       ) : null}
-      {reloadFailure ? <Banner tone="danger" message={errorMessage(reloadFailure)} /> : null}
+      {reloadFailure ? (
+        <RefusalNotice cause={reloadFailure}>
+          <Banner tone="danger" message={errorMessage(reloadFailure)} />
+        </RefusalNotice>
+      ) : null}
       <TaskForm
         key={revision}
         initial={initial}

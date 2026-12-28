@@ -240,7 +240,8 @@ describeWeeklyPanelContract('SupabaseWeeklyPanelQuery', async () => {
   const childId = fixture.childIds[0] as string;
   // A day of its own: nothing else of the seed is pending on it.
   const day = '2041-05-12';
-  const randomId = () => (globalThis as unknown as { crypto: { randomUUID(): string } }).crypto.randomUUID();
+  const randomId = () =>
+    (globalThis as unknown as { crypto: { randomUUID(): string } }).crypto.randomUUID();
   const groupId = randomId();
   const alternatives = [randomId(), randomId()] as const;
   const tasks = new SupabaseTaskRepository(fixture.supabase);

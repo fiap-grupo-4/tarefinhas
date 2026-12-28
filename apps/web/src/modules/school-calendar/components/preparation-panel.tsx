@@ -120,7 +120,6 @@ export function PreparationPanel({
                   <Button
                     variant="secondary"
                     label={t('parents.agenda.notNow')}
-                    disabled={preparation.pending}
                     onPress={() => onDone()}
                   />
                 </div>

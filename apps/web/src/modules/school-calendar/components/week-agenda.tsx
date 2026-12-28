@@ -3,7 +3,7 @@
 import { addDays, startOfWeek, type Child, type IsoDate, type SchoolEvent } from '@app/domain';
 import { t } from '@app/i18n';
 import { Button, EmptyState } from '@app/ui-web';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QueryState, sharedStyles, useSimpleMode } from '@/shared';
 import { familyToday, formatWeek } from '../dates';
 import { useEvents } from '../view-models/use-agenda';
@@ -30,21 +30,37 @@ export function WeekAgenda({
   const thisWeek = startOfWeek(familyToday());
   const elsewhere = weekStart !== thisWeek;
   const range = formatWeek(weekStart);
+  const [returned, setReturned] = useState(false);
+  const shownWeek = useRef<HTMLParagraphElement>(null);
+  // The way back leaves with the other week, and the focus would go with it.
+  useEffect(() => {
+    if (returned && !elsewhere) shownWeek.current?.focus();
+  }, [returned, elsewhere]);
 
   return (
     <div className={sharedStyles.stack}>
+      {/* Simple mode has no week controls, so it names the week and leads back. It stays
+          mounted so that the change of week is announced. */}
+      {simple ? (
+        <p ref={shownWeek} tabIndex={-1} role="status" className={sharedStyles.text}>
+          {elsewhere
+            ? t('parents.agenda.weekOf', { range })
+            : returned
+              ? t('parents.agenda.shownThisWeek')
+              : null}
+        </p>
+      ) : null}
       {simple && elsewhere ? (
-        // Simple mode has no week controls, so it names the week and leads back.
-        <>
-          <p className={sharedStyles.text}>{t('parents.agenda.weekOf', { range })}</p>
-          <div>
-            <Button
-              variant="secondary"
-              label={t('parents.agenda.backToThisWeek')}
-              onPress={() => onWeekChange(thisWeek)}
-            />
-          </div>
-        </>
+        <div>
+          <Button
+            variant="secondary"
+            label={t('parents.agenda.backToThisWeek')}
+            onPress={() => {
+              setReturned(true);
+              onWeekChange(thisWeek);
+            }}
+          />
+        </div>
       ) : null}
       {simple ? null : (
         <WeekControls

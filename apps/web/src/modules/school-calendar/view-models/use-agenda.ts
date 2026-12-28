@@ -30,7 +30,9 @@ export function useEvents(from: IsoDate, to: IsoDate) {
 export function useRefreshAgenda() {
   const queryClient = useQueryClient();
   return async () => {
-    await queryClient.invalidateQueries({ queryKey: queryKeys.agenda });
+    // The week is not on screen while a form is: read it now, or the focus would land on a row
+    // that moves as soon as it comes back.
+    await queryClient.invalidateQueries({ queryKey: queryKeys.agenda, refetchType: 'all' });
     void queryClient.invalidateQueries({ queryKey: queryKeys.panel });
     void queryClient.invalidateQueries({ queryKey: queryKeys.day });
   };

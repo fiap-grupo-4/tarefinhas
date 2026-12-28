@@ -9,7 +9,7 @@ import {
 import { t } from '@app/i18n';
 import { Banner, Button, SegmentedControl, TextField, TimeField } from '@app/ui-web';
 import { useEffect, useRef, useState } from 'react';
-import { errorMessage, Form, sharedStyles, useSimpleMode } from '@/shared';
+import { errorMessage, Form, sharedStyles, useFieldErrors, useSimpleMode } from '@/shared';
 import { eventTypes } from '../event-types';
 import type { EventFields } from '../view-models/use-agenda';
 import { DateField } from './date-field';
@@ -53,7 +53,7 @@ export function EventForm({
   const [day, setDay] = useState(initial?.day ?? '');
   const [startTime, setStartTime] = useState(initial?.startTime ?? '');
   const [childId, setChildId] = useState(initial?.childId ?? childList[0]?.id ?? '');
-  const [errors, setErrors] = useState<Errors>({});
+  const { errors, setErrors, correcting } = useFieldErrors<keyof Errors>();
   const [stepIndex, setStepIndex] = useState(0);
   const fields = useRef<HTMLDivElement>(null);
   const lastStep = !simple || stepIndex === STEPS.length - 1;
@@ -101,7 +101,7 @@ export function EventForm({
           <TextField
             label={t('parents.agenda.nameRequired')}
             value={title}
-            onChangeText={setTitle}
+            onChangeText={correcting(setTitle, 'title')}
             helperText={t('parents.agenda.namePlaceholder')}
             {...(errors.title ? { error: errors.title } : {})}
           />
@@ -111,7 +111,7 @@ export function EventForm({
             <DateField
               label={t('parents.agenda.dateRequired')}
               value={day}
-              onValueChange={setDay}
+              onValueChange={correcting(setDay, 'day')}
               error={errors.day}
             />
             <TimeField

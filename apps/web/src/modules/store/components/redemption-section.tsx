@@ -3,7 +3,7 @@
 import type { RedemptionSummary } from '@app/application';
 import { t } from '@app/i18n';
 import { Banner, Dialog, EmptyState, Surface } from '@app/ui-web';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { errorMessage, QueryState, sharedStyles, useSimpleMode, useToast } from '@/shared';
 import { usePendingRedemptions, useResolveRedemption } from '../view-models/use-redemptions';
 import { useRewards } from '../view-models/use-rewards';
@@ -35,6 +35,15 @@ export function RedemptionSection() {
   });
 
   const waiting = redemptions.data?.length ?? 0;
+  // A refused request can be gone from the list, along with its buttons and their focus.
+  const gone =
+    resolution.failedId !== undefined &&
+    redemptions.data?.every(({ id }) => id !== resolution.failedId) === true;
+  const reason = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (gone) reason.current?.focus();
+  }, [gone]);
+  const asking = cancelling !== undefined && !gone;
 
   return (
     <FocusableSection title={t('parents.rewards.toDeliver')} headingRef={heading}>
@@ -43,8 +52,10 @@ export function RedemptionSection() {
           {t('parents.rewards.waitingCount', { count: waiting })}
         </p>
       )}
-      {resolution.failure && !cancelling ? (
-        <Banner tone="danger" message={errorMessage(resolution.failure)} />
+      {resolution.failure && !asking ? (
+        <div ref={reason} tabIndex={-1}>
+          <Banner tone="danger" message={errorMessage(resolution.failure)} />
+        </div>
       ) : null}
       <QueryState
         query={redemptions}
@@ -76,7 +87,7 @@ export function RedemptionSection() {
         )}
       </QueryState>
       <Dialog
-        open={cancelling !== undefined}
+        open={asking}
         title={t('parents.rewards.cancelTitle', { kid: cancelling?.childNickname ?? '' })}
         description={t('parents.rewards.cancelDetail', {
           what: cancelling?.title ?? '',

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { appError } from '@app/application';
-import { addDays, defaultFamilyTimezone, fail, localDateIn } from '@app/domain';
+import { addDays, defaultFamilyTimezone, fail, localDateIn, startOfWeek } from '@app/domain';
 import { t } from '@app/i18n';
 import { screen, waitFor, within } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
@@ -411,7 +411,7 @@ describe('AgendaScreen, preparation while things take long', () => {
     return saving;
   }
 
-  it('locks the choices and the way out while creating', async () => {
+  it('locks the choices while creating', async () => {
     const { backend } = withExam();
     const saving = slowTasks(backend);
     const view = renderApp(<AgendaScreen />, { backend });
@@ -419,7 +419,6 @@ describe('AgendaScreen, preparation while things take long', () => {
     await view.user.click(await findButton(createAll()));
     const step = t('parents.agenda.steps.review');
     await waitFor(async () => expect(isDisabled(await box(step))).toBe(true));
-    expect(isDisabled(button(t('parents.agenda.notNow')))).toBe(true);
     saving.open();
     await waitFor(() => expect(preparationTasks(view)).toHaveLength(3));
   });
@@ -439,6 +438,28 @@ describe('AgendaScreen, preparation while things take long', () => {
     await waitFor(() => expect(preparationTasks(again).length).toBeGreaterThanOrEqual(3));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(preparationTasks(again)).toHaveLength(3);
+  });
+
+  it('leaves a creation that never answers, and nothing pulls the guardian back', async () => {
+    const { backend } = withExam();
+    const saving = slowTasks(backend);
+    const view = renderApp(<AgendaScreen />, { backend });
+    await view.user.click(await findButton(prepare()));
+    await view.user.click(await findButton(createAll()));
+    await view.user.click(button(t('parents.agenda.notNow')));
+    await view.user.click(await findButton(t('parents.agenda.new')));
+    await view.user.type(titleField(), 'Festa');
+    saving.open();
+    await waitFor(() => expect(preparationTasks(view)).toHaveLength(3));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect((titleField() as HTMLInputElement).value).toBe('Festa');
+  });
+
+  it('returns the focus to the button that opened it', async () => {
+    const view = renderApp(<AgendaScreen />, { backend: withExam().backend });
+    await view.user.click(await findButton(prepare()));
+    await view.user.click(await findButton(t('parents.agenda.notNow')));
+    await waitFor(() => expect(document.activeElement).toBe(button(prepare())));
   });
 
   async function withPreparedExam() {
@@ -498,6 +519,10 @@ describe('AgendaScreen, simple mode away from the current week', () => {
     await view.user.click(button(t('parents.agenda.backToThisWeek')));
     expect(await screen.findByText(t('parents.agenda.emptyWeek'))).toBeTruthy();
     expect(screen.queryByText(/^Semana de /)).toBeNull();
+    // The button left with the other week: the focus lands on what says where we are now.
+    const shown = screen.getByText(t('parents.agenda.shownThisWeek'));
+    expect(shown.getAttribute('role')).toBe('status');
+    await waitFor(() => expect(document.activeElement).toBe(shown));
   });
 });
 
@@ -578,5 +603,52 @@ describe('AgendaScreen, offline', () => {
     expect(await isChecked('Fica de fora')).toBe(false);
     expect(await isChecked('Entra')).toBe(true);
     expect(events(view)).toHaveLength(0);
+  });
+});
+
+describe('AgendaScreen, when the screen changes underneath', () => {
+  it('keeps the form and what was typed while the children cannot be read again', async () => {
+    const view = renderAgenda();
+    await view.user.click(await findButton(t('parents.agenda.new')));
+    await view.user.type(titleField(), 'Festa');
+    const list = view.backend.childRepository.list;
+    view.backend.childRepository.list = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    await view.queryClient.refetchQueries();
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    view.backend.childRepository.list = list;
+    await view.user.click(button(t('common.actions.tryAgain')));
+    await waitFor(() => expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull());
+    expect((titleField() as HTMLInputElement).value).toBe('Festa');
+  });
+
+  it('keeps the focus on an event that moved to another day of the week', async () => {
+    const { backend, eventId } = seedEvent();
+    const tuesday = addDays(startOfWeek(today()), 2);
+    const seeded = backend.schoolEvents.get(eventId)!;
+    backend.schoolEvents.set(eventId, { ...seeded, day: tuesday });
+    const view = renderApp(<AgendaScreen />, { backend });
+    const edit = () => button(t('parents.agenda.editNamed', { name: 'Feira de livros' }));
+    await screen.findByText('Feira de livros');
+    await view.user.click(edit());
+    await fillDate(view, addDays(tuesday, 2));
+    await view.user.click(button(t('parents.agenda.save')));
+    await screen.findByText(t('parents.agenda.saved', { name: 'Feira de livros' }));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(document.activeElement).toBe(edit());
+  });
+});
+
+describe('AgendaScreen, field errors', () => {
+  it('drops each message as its field is corrected', async () => {
+    const view = renderAgenda();
+    await view.user.click(await findButton(t('parents.agenda.new')));
+    await view.user.click(button(t('parents.agenda.save')));
+    expect(screen.getByText(t('parents.agenda.titleInvalid'))).toBeTruthy();
+    expect(screen.getByText(t('parents.agenda.dateInvalid'))).toBeTruthy();
+    await view.user.type(titleField(), 'F');
+    expect(screen.queryByText(t('parents.agenda.titleInvalid'))).toBeNull();
+    expect(screen.getByText(t('parents.agenda.dateInvalid'))).toBeTruthy();
+    await fillDate(view, today());
+    expect(screen.queryByText(t('parents.agenda.dateInvalid'))).toBeNull();
   });
 });

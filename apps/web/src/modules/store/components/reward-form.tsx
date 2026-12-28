@@ -5,7 +5,7 @@ import { t } from '@app/i18n';
 import type { IconName } from '@app/icons';
 import { Banner, Button, IconPicker, TextField } from '@app/ui-web';
 import { useEffect, useRef, useState } from 'react';
-import { errorMessage, Form, sharedStyles } from '@/shared';
+import { errorMessage, Form, sharedStyles, useFieldErrors } from '@/shared';
 import { rewardIconLabels, rewardIcons } from '../catalog';
 import type { RewardFields } from '../view-models/use-rewards';
 
@@ -25,7 +25,7 @@ export function RewardForm({
   const [title, setTitle] = useState(initial?.title ?? '');
   const [icon, setIcon] = useState(initial?.icon ?? rewardIcons[0]);
   const [cost, setCost] = useState(initial ? String(initial.cost) : '');
-  const [errors, setErrors] = useState<{ title?: string; cost?: string }>({});
+  const { errors, setErrors, correcting } = useFieldErrors<'title' | 'cost'>();
   const container = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -50,7 +50,7 @@ export function RewardForm({
         <TextField
           label={t('parents.rewards.nameRequired')}
           value={title}
-          onChangeText={setTitle}
+          onChangeText={correcting(setTitle, 'title')}
           helperText={t('parents.rewards.nameHint')}
           autoComplete="off"
           {...(errors.title ? { error: errors.title } : {})}
@@ -65,7 +65,7 @@ export function RewardForm({
         <TextField
           label={t('parents.rewards.costLabel')}
           value={cost}
-          onChangeText={setCost}
+          onChangeText={correcting(setCost, 'cost')}
           keyboardType="numeric"
           autoComplete="off"
           {...(errors.cost ? { error: errors.cost } : {})}

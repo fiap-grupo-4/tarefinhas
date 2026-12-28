@@ -10,7 +10,15 @@ import { t } from '@app/i18n';
 import { Banner, Button, Dialog, EmptyState, Heading, Surface } from '@app/ui-web';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { errorMessage, Page, QueryState, sharedStyles, useSimpleMode, useToast } from '@/shared';
+import {
+  errorMessage,
+  KeepOnFailure,
+  Page,
+  QueryState,
+  sharedStyles,
+  useSimpleMode,
+  useToast,
+} from '@/shared';
 import styles from '../components/agenda.module.css';
 import { EventForm } from '../components/event-form';
 import { ImportPanel } from '../components/import-panel';
@@ -187,6 +195,15 @@ function Agenda({ childList }: { childList: Child[] }) {
 
 export function AgendaScreen() {
   const children = useChildren();
+  if (children.data?.length) {
+    return (
+      <Page title={t('parents.agenda.title')}>
+        <KeepOnFailure failure={children.error} onRetry={children.refetch}>
+          <Agenda childList={children.data} />
+        </KeepOnFailure>
+      </Page>
+    );
+  }
   return (
     <Page title={t('parents.agenda.title')}>
       <QueryState
@@ -201,7 +218,7 @@ export function AgendaScreen() {
           </>
         }
       >
-        {(list) => <Agenda childList={list} />}
+        {() => null}
       </QueryState>
     </Page>
   );

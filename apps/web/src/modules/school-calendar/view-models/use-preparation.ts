@@ -92,14 +92,18 @@ export function useCreatePreparation(
       await queryClient.invalidateQueries({ queryKey: queryKeys.tasks });
       void queryClient.invalidateQueries({ queryKey: queryKeys.panel });
       void queryClient.invalidateQueries({ queryKey: queryKeys.day });
-      onSettled(result);
     },
   });
 
   function create(tasks: PreparationTask[]) {
     if (running.current) return;
     running.current = true;
-    mutation.mutate(tasks, { onSettled: () => (running.current = false) });
+    // Given to `mutate`, these stay silent once the panel is closed: whoever left is not pulled
+    // back by an answer that arrives later.
+    mutation.mutate(tasks, {
+      onSuccess: onSettled,
+      onSettled: () => (running.current = false),
+    });
   }
 
   return { create, pending: mutation.isPending, result: mutation.data, failure: mutation.error };

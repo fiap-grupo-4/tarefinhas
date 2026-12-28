@@ -223,3 +223,53 @@ describe('RewardsScreen, offline', () => {
     expect(backend.redemptions.get(redemptionId)?.status).toBe('REQUESTED');
   });
 });
+
+describe('RewardsScreen, a refusal that takes the request away', () => {
+  async function refused(action: 'deliver' | 'cancel') {
+    const { backend, redemptionId } = await withRedemption();
+    backend.redemptionGateway[action] = async () => {
+      const redemption = backend.redemptions.get(redemptionId)!;
+      backend.redemptions.set(redemptionId, { ...redemption, status: 'CANCELLED' });
+      return fail(appError('INVALID_TRANSITION', 'resolved elsewhere'));
+    };
+    return renderApp(<RewardsScreen />, { backend });
+  }
+
+  async function expectFocusOnTheReason() {
+    await waitFor(() => expect(screen.queryByRole('button', { name: deliverName })).toBeNull());
+    await waitFor(() => expect(focusedText()).toBe(t('errors.INVALID_TRANSITION')));
+  }
+
+  it('moves the focus to the reason when delivering', async () => {
+    const view = await refused('deliver');
+    await view.user.click(await screen.findByRole('button', { name: deliverName }));
+    await expectFocusOnTheReason();
+  });
+
+  it('closes the dialog and moves the focus to the reason when cancelling', async () => {
+    const view = await refused('cancel');
+    await view.user.click(await screen.findByRole('button', { name: cancelName }));
+    await view.user.click(button(t('parents.rewards.cancelConfirm')));
+    await expectFocusOnTheReason();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('RewardsScreen, field errors', () => {
+  it('drops each message as its field is corrected', async () => {
+    const view = renderApp(<RewardsScreen />);
+    await view.user.click(await screen.findByRole('button', { name: t('parents.rewards.new') }));
+    await view.user.click(button(t('parents.rewards.save')));
+    expect(screen.getByText(t('parents.rewards.titleInvalid'))).toBeTruthy();
+    expect(screen.getByText(t('parents.rewards.costInvalid'))).toBeTruthy();
+    const name = screen.getByRole('textbox', { name: t('parents.rewards.nameRequired') });
+    await view.user.type(name, 'P');
+    expect(screen.queryByText(t('parents.rewards.titleInvalid'))).toBeNull();
+    expect(screen.getByText(t('parents.rewards.costInvalid'))).toBeTruthy();
+    await view.user.type(
+      screen.getByRole('textbox', { name: t('parents.rewards.costLabel') }),
+      '1',
+    );
+    expect(screen.queryByText(t('parents.rewards.costInvalid'))).toBeNull();
+  });
+});

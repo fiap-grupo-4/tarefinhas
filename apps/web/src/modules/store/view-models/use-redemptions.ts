@@ -40,5 +40,11 @@ export function useResolveRedemption(
     mutation.mutate(resolution, { onSettled: () => (running.current = false) });
   }
 
-  return { resolve, reset: mutation.reset, pending: mutation.isPending, failure: mutation.error };
+  return {
+    resolve,
+    reset: mutation.reset,
+    pending: mutation.isPending,
+    failure: mutation.error,
+    failedId: mutation.error ? mutation.variables?.redemption.id : undefined,
+  };
 }

@@ -3,8 +3,13 @@ import { t } from '@app/i18n';
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MIN_PASSWORD_LENGTH = 8;
 
+/** The limit the server puts on the name of a guardian. */
+const MAX_NAME_LENGTH = 60;
+
 export function nameError(name: string) {
-  return name.trim() ? undefined : t('parents.auth.nameMissing');
+  const trimmed = name.trim();
+  if (!trimmed) return t('parents.auth.nameMissing');
+  return trimmed.length > MAX_NAME_LENGTH ? t('parents.auth.nameTooLong') : undefined;
 }
 
 export function emailError(email: string) {

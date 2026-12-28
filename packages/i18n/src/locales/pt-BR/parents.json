@@ -74,7 +74,8 @@
     "createFamily": "Criar família",
     "useOtherAccount": "Sair e usar outra conta",
     "sessionError": "Não deu para conferir a sua sessão.",
-    "consentMissing": "Marque o aceite para continuar."
+    "consentMissing": "Marque o aceite para continuar.",
+    "nameTooLong": "Use até 60 letras no nome."
   },
   "children": {
     "title": "Crianças",
@@ -613,7 +614,8 @@
     "title": "Modo criança ligado",
     "description": "Para voltar à área dos pais, digite o PIN.",
     "pinLabel": "PIN dos responsáveis",
-    "leave": "Sair do modo criança"
+    "leave": "Sair do modo criança",
+    "wrongPin": "Esse PIN não é o da família. Tente de novo."
   },
   "childDevice": {
     "title": "Este aparelho é de uma criança",

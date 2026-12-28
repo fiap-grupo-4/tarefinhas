@@ -15,6 +15,7 @@ import {
   type SystemPreferences,
   type ThemePreferences,
 } from '@app/tokens';
+import { SimpleModeContext } from '@/shared/use-simple-mode';
 import { serializeThemePreferences, themeCookieName } from './theme-cookie';
 
 interface ThemeContextValue {
@@ -77,7 +78,13 @@ export function ThemeProvider({
     [preferences, theme],
   );
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      <SimpleModeContext.Provider value={theme.complexity === 'simple'}>
+        {children}
+      </SimpleModeContext.Provider>
+    </ThemeContext.Provider>
+  );
 }
 
 export function useTheme(): ThemeContextValue {

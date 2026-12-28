@@ -9,8 +9,8 @@ Decisões de base: [ADR 0002](./adr/0002-nextjs-vs-reactjs-na-web.md) (Next.js),
 | Framework | Next.js (App Router), TypeScript estrito |
 | UI | `packages/ui-web` (HTML semântico + CSS Modules com variáveis CSS dos tokens) |
 | Dados do servidor | TanStack Query chamando casos de uso |
-| Formulários | React Hook Form + validações do pacote `domain` (Zod) |
-| Sessão | Supabase Auth com cookie `HttpOnly` (biblioteca de SSR do Supabase) |
+| Formulários | Campos controlados + validações do pacote `domain` (Zod), com o componente `Form` de `shared/` |
+| Sessão | Supabase Auth (PKCE) no armazenamento do navegador, ver [Sessão](#sessão) |
 | Testes | Vitest + Testing Library; Playwright com axe para ponta a ponta |
 
 As versões devem ser fixadas no início da implementação, preferindo as estáveis mais recentes compatíveis entre si.
@@ -20,7 +20,7 @@ As versões devem ser fixadas no início da implementação, preferindo as está
 ```mermaid
 flowchart TB
   subgraph Next["apps/web"]
-    App["app/: rotas, layouts, middleware"]
+    App["app/: rotas e layouts"]
     Mod["modules/: telas e view models por módulo"]
     Comp["composition/: composition root e provedores"]
   end
@@ -38,8 +38,9 @@ flowchart TB
 ```
 
 - `app/` contém apenas roteamento: cada `page.tsx` importa uma tela de `modules/`.
-- `modules/` contém a apresentação de cada módulo. Não acessa Supabase nem `fetch` diretamente.
-- `composition/` cria os adaptadores e os entrega aos casos de uso.
+- `modules/` contém a apresentação de cada módulo. Não acessa Supabase, `@app/infrastructure` nem `fetch`.
+- `shared/` contém o que as telas de todos os módulos usam: serviços, consultas, sessão, estados e layout de página.
+- `composition/` cria os adaptadores (`container.ts`), os provedores, a proteção de rotas e a navegação dos pais.
 
 ## Estrutura de pastas
 
@@ -47,50 +48,74 @@ flowchart TB
 apps/web/
   src/
     app/
-      (publico)/
-        page.tsx                    apresentação
-        entrar/  cadastro/  convite/[token]/
-      (pais)/
-        layout.tsx                  exige sessão de responsável
-        painel/                     Painel da semana
-        confirmacoes/               Fila de confirmação
-        tarefas/  tarefas/nova/  tarefas/[id]/
-        recompensas/
-        criancas/
-        agenda/
-        familia/                    responsáveis e convites
-        configuracoes/              preferências por perfil
-      (crianca)/
-        layout.tsx                  exige perfil de criança ativo
-        meu-dia/
-        tarefa/[ocorrenciaId]/      Tarefa guiada + Modo foco
-        escolher/[grupoId]/         Eu escolho
-        progresso/
-        loja/
-      layout.tsx                    lê preferências do cookie e aplica no <html>
+      (public)/     /, /entrar, /cadastro, /cadastro/pin, /cadastro/crianca, /cadastro/parear,
+                    /recuperar-senha, /nova-senha, /convite/[token]
+      (family)/     /painel, /painel/[date], /confirmacoes, /confirmacoes/historico,
+                    /tarefas, /tarefas/nova, /tarefas/[id], /recompensas, /agenda, /avisos,
+                    /configuracoes, /criancas, /criancas/parear, /familia
+      (child)/      reservado para a área da criança (ainda sem telas)
+      layout.tsx    lê preferências do cookie, aplica no <html> e monta os provedores
     modules/
-      conta/  criancas/  tarefas/  confirmacao/  painel/
-      gamificacao/  loja/  agenda-escolar/  ajuda/  alertas/  configuracoes/
-        (em cada módulo)
-        screens/                    telas
-        view-models/                hooks
-        components/                 componentes específicos do módulo
-        index.ts                    API pública do módulo
+      account/  children/  family/  dashboard/  confirmation/  tasks/  store/
+      school-calendar/  alerts/  settings/
+        screens/  components/  view-models/  index.ts (API pública do módulo)
+    shared/
     composition/
-      container.ts                  instancia adaptadores e casos de uso
-      providers.tsx                 Query, tema, sessão, tempo real
-    middleware.ts                   renova sessão e redireciona por área
+    testing/        renderização de teste com o backend em memória
 ```
 
 ## Rotas e proteção
 
 | Grupo | Quem acessa | Verificação |
 |---|---|---|
-| `(publico)` | Qualquer pessoa | Nenhuma |
-| `(pais)` | Responsável autenticado | Middleware + layout no servidor |
-| `(crianca)` | Sessão com perfil de criança ativo (modo criança ou dispositivo pareado) | Middleware + layout no servidor |
+| `(public)` | Qualquer pessoa | Cada tela redireciona conforme a etapa em que a conta está |
+| `(family)` | Responsável com PIN, fora do modo criança | `SessionGate`, no cliente |
+| `(child)` | Sessão com perfil de criança ativo | A implementar |
 
-Sair de `(crianca)` para `(pais)` em modo criança exige o PIN do responsável (RN-07).
+A proteção é **no cliente**: não há `middleware` nem verificação no servidor, porque a sessão não vai em cookie. O `SessionGate` não renderiza nada privado antes de saber a sessão, e quem protege os dados são o RLS e a API. Falha ao consultar a sessão mostra erro com "Tentar de novo": não vale como desconectado nem como responsável.
+
+| Estado da sessão | O que acontece em `(family)` |
+|---|---|
+| `GUARDIAN` com PIN | Entra |
+| `GUARDIAN` sem PIN | `/cadastro/pin` |
+| `SIGNED_OUT` | `/entrar?next=<caminho interno>` (sem `next` quando a pessoa usou "Sair") |
+| `NO_FAMILY` | `/cadastro`, para criar a família (conta anônima não: é aparelho de criança) |
+| `PASSWORD_RECOVERY` | `/nova-senha` |
+| `CHILD_MODE` | Tela neutra, sai com o PIN (RN-07) |
+| `CHILD_DEVICE` | Tela neutra |
+
+## Sessão
+
+`createInfrastructure` roda no navegador, e a sessão do Supabase fica no `localStorage`, junto com a marca do modo criança. A versão anterior deste documento previa cookie `HttpOnly`.
+
+- **Ganho**: web e mobile usam os mesmos adaptadores e casos de uso; não há BFF nem renovação de sessão no servidor (ADR 0005).
+- **Custo**: um script injetado na página (XSS) consegue ler o token, o que o cookie `HttpOnly` impediria. Pelo mesmo motivo, o modo criança é uma barreira de uso no aparelho, não um limite de segurança contra quem abre as ferramentas do navegador.
+- **Mitigação**: não há `dangerouslySetInnerHTML` nem script de terceiro. Ainda falta uma `Content-Security-Policy`.
+
+Isso **diverge do RNF-25** (cookie `HttpOnly` na web) e das premissas dos ADRs [0002](./adr/0002-nextjs-vs-reactjs-na-web.md) e [0005](./adr/0005-sem-bff-dedicado.md). Voltar ao cookie exige a biblioteca de SSR do Supabase e rever os adaptadores; a decisão é do time.
+
+A API aceita chamadas do navegador só das origens de `PUBLIC_WEB_URL` e `CORS_ORIGINS`. `PUBLIC_WEB_URL` também monta o link de convite, então precisa ser o endereço em que as pessoas abrem a web.
+
+## Peças compartilhadas (`src/shared`)
+
+| Peça | Uso |
+|---|---|
+| `useUseCases()` | Casos de uso. É o único caminho das telas até o backend |
+| `useAppQuery(queryKey, run, { enabled })` | Consulta a partir de um `AppResult`; a falha vira `AppFailure` com `code` |
+| `useAppMutation(run, { onSuccess })` | Comando, sem repetição automática |
+| `queryKeys` | Raízes das chaves. Filtros entram no fim: `[...queryKeys.history, childId]`. Invalide o que alterar |
+| `useFamilyRealtime(familyId)` | Já ligado no layout dos pais: cada evento invalida as chaves do assunto |
+| `errorMessage(cause)`, `failureCode(cause)` | Texto de `errors.json` para o código; nunca mostra mensagem técnica |
+| `<QueryState query isEmpty empty>` | Carregando, erro com "Tentar de novo" e vazio. Também `<Loading>` e `<Failure>` |
+| `<Form onSubmit>` | Ignora envio duplo e leva o foco ao primeiro campo com erro. Use `<Button submit>` |
+| `<Page title backTo>` | Tela dentro do menu dos pais. `<StandalonePage title>` para telas sem menu |
+| `sharedStyles` | Classes de layout com tokens (`stack`, `list`, `row`, `actions`, `muted`, `link`) |
+| `useToast().show(texto, tom)` | Aviso temporário |
+| `useSession()`, `useRefreshSession()`, `useSignOut()` | Sessão atual, releitura depois de mudá-la e saída |
+| `useSimpleMode()` | Verdadeiro no modo simples |
+| `safeReturnPath(valor)` | Aceita só caminho interno como destino de retorno |
+
+Nos testes, `renderApp(<Tela />, { backend, path, complexity })` e `expectNoAxeViolations(container)`, de `src/testing/render.tsx`, montam a tela sobre o `InMemoryBackend`.
 
 ## Fluxo de dados de uma tela
 
@@ -156,4 +181,4 @@ Um provedor assina o canal da família e traduz eventos em invalidação de cons
 
 - `app/` só importa de `modules/*/index.ts` e `composition/`.
 - `modules/x` não importa de dentro de `modules/y`, apenas de `modules/y/index.ts`.
-- Nenhum arquivo de `modules/` importa `@supabase/*` ou usa `fetch`.
+- Nenhum arquivo de `modules/` importa `@supabase/*`, `@app/infrastructure` ou `composition/container`, nem usa `fetch`.

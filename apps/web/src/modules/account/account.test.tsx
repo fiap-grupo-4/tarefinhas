@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { t } from '@app/i18n';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -54,12 +54,16 @@ describe('sign in', () => {
 });
 
 describe('sign up', () => {
-  async function fill(view: ReturnType<typeof renderApp>, email = 'carla@demo.dev') {
+  async function fill(
+    view: ReturnType<typeof renderApp>,
+    email = 'carla@demo.dev',
+    send: (submit: HTMLElement) => unknown = (submit) => view.user.click(submit),
+  ) {
     await view.user.type(await findField(t('parents.auth.name')), 'Carla');
     await view.user.type(field(t('parents.auth.email')), email);
     await view.user.type(field(t('parents.auth.password')), 'senha-muito-boa');
     await view.user.click(field(t('parents.auth.consent')));
-    await view.user.click(button(t('parents.auth.signUpCta')));
+    await send(button(t('parents.auth.signUpCta')));
   }
 
   it('requires every field and the consent, announcing each one', async () => {
@@ -75,11 +79,18 @@ describe('sign up', () => {
     await expectNoAxeViolations(view.container);
   });
 
-  it('creates the account and the family, then asks for the PIN, once per press', async () => {
+  it('creates the account and the family, then asks for the PIN, once per double submit', async () => {
     const backend = emptyBackend();
     const signUp = vi.spyOn(backend.auth, 'signUp');
     const view = renderApp(<SignUpScreen />, { backend, path: '/cadastro' });
-    await fill(view);
+    // Two submits before React repaints: the disabled button cannot help, only the form can.
+    await fill(view, 'carla@demo.dev', (submit) => {
+      const form = submit.closest('form') as HTMLFormElement;
+      act(() => {
+        fireEvent.submit(form);
+        fireEvent.submit(form);
+      });
+    });
     await waitFor(() => expect(view.router.path).toBe('/cadastro/pin'));
     expect(signUp).toHaveBeenCalledOnce();
     expect(backend.guardians.map((guardian) => guardian.displayName)).toEqual(['Carla']);
@@ -212,6 +223,38 @@ describe('new password', () => {
     await view.user.clear(field(t('parents.recovery.confirmPassword')));
     await view.user.type(field(t('parents.recovery.confirmPassword')), 'outra-senha-boa{Enter}');
     await waitFor(() => expect(view.router.path).toBe('/painel'));
+  });
+
+  it('shows the form even when the first session check answers after the link opened', async () => {
+    const { backend, path } = await linkFor();
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const { currentUser, sessionFromRecoveryUrl } = backend.auth;
+    let checks = 0;
+    backend.auth.currentUser = async () => {
+      const answer = await currentUser();
+      if (checks++ === 0) await wait(150);
+      return answer;
+    };
+    backend.auth.sessionFromRecoveryUrl = async (url) => {
+      await wait(20);
+      return sessionFromRecoveryUrl(url);
+    };
+    renderApp(<NewPasswordScreen />, { backend, path });
+
+    expect(await findField(t('parents.recovery.newPassword'))).toBeTruthy();
+    expect(screen.queryByText(t('parents.recovery.noLink'))).toBeNull();
+  });
+
+  it('takes the code out of the address the router knows, not only the address bar', async () => {
+    const { backend, path } = await linkFor();
+    // Next keeps its own copy of the URL, and skips the sync for a state that carries its mark.
+    const state = vi.spyOn(window.history, 'state', 'get').mockReturnValue({ __NA: true });
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+    renderApp(<NewPasswordScreen />, { backend, path });
+    await findField(t('parents.recovery.newPassword'));
+    expect(replaceState).toHaveBeenCalledWith(null, '', window.location.pathname);
+    replaceState.mockRestore();
+    state.mockRestore();
   });
 
   it.each([

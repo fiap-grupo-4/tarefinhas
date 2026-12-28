@@ -27,7 +27,8 @@ export function useRecoveryLink() {
       opening.current = unwrap(useCases.account.openRecoverySession.execute({ url: link })).then(
         refreshSession,
       );
-      window.history.replaceState(window.history.state, '', window.location.pathname);
+      // Not the current state: Next marks its own and then keeps its copy of the old address.
+      window.history.replaceState(null, '', window.location.pathname);
     }
     opening.current.then(
       () => listening && setState({ pending: false }),

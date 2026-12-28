@@ -6,7 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { NewAccountForm, type NewAccount } from '@/modules/account';
+import { ConsentField, nameError, NewAccountForm, type NewAccount } from '@/modules/account';
 import {
   errorMessage,
   Failure,
@@ -23,24 +23,31 @@ import {
   useToast,
 } from '@/shared';
 
+// The server calls a link cut short or mistyped invalid data: to the guest it does not exist.
 const inviteFailure = (cause: unknown) =>
-  failureCode(cause) === 'NOT_FOUND' ? t('parents.family.notFound') : errorMessage(cause);
+  ['NOT_FOUND', 'VALIDATION_ERROR'].includes(failureCode(cause) ?? '')
+    ? t('parents.family.notFound')
+    : errorMessage(cause);
 
 function JoinForm({
   pending,
+  onUseOtherAccount,
   onJoin,
 }: {
   pending: boolean;
+  onUseOtherAccount: () => void;
   onJoin: (displayName: string) => Promise<unknown>;
 }) {
   const [displayName, setDisplayName] = useState('');
   const [error, setError] = useState<string>();
-  const signOut = useSignOut();
+  const [accepted, setAccepted] = useState(false);
+  const [consentError, setConsentError] = useState<string>();
 
   function submit() {
-    const message = displayName.trim() ? undefined : t('parents.auth.nameMissing');
+    const message = nameError(displayName);
     setError(message);
-    if (!message) return onJoin(displayName.trim());
+    setConsentError(accepted ? undefined : t('parents.auth.consentMissing'));
+    if (!message && accepted) return onJoin(displayName.trim());
   }
 
   return (
@@ -53,8 +60,13 @@ function JoinForm({
         required
         {...(error ? { error } : {})}
       />
+      <ConsentField checked={accepted} onCheckedChange={setAccepted} error={consentError} />
       <Button submit label={t('parents.family.join')} loading={pending} />
-      <Button variant="quiet" label={t('parents.auth.useOtherAccount')} onPress={signOut} />
+      <Button
+        variant="quiet"
+        label={t('parents.auth.useOtherAccount')}
+        onPress={onUseOtherAccount}
+      />
     </Form>
   );
 }
@@ -64,7 +76,6 @@ export function AcceptInviteScreen({ token }: { token: string }) {
   const session = useSession();
   const refreshSession = useRefreshSession();
   const router = useRouter();
-  const signOut = useSignOut();
   const { show } = useToast();
   const join = useMutation({
     mutationFn: async ({ displayName, account }: { displayName: string; account?: NewAccount }) => {
@@ -85,6 +96,7 @@ export function AcceptInviteScreen({ token }: { token: string }) {
 
   const status = session.data?.status;
   const signInHref = `/entrar?next=${encodeURIComponent(`/convite/${token}`)}`;
+  const switchAccount = useSignOut(signInHref);
   // A refused invite is explained once; the account-specific errors belong to the form.
   const emailTaken = failureCode(join.error) === 'EMAIL_ALREADY_REGISTERED';
   const refusal = join.error && !emailTaken ? inviteFailure(join.error) : undefined;
@@ -124,6 +136,7 @@ export function AcceptInviteScreen({ token }: { token: string }) {
         return (
           <JoinForm
             pending={join.isPending}
+            onUseOtherAccount={switchAccount}
             onJoin={(displayName) => join.mutateAsync({ displayName })}
           />
         );
@@ -137,7 +150,7 @@ export function AcceptInviteScreen({ token }: { token: string }) {
             <Button
               variant="secondary"
               label={t('parents.auth.useOtherAccount')}
-              onPress={signOut}
+              onPress={switchAccount}
             />
           </>
         );

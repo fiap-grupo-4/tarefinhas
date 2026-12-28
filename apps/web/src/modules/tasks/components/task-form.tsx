@@ -4,7 +4,7 @@ import type { Category } from '@app/application';
 import type { Child } from '@app/domain';
 import { t, type MessageKey } from '@app/i18n';
 import { Banner, Button, Heading, Surface, TaskCard } from '@app/ui-web';
-import { useState } from 'react';
+import { type KeyboardEvent, type MouseEvent, useState } from 'react';
 import { iconFor } from '../catalog';
 import styles from './tasks.module.css';
 import { errorMessage, failureCode, Form, sharedStyles, useSimpleMode } from '@/shared';
@@ -81,6 +81,20 @@ function firstSectionWithError(errors: TaskFormErrors) {
   return index < 0 ? 0 : index;
 }
 
+/**
+ * A double click's second press, or a held Enter, is the same gesture as the first one. On the
+ * wizard that gesture would move from "Continuar" to "Salvar" and save a step the guardian never
+ * saw, so those presses do not submit.
+ */
+function ignoreRepeatedSubmit(event: MouseEvent<HTMLDivElement> | KeyboardEvent<HTMLDivElement>) {
+  if ('detail' in event && event.detail > 1 && isSubmitButton(event.target)) event.preventDefault();
+  if ('key' in event && event.key === 'Enter' && event.repeat) event.preventDefault();
+}
+
+function isSubmitButton(target: EventTarget) {
+  return target instanceof Element && target.closest('button[type="submit"]') !== null;
+}
+
 /** An error goes away as soon as the field it names changes. */
 function clearErrorsFor(errors: TaskFormErrors, patch: Partial<TaskFormValues>) {
   const kept = { ...errors };
@@ -133,98 +147,100 @@ export function TaskForm({
   const last = step === SECTIONS.length - 1;
 
   return (
-    <Form onSubmit={submit}>
-      {failure ? (
-        <Banner
-          tone="danger"
-          message={
-            failureCode(failure) === 'CONFLICT'
-              ? t('parents.tasks.conflictHint')
-              : errorMessage(failure)
-          }
-          {...(failureCode(failure) === 'CONFLICT' && onReload
-            ? { actionLabel: t('parents.tasks.reloadCurrent'), onAction: onReload }
-            : {})}
-        />
-      ) : null}
-      {simple ? (
-        <p className={sharedStyles.muted}>
-          {t('parents.tasks.wizardStep', { current: step + 1, total: SECTIONS.length })}
-        </p>
-      ) : null}
-      <div className={styles.layout}>
-        <div className={styles.sections}>
-          {shown.map((section) => (
-            <Surface key={section.key} padding={5}>
-              <section aria-label={t(section.title)} className={sharedStyles.stack}>
-                <div className={styles.sectionHeading}>
-                  <Heading level={2}>{t(section.title)}</Heading>
-                </div>
-                {section.key === 'what' ? (
-                  <BasicsFields
-                    values={values}
-                    errors={errors}
-                    onChange={change}
-                    categories={options.categories}
-                  />
-                ) : null}
-                {section.key === 'whoWhen' ? (
-                  <WhoWhenFields
-                    values={values}
-                    errors={errors}
-                    onChange={change}
-                    familyChildren={options.familyChildren}
-                  />
-                ) : null}
-                {section.key === 'steps' ? (
-                  <StepsSupportFields values={values} errors={errors} onChange={change} />
-                ) : null}
-                {section.key === 'confirm' ? (
-                  <ConfirmationFields
-                    values={values}
-                    errors={errors}
-                    onChange={change}
-                    groupLocked={groupLocked}
-                    groupCandidates={options.groupCandidates}
-                  />
-                ) : null}
-              </section>
-            </Surface>
-          ))}
-        </div>
-        {simple ? null : (
-          <aside className={styles.aside} aria-label={t('parents.tasks.previewFallback')}>
-            <Surface tone="vanilla" padding={4}>
-              <div className={sharedStyles.stack}>
-                <Heading level={2}>{previewHeading(values, options.familyChildren)}</Heading>
-                <TaskCard
-                  title={values.title.trim() || t('parents.tasks.namePlaceholder')}
-                  iconName={iconFor(values.icon)}
-                  status="PENDING"
-                  statusLabel={t('parents.tasks.previewStatus')}
-                  points={values.points}
-                  pointsLabel={t('parents.tasks.pointsCount', { count: values.points })}
-                />
-                <p className={sharedStyles.muted}>{t('parents.tasks.previewNote')}</p>
-              </div>
-            </Surface>
-          </aside>
-        )}
-      </div>
-      <div className={sharedStyles.actions}>
-        {simple && step > 0 ? (
-          <Button
-            variant="secondary"
-            label={t('common.actions.back')}
-            onPress={() => setStep(step - 1)}
+    <div onClickCapture={ignoreRepeatedSubmit} onKeyDownCapture={ignoreRepeatedSubmit}>
+      <Form onSubmit={submit}>
+        {failure ? (
+          <Banner
+            tone="danger"
+            message={
+              failureCode(failure) === 'CONFLICT'
+                ? t('parents.tasks.conflictHint')
+                : errorMessage(failure)
+            }
+            {...(failureCode(failure) === 'CONFLICT' && onReload
+              ? { actionLabel: t('parents.tasks.reloadCurrent'), onAction: onReload }
+              : {})}
           />
         ) : null}
-        <Button
-          submit
-          label={simple && !last ? t('common.actions.continue') : submitLabel}
-          loading={pending}
-        />
-      </div>
-    </Form>
+        {simple ? (
+          <p className={sharedStyles.muted}>
+            {t('parents.tasks.wizardStep', { current: step + 1, total: SECTIONS.length })}
+          </p>
+        ) : null}
+        <div className={styles.layout}>
+          <div className={styles.sections}>
+            {shown.map((section) => (
+              <Surface key={section.key} padding={5}>
+                <section aria-label={t(section.title)} className={sharedStyles.stack}>
+                  <div className={styles.sectionHeading}>
+                    <Heading level={2}>{t(section.title)}</Heading>
+                  </div>
+                  {section.key === 'what' ? (
+                    <BasicsFields
+                      values={values}
+                      errors={errors}
+                      onChange={change}
+                      categories={options.categories}
+                    />
+                  ) : null}
+                  {section.key === 'whoWhen' ? (
+                    <WhoWhenFields
+                      values={values}
+                      errors={errors}
+                      onChange={change}
+                      familyChildren={options.familyChildren}
+                    />
+                  ) : null}
+                  {section.key === 'steps' ? (
+                    <StepsSupportFields values={values} errors={errors} onChange={change} />
+                  ) : null}
+                  {section.key === 'confirm' ? (
+                    <ConfirmationFields
+                      values={values}
+                      errors={errors}
+                      onChange={change}
+                      groupLocked={groupLocked}
+                      groupCandidates={options.groupCandidates}
+                    />
+                  ) : null}
+                </section>
+              </Surface>
+            ))}
+          </div>
+          {simple ? null : (
+            <aside className={styles.aside} aria-label={t('parents.tasks.previewFallback')}>
+              <Surface tone="vanilla" padding={4}>
+                <div className={sharedStyles.stack}>
+                  <Heading level={2}>{previewHeading(values, options.familyChildren)}</Heading>
+                  <TaskCard
+                    title={values.title.trim() || t('parents.tasks.namePlaceholder')}
+                    iconName={iconFor(values.icon)}
+                    status="PENDING"
+                    statusLabel={t('parents.tasks.previewStatus')}
+                    points={values.points}
+                    pointsLabel={t('parents.tasks.pointsCount', { count: values.points })}
+                  />
+                  <p className={sharedStyles.muted}>{t('parents.tasks.previewNote')}</p>
+                </div>
+              </Surface>
+            </aside>
+          )}
+        </div>
+        <div className={sharedStyles.actions}>
+          {simple && step > 0 ? (
+            <Button
+              variant="secondary"
+              label={t('common.actions.back')}
+              onPress={() => setStep(step - 1)}
+            />
+          ) : null}
+          <Button
+            submit
+            label={simple && !last ? t('common.actions.continue') : submitLabel}
+            loading={pending}
+          />
+        </div>
+      </Form>
+    </div>
   );
 }

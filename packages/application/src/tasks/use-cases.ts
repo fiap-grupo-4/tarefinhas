@@ -14,6 +14,7 @@ import {
 import {
   appError,
   fromDomain,
+  type AppError,
   type IdempotencyKeyFactory,
   type IdGenerator,
   type UseCase,
@@ -35,6 +36,8 @@ import type {
 export type TaskInput = Omit<Task, 'id' | 'familyId' | 'archived' | 'supportLevel'> & {
   /** Defaults to FULL on creation. */
   supportLevel?: SupportLevel | undefined;
+  /** Chosen by the caller, so a retried create reuses the id instead of making a second task. */
+  id?: string | undefined;
 };
 
 export interface SavedTask {
@@ -78,15 +81,28 @@ export class CreateTask implements UseCase<
     const task = fromDomain(
       createTask({
         ...input.task,
-        id: this.deps.ids.next(),
+        id: input.task.id ?? this.deps.ids.next(),
         familyId: input.familyId,
         archived: false,
       }),
     );
     if (!task.success) return task;
     const saved = await this.deps.tasks.save(task.data, input.childIds);
-    if (!saved.success) return saved;
+    if (!saved.success) return this.resumeIfStored(task.data, input.familyId, saved);
     return syncAfterSave(this.deps.commands, task.data, saved.data);
+  }
+
+  // A retry of a create whose response was lost finds the id already stored. The id belongs to
+  // this draft, so the stored task is the one this save wanted: finish its occurrences instead.
+  private async resumeIfStored(
+    task: Task,
+    familyId: string,
+    failed: { success: false; error: AppError },
+  ) {
+    if (failed.error.code !== 'CONFLICT') return failed;
+    const stored = await this.deps.tasks.get(task.id);
+    if (!stored.success || !stored.data || stored.data.task.familyId !== familyId) return failed;
+    return syncAfterSave(this.deps.commands, stored.data.task, stored.data.updatedAt);
   }
 }
 

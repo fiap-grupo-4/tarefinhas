@@ -51,6 +51,8 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   const [baseline, setBaseline] = useState<SavedTask>();
   // Remounts the form with fresh values after the guardian asks to reload.
   const [revision, setRevision] = useState(0);
+  // Created once per draft: a retried create reuses it, so a lost response cannot save twice.
+  const [draftId] = useState(() => crypto.randomUUID());
   if (taskId !== undefined && baseline === undefined && detail.data !== undefined) {
     setBaseline(detail.data);
   }
@@ -107,7 +109,7 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
             groupLocked,
             form,
           }
-        : { mode: 'create', form },
+        : { mode: 'create', draftId, form },
     );
     finish(outcome);
   }

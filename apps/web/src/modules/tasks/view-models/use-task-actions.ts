@@ -9,7 +9,7 @@ import { toGroupRequest, toTaskInput, type TaskFormValues } from '../task-form';
 export type TaskPending = 'group' | 'occurrences';
 
 export type SaveTaskInput =
-  | { mode: 'create'; form: TaskFormValues }
+  | { mode: 'create'; draftId: string; form: TaskFormValues }
   | {
       mode: 'edit';
       taskId: string;
@@ -35,7 +35,13 @@ async function saveTask(
   const { input: changes, childIds } = toTaskInput(input.form);
   const saved =
     input.mode === 'create'
-      ? await unwrap(useCases.tasks.createTask.execute({ familyId, task: changes, childIds }))
+      ? await unwrap(
+          useCases.tasks.createTask.execute({
+            familyId,
+            task: { ...changes, id: input.draftId },
+            childIds,
+          }),
+        )
       : await unwrap(
           useCases.tasks.updateTask.execute({
             taskId: input.taskId,

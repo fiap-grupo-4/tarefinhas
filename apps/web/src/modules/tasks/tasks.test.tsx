@@ -177,6 +177,50 @@ describe('new task', () => {
     expect(screen.queryByText(t('parents.tasks.wizardStep', { current: 2, total: 4 }))).toBeNull();
   });
 
+  it('stores one task when the guardian retries a save whose response was lost', async () => {
+    const { backend } = guardianBackend();
+    const tasksBefore = backend.tasks.size;
+    const stored = backend.taskRepository.save.bind(backend.taskRepository);
+    vi.spyOn(backend.taskRepository, 'save')
+      .mockImplementationOnce(async (task, childIds, expected) => {
+        await stored(task, childIds, expected);
+        return fail(appError('NETWORK_ERROR', 'The response was lost'));
+      });
+    const view = renderApp(<NewTaskScreen />, { backend, path: '/tarefas/nova' });
+    await view.user.type(await nameField(), 'Guardar o caderno');
+    await view.user.click(radio('Mochila'));
+    await view.user.click(button('Lia'));
+
+    await view.user.click(await saveButton());
+    await screen.findByText(t('errors.NETWORK_ERROR'));
+    await view.user.click(await saveButton());
+
+    await waitFor(() => expect(view.router.url.pathname).toBe('/tarefas'));
+    expect(backend.tasks.size).toBe(tasksBefore + 1);
+  });
+
+  it('does not save when the step-3 button is double clicked, before step 4 is shown', async () => {
+    const { backend } = guardianBackend();
+    const tasksBefore = backend.tasks.size;
+    const view = renderApp(<NewTaskScreen />, {
+      backend,
+      path: '/tarefas/nova',
+      complexity: 'simple',
+    });
+    await view.user.type(await nameField(), 'Guardar o caderno');
+    await view.user.click(radio('Mochila'));
+    await view.user.click(button(t('common.actions.continue')));
+    await view.user.click(button('Lia'));
+    await view.user.click(button(t('common.actions.continue')));
+
+    await view.user.dblClick(button(t('common.actions.continue')));
+
+    expect(
+      await screen.findByText(t('parents.tasks.wizardStep', { current: 4, total: 4 })),
+    ).toBeTruthy();
+    expect(backend.tasks.size).toBe(tasksBefore);
+  });
+
   it('keeps the task and sends the user to finish the pending sync', async () => {
     const { backend } = guardianBackend();
     vi.spyOn(backend.commands, 'syncTaskOccurrences').mockResolvedValueOnce(
@@ -340,7 +384,9 @@ describe('edit task', () => {
       backend.taskVersion(tasks.homework),
     );
     await view.user.click(await saveButton());
-    await view.user.click(await screen.findByRole('button', { name: t('parents.tasks.reloadCurrent') }));
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.tasks.reloadCurrent') }),
+    );
 
     await waitFor(async () =>
       expect(((await nameField()) as HTMLInputElement).value).toBe('Versão da outra pessoa'),

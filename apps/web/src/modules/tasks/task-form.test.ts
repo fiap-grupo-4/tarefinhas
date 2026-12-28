@@ -162,7 +162,9 @@ describe('task form to task input', () => {
   });
 
   it('sends the stored free order flag, whatever the group choice says', () => {
-    expect(toTaskInput(filled({ choice: 'FREE_ORDER', freeOrder: true })).input.freeOrder).toBe(true);
+    expect(toTaskInput(filled({ choice: 'FREE_ORDER', freeOrder: true })).input.freeOrder).toBe(
+      true,
+    );
     expect(toTaskInput(filled({ choice: 'GROUP', freeOrder: false })).input.freeOrder).toBe(false);
     expect(toTaskInput(filled({ choice: 'GROUP', freeOrder: true })).input.freeOrder).toBe(true);
   });
@@ -242,7 +244,9 @@ describe('editing keeps what the form does not show', () => {
       confirmationLevel: 'GUARDIAN',
       points: task.points,
       freeOrder: true,
-      steps: [{ id: task.steps?.[0]?.id, position: 1, text: 'Abrir a mochila', image: 'steps/abrir.png' }],
+      steps: [
+        { id: task.steps?.[0]?.id, position: 1, text: 'Abrir a mochila', image: 'steps/abrir.png' },
+      ],
       supportLevel: 'MILESTONES',
     });
   });

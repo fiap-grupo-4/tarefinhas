@@ -4,7 +4,9 @@
  */
 export function focusIfNotTaken(origin: Element | null, move: () => boolean) {
   const active = document.activeElement;
-  if (active && active !== document.body && active !== origin) return false;
+  // A control of the same card leaves with the card, so it is the same action, not somebody else's.
+  const action = origin?.closest('li') ?? origin;
+  if (active && active !== document.body && !action?.contains(active)) return false;
   return move();
 }
 

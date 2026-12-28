@@ -28,7 +28,12 @@ export function AlertsScreen() {
   const others = notifications.data?.filter(isOtherNotice);
   const nothingNew = requests.data?.length === 0 && others?.length === 0;
   const openRequestIds = new Set(requests.data?.map((request) => request.id));
-  const openNoticeIds = new Set(others?.map((notification) => notification.id));
+  // A notice read elsewhere has no retry left: only the unread ones keep their failure.
+  const unreadNoticeIds = new Set(
+    others
+      ?.filter((notification) => notification.readAt === undefined)
+      .map((notification) => notification.id),
+  );
 
   function answerRequest(request: HelpRequestSummary, value: HelpAnswer) {
     answers.run(
@@ -104,7 +109,7 @@ export function AlertsScreen() {
         )}
       </QueryState>
       {[...notices.failures]
-        .filter(([id]) => openNoticeIds.has(id))
+        .filter(([id]) => unreadNoticeIds.has(id))
         .map(([id, message]) => (
           <Banner key={id} tone="danger" message={message} />
         ))}

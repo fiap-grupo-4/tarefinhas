@@ -24,6 +24,7 @@
 }
 
 .tableRegion {
+  position: relative;
   overflow-x: auto;
   min-width: 0;
 }
@@ -36,7 +37,7 @@
 
 .table th,
 .table td {
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-1);
   border-bottom: var(--border-width) solid var(--color-border-subtle);
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -44,6 +45,7 @@
 
 .table tbody th {
   text-align: left;
+  white-space: nowrap;
 }
 
 .dayHeader {
@@ -51,6 +53,8 @@
   place-items: center;
   min-width: var(--touch-min);
   min-height: var(--touch-min);
+  padding: var(--space-1) var(--space-2);
+  white-space: nowrap;
   border-radius: var(--radius-pill);
   color: var(--color-text-default);
   text-decoration: none;
@@ -88,13 +92,14 @@
 
 .columns {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   min-width: 0;
 }
 
 @media (min-width: 80rem) {
   .columns {
-    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-columns: minmax(0, 1fr) 18rem;
     align-items: start;
   }
 }

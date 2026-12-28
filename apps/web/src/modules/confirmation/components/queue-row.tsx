@@ -2,7 +2,7 @@
 
 import type { ConfirmationQueueItem } from '@app/application';
 import { t } from '@app/i18n';
-import { Button, Checkbox, Icon, PointsBadge, Surface } from '@app/ui-web';
+import { Button, Icon, PointsBadge, Surface } from '@app/ui-web';
 import { iconNames, type IconName } from '@app/icons';
 import { sharedStyles } from '@/shared';
 import { taskIconName } from '../view-models/queue';
@@ -34,11 +34,17 @@ export function QueueRow(props: QueueRowProps) {
       <Surface padding={4}>
         <div className={styles.row}>
           {full ? (
-            <Checkbox
-              label={t('parents.queue.selectItem', { task: item.title, kid: name })}
-              checked={selected}
-              onCheckedChange={props.onToggle}
-            />
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                checked={selected}
+                onChange={props.onToggle}
+                className={styles.checkInput}
+              />
+              <span className={sharedStyles.srOnly}>
+                {t('parents.queue.selectItem', { task: item.title, kid: name })}
+              </span>
+            </label>
           ) : null}
           <span className={styles.tile} aria-hidden="true">
             <Icon name={icon} size={32} />
@@ -70,7 +76,7 @@ export function QueueRow(props: QueueRowProps) {
         </div>
         {hasPhoto ? (
           <div className={styles.photo}>
-            <span>{t('parents.queue.evidencePhoto')}</span>
+            <span>{t('parents.queue.evidenceSent')}</span>
             {item.evidenceUrl ? (
               <Button
                 variant="quiet"

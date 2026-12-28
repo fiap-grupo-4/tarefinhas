@@ -9,3 +9,9 @@ export function focusHeading() {
   heading.focus({ preventScroll: true });
   return true;
 }
+
+/** The focus is lost when nothing holds it: it fell back to the body, typically after a removal. */
+export function isFocusLost(): boolean {
+  const active = document.activeElement;
+  return !active || active === document.body;
+}

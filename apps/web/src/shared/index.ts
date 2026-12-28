@@ -7,7 +7,7 @@ export { ComingSoon, Page, StandalonePage } from './page';
 export { useAppMutation, useAppQuery, useSecretMutation } from './query';
 export { createQueryClient } from './query-client';
 export { queryKeys } from './query-keys';
-export { focusHeading } from './focus-heading';
+export { focusHeading, isFocusLost } from './focus-heading';
 export { Failure, Loading, QueryState } from './query-state';
 export { useFamilyRealtime } from './realtime';
 export { AppFailure, failureCode, unwrap } from './result';
@@ -21,5 +21,5 @@ export {
   sessionIdentity,
 } from './session';
 export { default as sharedStyles } from './shared.module.css';
-export { useToast } from './toast';
+export { useSessionSignal, useToast } from './toast';
 export { useSimpleMode } from './use-simple-mode';

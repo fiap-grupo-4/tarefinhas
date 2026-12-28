@@ -2,7 +2,7 @@
 import { appError } from '@app/application';
 import { fail } from '@app/domain';
 import { t } from '@app/i18n';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   emptyBackend,
@@ -13,6 +13,8 @@ import {
 } from '@/testing/render';
 import { FamilyShell } from './family-shell';
 import { SessionGate } from './session-gate';
+import { FamilyScreen } from '@/modules/family';
+import { queryKeys } from '@/shared';
 
 const secret = 'conteudo-privado';
 const gated = (
@@ -96,6 +98,7 @@ describe('family area', () => {
   it('marks the current page and signs out, forgetting what was on screen', async () => {
     const view = renderApp(gated, { path: '/tarefas' });
     await screen.findByText(secret);
+    view.queryClient.setQueryData(queryKeys.tasks, ['task of this family']);
     const current = screen
       .getAllByRole('button', { current: 'page' })
       .map((button) => button.textContent);
@@ -106,6 +109,113 @@ describe('family area', () => {
     await waitFor(() => expect(view.router.url.pathname).toBe('/entrar'));
     expect(view.backend.currentUserId).toBeUndefined();
     expect(screen.queryByText(secret)).toBeNull();
-    expect(view.queryClient.getQueryData(['children'])).toBeUndefined();
+    expect(view.queryClient.getQueryData(queryKeys.tasks)).toBeUndefined();
+  });
+
+  /** Another guardian takes over this browser (another tab) without passing through sign out. */
+  async function switchTo(view: ReturnType<typeof renderApp>, familyId: string) {
+    view.backend.users.set('bia-user', { id: 'bia-user', isAnonymous: false });
+    view.backend.guardians.push({
+      id: view.backend.uuid(),
+      displayName: 'Bia',
+      userId: 'bia-user',
+      familyId,
+    });
+    view.backend.currentUserId = 'bia-user';
+    await act(() => view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+  }
+
+  const form = (
+    <SessionGate>
+      <input aria-label={secret} />
+    </SessionGate>
+  );
+  const typed = () => screen.getByLabelText(secret) as HTMLInputElement;
+
+  it('forgets the data and the screen state of the previous account', async () => {
+    const view = renderApp(form, { path: '/familia' });
+    await view.user.type(await screen.findByLabelText(secret), 'https://convite');
+    view.queryClient.setQueryData(queryKeys.tasks, ['task of the first account']);
+
+    await switchTo(view, view.backend.familyId);
+
+    await waitFor(() => expect(typed().value).toBe(''));
+    expect(view.queryClient.getQueryData(queryKeys.tasks)).toBeUndefined();
+  });
+
+  it('does the same when the account moves to another family', async () => {
+    const view = renderApp(form, { path: '/familia' });
+    await view.user.type(await screen.findByLabelText(secret), 'https://convite');
+    view.queryClient.setQueryData(queryKeys.tasks, ['task of the first family']);
+
+    const guardian = view.backend.guardians[0] as { familyId?: string };
+    guardian.familyId = view.backend.uuid();
+    view.backend.guardianPin = undefined;
+    view.backend.account.setGuardianPin('1234');
+    await act(() => view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+
+    await waitFor(() => expect(typed().value).toBe(''));
+    expect(view.queryClient.getQueryData(queryKeys.tasks)).toBeUndefined();
+  });
+
+  it('forgets what a command of the previous account answered', async () => {
+    const view = renderApp(
+      <SessionGate>
+        <FamilyShell>
+          <FamilyScreen />
+        </FamilyShell>
+      </SessionGate>,
+      { path: '/familia' },
+    );
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.family.createInvite') }),
+    );
+    await screen.findByLabelText(new RegExp(t('parents.family.linkLabel')));
+    const answers = () =>
+      view.queryClient
+        .getMutationCache()
+        .getAll()
+        .map((mutation) => JSON.stringify(mutation.state.data ?? ''))
+        .join();
+    expect(answers()).toContain('/convite/');
+
+    await switchTo(view, view.backend.uuid());
+    view.backend.account.setGuardianPin('4321');
+    await act(() => view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+
+    await waitFor(() => expect(answers()).not.toContain('/convite/'));
+    expect(screen.queryByLabelText(new RegExp(t('parents.family.linkLabel')))).toBeNull();
+  });
+
+  it('hides the screen, without unmounting it, while a later check fails', async () => {
+    const view = renderApp(form, { path: '/familia' });
+    const field = (await screen.findByLabelText(secret)) as HTMLInputElement;
+    await view.user.type(field, 'half a form');
+
+    const currentUser = view.backend.auth.currentUser;
+    view.backend.auth.currentUser = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    await act(() => view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(field.isConnected).toBe(true);
+    expect(field.closest('[hidden][inert]')).not.toBeNull();
+
+    view.backend.auth.currentUser = currentUser;
+    await view.user.click(screen.getByRole('button', { name: t('common.actions.tryAgain') }));
+    await waitFor(() => expect(field.closest('[hidden]')).toBeNull());
+    expect(field.value).toBe('half a form');
+  });
+
+  it('moves the focus to the PIN after the server refuses it', async () => {
+    const { backend, children } = guardianBackend();
+    await backend.activeChild.set(backend.familyId, children.lia);
+    const view = renderApp(gated, { backend, path: '/painel' });
+    const pin = await screen.findByLabelText(new RegExp(t('parents.childMode.pinLabel')));
+
+    await view.user.type(pin, '9999');
+    await view.user.click(screen.getByRole('button', { name: t('parents.childMode.leave') }));
+
+    await screen.findByText(t('parents.childMode.wrongPin'));
+    await waitFor(() => expect(document.activeElement).toBe(pin));
   });
 });

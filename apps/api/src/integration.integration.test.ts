@@ -478,6 +478,208 @@ describe('Removing occurrences keeps help requests and frees choices (RN-12, RN-
   });
 });
 
+describe('A removal waits for the child, and never drops what the child just did (RN-12, RN-35)', () => {
+  const created: { groupId: string; taskId: string }[] = [];
+
+  afterAll(async () => {
+    for (const { taskId, groupId } of created) {
+      await db.deleteFrom('task').where('id', '=', taskId).execute();
+      await db.deleteFrom('choiceGroup').where('id', '=', groupId).execute();
+    }
+  });
+
+  /** A daily task with one pending occurrence for the child; the recurrence then changes to ONCE. */
+  async function dailyTaskWithOccurrence(day = '2026-12-20') {
+    const category = await db
+      .selectFrom('category')
+      .select('id')
+      .where('familyId', 'is', null)
+      .executeTakeFirstOrThrow();
+    const groupId = randomUUID();
+    const taskId = randomUUID();
+    created.push({ groupId, taskId });
+    await db
+      .insertInto('choiceGroup')
+      .values({ id: groupId, familyId: ids.family, title: 'Escolha da noite' })
+      .execute();
+    await db
+      .insertInto('task')
+      .values({
+        id: taskId,
+        familyId: ids.family,
+        categoryId: category.id,
+        choiceGroupId: groupId,
+        title: 'Desenhar',
+        icon: 'palette',
+        recurrence: JSON.stringify({ type: 'DAILY' }),
+        period: 'NIGHT',
+        confirmationLevel: 'TRUST',
+        points: 5,
+      })
+      .execute();
+    await db
+      .insertInto('taskAssignment')
+      .values({ taskId, childId: ids.child, familyId: ids.family })
+      .execute();
+    const occurrence = await db
+      .insertInto('occurrence')
+      .values({
+        familyId: ids.family,
+        taskId,
+        childId: ids.child,
+        day,
+        status: 'PENDING',
+        pointsSnapshot: 5,
+        titleSnapshot: 'Desenhar',
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await db
+      .updateTable('task')
+      .set({ recurrence: JSON.stringify({ type: 'ONCE', date: '2026-12-30' }) })
+      .where('id', '=', taskId)
+      .execute();
+    return { groupId, taskId, occurrenceId: occurrence.id };
+  }
+
+  /** The sync is waiting on a row lock held by another connection: a condition, not a timer. */
+  async function waitUntilSyncIsBlocked() {
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      const result = await sql<{ waiting: number }>`
+        select count(*)::integer as waiting from pg_stat_activity
+        where wait_event_type = 'Lock' and datname = current_database()`.execute(db);
+      if ((result.rows[0]?.waiting ?? 0) > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error('The sync did not wait for the occurrence lock');
+  }
+
+  it('keeps an occurrence whose help request was opened while the sync waited for it', async () => {
+    const fixture = await dailyTaskWithOccurrence();
+    let syncing: Promise<unknown> | undefined;
+    await db.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom('occurrence')
+        .select('id')
+        .where('id', '=', fixture.occurrenceId)
+        .forUpdate()
+        .execute();
+      await trx
+        .insertInto('helpRequest')
+        .values({
+          familyId: ids.family,
+          occurrenceId: fixture.occurrenceId,
+          childId: ids.child,
+          status: 'OPEN',
+        })
+        .execute();
+      syncing = application.useCases.tasks.syncTaskOccurrences(
+        guardianContext('A'),
+        fixture.taskId,
+      );
+      await waitUntilSyncIsBlocked();
+    });
+
+    await syncing;
+    const help = await db
+      .selectFrom('helpRequest')
+      .select('id')
+      .where('occurrenceId', '=', fixture.occurrenceId)
+      .execute();
+    expect(help).toHaveLength(1);
+    const occurrence = await db
+      .selectFrom('occurrence')
+      .select('id')
+      .where('id', '=', fixture.occurrenceId)
+      .executeTakeFirst();
+    expect(occurrence).toBeDefined();
+  });
+
+  it('keeps an occurrence the child started while the sync waited for it', async () => {
+    const fixture = await dailyTaskWithOccurrence();
+    let syncing: Promise<unknown> | undefined;
+    await db.transaction().execute(async (trx) => {
+      await trx
+        .updateTable('occurrence')
+        .set({ status: 'IN_PROGRESS' })
+        .where('id', '=', fixture.occurrenceId)
+        .execute();
+      syncing = application.useCases.tasks.syncTaskOccurrences(
+        guardianContext('A'),
+        fixture.taskId,
+      );
+      await waitUntilSyncIsBlocked();
+    });
+
+    await syncing;
+    const occurrence = await db
+      .selectFrom('occurrence')
+      .select('status')
+      .where('id', '=', fixture.occurrenceId)
+      .executeTakeFirst();
+    expect(occurrence?.status).toBe('IN_PROGRESS');
+  });
+
+  it('frees only the choice of the removed occurrence, for its child and its day', async () => {
+    const fixture = await dailyTaskWithOccurrence('2026-12-20');
+    const theo = randomUUID();
+    await db
+      .insertInto('child')
+      .values({
+        id: theo,
+        familyId: ids.family,
+        nickname: 'Theo',
+        avatar: 'bear',
+        schoolStage: 'ELEMENTARY_1',
+      })
+      .execute();
+    await db
+      .insertInto('dailyChoice')
+      .values([
+        // The removed occurrence's own choice: freed.
+        {
+          familyId: ids.family,
+          choiceGroupId: fixture.groupId,
+          childId: ids.child,
+          day: '2026-12-20',
+          chosenTaskId: fixture.taskId,
+        },
+        // Another child, same day and task, no occurrence to remove: kept.
+        {
+          familyId: ids.family,
+          choiceGroupId: fixture.groupId,
+          childId: theo,
+          day: '2026-12-20',
+          chosenTaskId: fixture.taskId,
+        },
+        // The same child on another day: kept.
+        {
+          familyId: ids.family,
+          choiceGroupId: fixture.groupId,
+          childId: ids.child,
+          day: '2026-12-21',
+          chosenTaskId: fixture.taskId,
+        },
+      ])
+      .execute();
+
+    await application.useCases.tasks.syncTaskOccurrences(guardianContext('A'), fixture.taskId);
+
+    const choices = await db
+      .selectFrom('dailyChoice')
+      .select(['childId', 'day'])
+      .where('choiceGroupId', '=', fixture.groupId)
+      .orderBy('day')
+      .execute();
+    expect(choices).toEqual([
+      { childId: theo, day: '2026-12-20' },
+      { childId: ids.child, day: '2026-12-21' },
+    ]);
+    await db.deleteFrom('child').where('id', '=', theo).execute();
+  });
+});
+
 describe('Scheduled jobs (B-07)', () => {
   it('generates occurrences once and closes past days', async () => {
     const first = await application.useCases.jobs.generateOccurrences();

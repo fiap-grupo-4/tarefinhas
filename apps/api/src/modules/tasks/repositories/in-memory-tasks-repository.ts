@@ -100,8 +100,14 @@ export class InMemoryTasksRepository implements TasksRepository {
   }
 
   async deleteOccurrences(ids: string[]) {
-    for (const id of ids)
-      if (this.occurrences.get(id)?.status === 'PENDING') this.occurrences.delete(id);
+    const deleted: string[] = [];
+    for (const id of ids) {
+      const occurrence = this.occurrences.get(id);
+      if (occurrence?.status !== 'PENDING' || occurrence.helpRequested) continue;
+      this.occurrences.delete(id);
+      deleted.push(id);
+    }
+    return deleted;
   }
 
   async findChoiceGroup(id: string) {

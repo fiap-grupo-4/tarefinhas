@@ -234,19 +234,19 @@ export function createTasksUseCases(deps: TasksUseCaseDeps) {
           aggregate.childIds,
         );
         await tasks.updateOccurrenceSnapshots(changes.update);
-        await tasks.deleteOccurrences(changes.remove);
+        const deleted = await tasks.deleteOccurrences(changes.remove);
 
         const window = generationWindow(today);
         const planned = planOccurrences({
           tasks: [aggregate.task],
           assignments: aggregate.childIds.map((childId) => ({ taskId, childId })),
           archivedChildIds: new Set(aggregate.archivedChildIds),
-          existing: existing.filter((occurrence) => !changes.remove.includes(occurrence.id)),
+          existing: existing.filter((occurrence) => !deleted.includes(occurrence.id)),
           from: window.from,
           to: window.to,
         });
         const created = await tasks.insertOccurrences(guardian.familyId, planned);
-        return ok({ created, updated: changes.update.length, removed: changes.remove.length });
+        return ok({ created, updated: changes.update.length, removed: deleted.length });
       });
     },
 

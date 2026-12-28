@@ -660,7 +660,8 @@ describe('deleting the family cannot be taken back', () => {
       fail(appError('NETWORK_ERROR', 'Offline')),
     );
     const dialog = await startDeletion(user);
-    expect(await within(dialog).findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    // The server may still be deleting: the screen says so instead of offering a plain retry.
+    expect(await within(dialog).findByText(t('errors.DELETE_RESULT_UNKNOWN'))).toBeTruthy();
     expect(sample.backend.children.size).toBeGreaterThan(0);
     expect(router.path).toBe('/configuracoes');
   });
@@ -721,7 +722,46 @@ describe('deleting the family cannot be taken back', () => {
       .filter(
         (mutation) => JSON.stringify(mutation.options.mutationKey) === JSON.stringify(SIGN_OUT_KEY),
       );
+    expect(mutations.length).toBeGreaterThan(0);
     for (const mutation of mutations) expect(mutation.state.variables).toBeUndefined();
+  });
+
+  it('does not sign out, nor claim the deletion, when the check finds another account', async () => {
+    const sample = guardianBackend();
+    const { backend } = sample;
+    backend.users.set('outra-conta', { id: 'outra-conta', email: 'outra@exemplo.test', isAnonymous: false } as never);
+    const original = backend.account.deleteFamily;
+    vi.spyOn(backend.account, 'deleteFamily').mockImplementationOnce(async (pin) => {
+      await original(pin);
+      backend.currentUserId = 'outra-conta';
+      return fail(appError('NETWORK_ERROR', 'The answer was lost'));
+    });
+    const view = renderApp(<SettingsScreen />, { backend, path: '/configuracoes' });
+    const dialog = await startDeletion(view.user);
+    expect(await within(dialog).findByText(t('errors.DELETE_RESULT_UNKNOWN'))).toBeTruthy();
+    expect(backend.currentUserId).toBe('outra-conta');
+    expect(view.router.path).toBe('/configuracoes');
+  });
+
+  it('does not sign out when the sign out after a lost answer fails: the result stays unknown', async () => {
+    const sample = guardianBackend();
+    const { backend } = sample;
+    const original = backend.account.deleteFamily;
+    vi.spyOn(backend.account, 'deleteFamily').mockImplementationOnce(async (pin) => {
+      await original(pin);
+      return fail(appError('NETWORK_ERROR', 'The answer was lost'));
+    });
+    vi.spyOn(backend.auth, 'signOut').mockResolvedValueOnce(fail(appError('NETWORK_ERROR', 'Offline')));
+    const view = renderApp(
+      <SessionGate>
+        <OwnPreferencesSync guardianId={backend.guardianId} />
+        <SettingsScreen />
+      </SessionGate>,
+      { backend, path: '/configuracoes' },
+    );
+    const dialog = await startDeletion(view.user);
+    expect(await within(dialog).findByText(t('errors.DELETE_RESULT_UNKNOWN'))).toBeTruthy();
+    expect(view.router.path).not.toBe('/entrar');
   });
 
   it('says the logins of the guardians are kept', async () => {
@@ -740,6 +780,23 @@ describe('a pending leave does not follow the account', () => {
     sample.backend.currentUserId = undefined;
     await queryClient.invalidateQueries({ queryKey: queryKeys.session });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
+
+describe('a pending discard after the same account comes back', () => {
+  it('does not show the discard again when the same account signs in again', async () => {
+    const { user, sample, queryClient } = setup();
+    const userId = sample.backend.currentUserId;
+    await user.click(await screen.findByRole('radio', { name: '150%' }));
+    await chooseProfile(user, 'Lia');
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    sample.backend.currentUserId = undefined;
+    await queryClient.invalidateQueries({ queryKey: queryKeys.session });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    sample.backend.currentUserId = userId;
+    await queryClient.invalidateQueries({ queryKey: queryKeys.session });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

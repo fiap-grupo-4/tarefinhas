@@ -73,6 +73,19 @@ describe('Password recovery against the local stack', () => {
     });
   });
 
+  it('keeps the first link usable when a second request is rate limited', async () => {
+    const browser = createMemoryStorage();
+    const { email, landed } = await requestRecovery(browser);
+    expect(await gateway(browser).requestPasswordReset(email, REDIRECT_TO)).toMatchObject({
+      success: false,
+      error: { code: 'RATE_LIMITED' },
+    });
+    expect(await gateway(browser).sessionFromRecoveryUrl(landed)).toMatchObject({
+      success: true,
+      data: { email },
+    });
+  });
+
   it('cannot be opened elsewhere and leaves the session there alone', async () => {
     const { landed } = await requestRecovery(createMemoryStorage());
     const victim = gateway();

@@ -36,13 +36,48 @@ function exchangeFailure(error: {
   return invalidRecoveryLink();
 }
 
+interface VerifierStorage {
+  storageKey: string;
+  storage: {
+    getItem(key: string): string | null | Promise<string | null>;
+    setItem(key: string, value: string): void | Promise<void>;
+  };
+}
+
 export class SupabaseAuthGateway implements AuthGateway {
+  private starting: Promise<unknown> = Promise.resolve();
   private exchanging: { code: string; result: Promise<AppResult<AuthUser>> } | undefined;
 
   constructor(private readonly supabase: DbClient) {}
 
+  // auth-js 2.120.0 overwrites the pending PKCE verifier before calling the server and removes it
+  // when the call fails, which would kill a link already e-mailed. These fields are internal to the
+  // client, so recovery-retry.test.ts runs against the real one. Calls are serialised so that one
+  // request cannot put back a verifier older than the one another has just stored.
+  private keepingVerifier<T extends { error: unknown }>(request: () => Promise<T>): Promise<T> {
+    const run = async () => {
+      const { storage, storageKey } = this.supabase.auth as unknown as Partial<VerifierStorage>;
+      const key = `${storageKey}-code-verifier`;
+      const previous = await storage?.getItem(key);
+      const restore = async () => {
+        if (previous != null) await storage?.setItem(key, previous);
+      };
+      try {
+        const result = await request();
+        if (result.error) await restore();
+        return result;
+      } catch (cause) {
+        await restore();
+        throw cause;
+      }
+    };
+    const result = this.starting.then(run, run);
+    this.starting = result.catch(() => undefined);
+    return result;
+  }
+
   async signUp(input: { email: string; password: string }) {
-    const { data, error } = await this.supabase.auth.signUp(input);
+    const { data, error } = await this.keepingVerifier(() => this.supabase.auth.signUp(input));
     if (error || !data.user) return fail(remoteError(error));
     return ok(toAuthUser(data.user));
   }
@@ -71,9 +106,8 @@ export class SupabaseAuthGateway implements AuthGateway {
   }
 
   async requestPasswordReset(email: string, redirectTo?: string) {
-    const { error } = await this.supabase.auth.resetPasswordForEmail(
-      email,
-      redirectTo ? { redirectTo } : {},
+    const { error } = await this.keepingVerifier(() =>
+      this.supabase.auth.resetPasswordForEmail(email, redirectTo ? { redirectTo } : {}),
     );
     return error ? fail(remoteError(error)) : ok(undefined);
   }

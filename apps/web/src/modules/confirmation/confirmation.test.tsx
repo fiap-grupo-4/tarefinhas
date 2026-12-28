@@ -230,6 +230,45 @@ describe('confirmation queue', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('says the outcome is unknown when the server failed after the task left the queue', async () => {
+    const { backend, tasks, children } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const occurrence = [...backend.occurrences.values()].find(
+      (entry) => entry.taskId === tasks.homework && entry.childId === children.lia,
+    )!;
+    await screen.findByText('Lição de casa');
+    backend.occurrences.set(occurrence.id, { ...occurrence, status: 'APPROVED' });
+    backend.confirmations.decide = () => Promise.resolve(fail(appError('INTERNAL_ERROR', 'boom')));
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    const notice = await screen.findByText(
+      t('parents.queue.leftQueueUnknown', { task: 'Lição de casa' }),
+    );
+    expect(notice.textContent).not.toContain('não foi aplicada');
+  });
+
+  it('says the action was not applied when a refusal finds the task gone', async () => {
+    const { backend, tasks, children } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const occurrence = [...backend.occurrences.values()].find(
+      (entry) => entry.taskId === tasks.homework && entry.childId === children.lia,
+    )!;
+    await screen.findByText('Lição de casa');
+    backend.occurrences.set(occurrence.id, { ...occurrence, status: 'PENDING' });
+    backend.confirmations.decide = () => Promise.resolve(fail(appError('FORBIDDEN', 'no')));
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    expect(
+      await screen.findByText('Lição de casa saiu da fila e a ação não foi aplicada.'),
+    ).toBeTruthy();
+  });
+
   it('says that an approval may already have been applied when its answer never came', async () => {
     const { backend, children } = familyWithSubmissions();
     const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });

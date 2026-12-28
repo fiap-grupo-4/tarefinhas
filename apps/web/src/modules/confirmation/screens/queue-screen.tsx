@@ -344,7 +344,8 @@ function leftQueueNotice(
   occurrenceId: string,
 ): Notice {
   const task = items.find((entry) => entry.occurrenceId === occurrenceId)?.title ?? '';
-  if (isUnknownOutcome(cause)) {
+  // A server failure may come after the decision was saved, so it is never reported as not applied.
+  if (isUnknownOutcome(cause) || failureCode(cause) === 'INTERNAL_ERROR') {
     return { text: t('parents.queue.leftQueueUnknown', { task }), warning: true };
   }
   if (failureCode(cause) === 'NOT_FOUND') {

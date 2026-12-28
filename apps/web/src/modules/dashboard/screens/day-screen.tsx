@@ -35,7 +35,6 @@ export function DayScreen({ day, childId }: { day: string; childId?: string | un
         {() =>
           selected ? (
             <DayBody
-              key={selected.id}
               day={day}
               child={selected as Child}
               family={family}

@@ -2,6 +2,8 @@
 
 import { t } from '@app/i18n';
 import { Button } from '@app/ui-web';
+import { useRef } from 'react';
+import { useRecoverFocus } from '@/shared';
 import { weekRangeLabel } from '../view-models/calendar';
 import styles from '../dashboard.module.css';
 
@@ -18,8 +20,15 @@ export function WeekNav({
   onChange: (days: number) => void;
   onCurrent: () => void;
 }) {
+  const groupRef = useRef<HTMLDivElement>(null);
+  const markPress = useRecoverFocus(groupRef, isCurrentWeek);
   return (
-    <div role="group" aria-label={t('parents.panel.weekNav')} className={styles.weekNav}>
+    <div
+      ref={groupRef}
+      role="group"
+      aria-label={t('parents.panel.weekNav')}
+      className={styles.weekNav}
+    >
       <Button
         variant="quiet"
         iconName="arrow-left"
@@ -36,7 +45,14 @@ export function WeekNav({
         onPress={() => onChange(7)}
       />
       {isCurrentWeek ? null : (
-        <Button variant="quiet" label={t('parents.panel.thisWeek')} onPress={onCurrent} />
+        <Button
+          variant="quiet"
+          label={t('parents.panel.thisWeek')}
+          onPress={() => {
+            markPress();
+            onCurrent();
+          }}
+        />
       )}
     </div>
   );

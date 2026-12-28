@@ -3,8 +3,8 @@
 import type { Child } from '@app/domain';
 import { t } from '@app/i18n';
 import { Button, Surface } from '@app/ui-web';
-import { useState } from 'react';
-import { QueryState, sharedStyles } from '@/shared';
+import { useRef, useState } from 'react';
+import { QueryState, sharedStyles, useRecoverFocus } from '@/shared';
 import {
   allDayEntries,
   countDayStates,
@@ -48,7 +48,7 @@ export function DayBody({
           return (
             <>
               <p className={sharedStyles.muted}>{dayStateLine(states)}</p>
-              <DayPeriods groups={groups} simple={simple} />
+              <DayPeriods childId={child.id} groups={groups} simple={simple} />
               <section aria-labelledby="day-events-title" className={styles.section}>
                 <h2 id="day-events-title">{t('parents.day.schoolEvents')}</h2>
                 {dayEvents(list).length === 0 ? (
@@ -82,23 +82,33 @@ export function DayBody({
 
 /** Full mode shows the three periods; simple mode shows one at a time. */
 function DayPeriods({
+  childId,
   groups,
   simple,
 }: {
+  childId: string;
   groups: Record<Period, DayOccurrence[]>;
   simple: boolean;
 }) {
-  const [index, setIndex] = useState(0);
+  // The period belongs to the child it was picked for, so another child starts again at the first one
+  // without remounting the child picker, which keeps the focus where the person put it.
+  const [pick, setPick] = useState({ childId, index: 0 });
+  const index = pick.childId === childId ? pick.index : 0;
   const shown = simple ? [periods[index]!] : periods;
+  const navRef = useRef<HTMLDivElement>(null);
+  const markPress = useRecoverFocus(navRef, index);
   return (
     <>
       {simple ? (
-        <div className={styles.weekNav}>
+        <div ref={navRef} className={styles.weekNav}>
           <Button
             variant="secondary"
             label={t('parents.day.prevPeriod')}
             disabled={index === 0}
-            onPress={() => setIndex((current) => current - 1)}
+            onPress={() => {
+              markPress();
+              setPick({ childId, index: index - 1 });
+            }}
           />
           <span role="status" aria-live="polite">
             {t('parents.day.periodOf', { current: index + 1, total: periods.length })}
@@ -107,7 +117,10 @@ function DayPeriods({
             variant="secondary"
             label={t('parents.day.nextPeriod')}
             disabled={index === periods.length - 1}
-            onPress={() => setIndex((current) => current + 1)}
+            onPress={() => {
+              markPress();
+              setPick({ childId, index: index + 1 });
+            }}
           />
         </div>
       ) : null}

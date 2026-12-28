@@ -431,7 +431,9 @@ describe('panel of the week', () => {
       await screen.findByRole('button', { name: t('parents.panel.onMyWayFor', name) }),
     );
     await screen.findByRole('alert');
-    await view.user.click(screen.getByRole('button', { name: t('parents.panel.onMyWayFor', name) }));
+    await view.user.click(
+      screen.getByRole('button', { name: t('parents.panel.onMyWayFor', name) }),
+    );
     await waitFor(() => expect(keys).toHaveLength(2));
     expect(keys[1]).toBe(keys[0]);
   });
@@ -456,7 +458,9 @@ describe('panel of the week', () => {
       await screen.findByRole('button', { name: t('parents.panel.onMyWayFor', name) }),
     );
     await screen.findByRole('alert');
-    await view.user.click(screen.getByRole('button', { name: t('parents.panel.onMyWayFor', name) }));
+    await view.user.click(
+      screen.getByRole('button', { name: t('parents.panel.onMyWayFor', name) }),
+    );
     await waitFor(() => expect(keys).toHaveLength(2));
     expect(keys[1]).not.toBe(keys[0]);
   });
@@ -466,6 +470,53 @@ describe('panel of the week', () => {
     backend.children.clear();
     renderApp(<PanelScreen />, { backend, path: '/painel' });
     expect(await screen.findByText(t('parents.children.empty'))).toBeTruthy();
+  });
+});
+
+describe('keyboard focus stays where the person is', () => {
+  it('keeps the focus on the child chip after picking another child', async () => {
+    const { backend, children } = familyWithProgress();
+    const view = renderApp(<DayScreen day={today} childId={children.lia} />, {
+      backend,
+      path: '/painel',
+    });
+    const group = await screen.findByRole('group', { name: t('parents.day.childGroup') });
+    const theo = within(group).getByRole('button', { name: 'Theo' });
+    theo.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('group', { name: t('parents.day.childGroup') }))
+          .getByRole('button', { name: 'Theo' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true'),
+    );
+    expect(document.activeElement).toBe(theo);
+  });
+
+  it('moves the focus to Previous period when a press disables Next period', async () => {
+    const { backend, children } = familyWithProgress();
+    const view = renderApp(<DayScreen day={today} childId={children.lia} />, {
+      backend,
+      path: '/painel',
+      complexity: 'simple',
+    });
+    const next = await screen.findByRole('button', { name: t('parents.day.nextPeriod') });
+    next.focus();
+    await view.user.keyboard('{Enter}');
+    await view.user.keyboard('{Enter}');
+    const previous = screen.getByRole('button', { name: t('parents.day.prevPeriod') });
+    await waitFor(() => expect(document.activeElement).toBe(previous));
+  });
+
+  it('moves the focus to Previous week when "This week" leaves the screen', async () => {
+    const { backend } = familyWithProgress();
+    const view = renderApp(<PanelScreen />, { backend, path: '/painel?semana=2030-01-09' });
+    const thisWeek = await screen.findByRole('button', { name: t('parents.panel.thisWeek') });
+    thisWeek.focus();
+    await view.user.keyboard('{Enter}');
+    const previousWeek = screen.getByRole('button', { name: t('parents.panel.previousWeek') });
+    await waitFor(() => expect(document.activeElement).toBe(previousWeek));
   });
 });
 

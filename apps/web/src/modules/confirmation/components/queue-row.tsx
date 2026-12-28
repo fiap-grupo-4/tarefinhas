@@ -5,7 +5,7 @@ import { iconNames, type IconName } from '@app/icons';
 import { t } from '@app/i18n';
 import { Button, Icon, PointsBadge, Surface } from '@app/ui-web';
 import { useEffect, useRef } from 'react';
-import { sharedStyles } from '@/shared';
+import { sharedStyles, useRecoverFocus } from '@/shared';
 import { taskIconName } from '../view-models/queue';
 import styles from '../confirmation.module.css';
 import { ReturnForm } from './return-form';
@@ -35,6 +35,10 @@ export function QueueRow(props: QueueRowProps) {
   const icon = taskIconName(item.icon, iconNames) as IconName;
   const hasPhoto = Boolean(item.evidenceUrl) || item.evidenceUnavailable === true;
   const errorRef = useRef<HTMLParagraphElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const markCancel = useRecoverFocus(actionsRef, returning);
+  const photoRef = useRef<HTMLDivElement>(null);
+  const markRetry = useRecoverFocus(photoRef, item.evidenceUrl);
 
   useEffect(() => {
     if (error) errorRef.current?.focus();
@@ -66,7 +70,7 @@ export function QueueRow(props: QueueRowProps) {
             points={item.points}
             accessibilityLabel={t('parents.queue.points', { points: item.points })}
           />
-          <div className={styles.actions}>
+          <div ref={actionsRef} className={styles.actions}>
             <Button
               variant="secondary"
               label={t('parents.queue.return')}
@@ -82,7 +86,7 @@ export function QueueRow(props: QueueRowProps) {
           </div>
         </div>
         {hasPhoto ? (
-          <div className={styles.photo}>
+          <div ref={photoRef} className={styles.photo}>
             <span>{t('parents.queue.evidenceSent')}</span>
             {item.evidenceUrl ? (
               <Button
@@ -98,7 +102,10 @@ export function QueueRow(props: QueueRowProps) {
                   variant="quiet"
                   label={t('common.actions.tryAgain')}
                   accessibilityLabel={t('parents.queue.tryPhotoAgainOf', label)}
-                  onPress={props.onRetryPhoto}
+                  onPress={() => {
+                    markRetry();
+                    props.onRetryPhoto();
+                  }}
                 />
               </>
             )}
@@ -111,7 +118,14 @@ export function QueueRow(props: QueueRowProps) {
           </p>
         ) : null}
         {returning ? (
-          <ReturnForm pending={pending} onSubmit={props.onReturn} onCancel={props.onToggleReturn} />
+          <ReturnForm
+            pending={pending}
+            onSubmit={props.onReturn}
+            onCancel={() => {
+              markCancel();
+              props.onToggleReturn();
+            }}
+          />
         ) : null}
       </Surface>
     </li>

@@ -22,4 +22,5 @@ export {
 } from './session';
 export { default as sharedStyles } from './shared.module.css';
 export { useToast } from './toast';
+export { useRecoverFocus } from './recover-focus';
 export { useSimpleMode } from './use-simple-mode';

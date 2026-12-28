@@ -642,6 +642,64 @@ describe('confirmation queue', () => {
     expect(screen.queryByText(/aprovada\./)).toBeNull();
   });
 
+  it('moves the focus to Previous when a press disables Next at the last task', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, {
+      backend,
+      path: '/confirmacoes',
+      complexity: 'simple',
+    });
+    const next = await screen.findByRole('button', { name: t('parents.queue.next') });
+    next.focus();
+    await view.user.keyboard('{Enter}');
+    const previous = screen.getByRole('button', { name: t('parents.queue.previous') });
+    await waitFor(() => expect(document.activeElement).toBe(previous));
+  });
+
+  it('returns the focus to the Return button when the return is cancelled', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const opener = await screen.findByRole('button', {
+      name: t('parents.queue.returnItem', { task: 'Lição de casa', kid: 'Lia' }),
+    });
+    opener.focus();
+    await view.user.keyboard('{Enter}');
+    const cancel = await screen.findByRole('button', { name: t('common.actions.cancel') });
+    cancel.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('moves the focus to See photo when a retried photo link works', async () => {
+    const { backend, tasks, children } = familyWithSubmissions();
+    submit(backend, tasks.tidyRoom, children.lia, { evidencePath: 'lia/room.jpg' });
+    const read = backend.confirmations.queue;
+    let linkReady = false;
+    backend.confirmations.queue = async (options) => {
+      const result = await read(options);
+      if (linkReady || !result.success) return result;
+      return {
+        ...result,
+        data: result.data.map((item) => ({
+          ...item,
+          evidenceUrl: undefined,
+          evidenceUnavailable: true,
+        })),
+      };
+    };
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const retry = await screen.findByRole('button', {
+      name: t('parents.queue.tryPhotoAgainOf', { task: 'Arrumar o quarto', kid: 'Lia' }),
+    });
+    linkReady = true;
+    retry.focus();
+    await view.user.keyboard('{Enter}');
+    const seePhoto = await screen.findByRole('button', {
+      name: t('parents.queue.seePhotoOf', { task: 'Arrumar o quarto', kid: 'Lia' }),
+    });
+    await waitFor(() => expect(document.activeElement).toBe(seePhoto));
+  });
+
   it('says the outcome is unknown when the server failed after the task left the queue', async () => {
     const { backend, tasks, children } = familyWithSubmissions();
     const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });

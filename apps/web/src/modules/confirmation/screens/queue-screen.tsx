@@ -15,6 +15,7 @@ import {
   Page,
   QueryState,
   sharedStyles,
+  useRecoverFocus,
   useSimpleMode,
 } from '@/shared';
 import { PhotoDialog } from '../components/photo-dialog';
@@ -62,6 +63,8 @@ export function QueueScreen() {
   const current = Math.min(index, Math.max(items.length - 1, 0));
   const shown = simple ? items.slice(current, current + 1) : items;
   const busy = approve.isPending || returnTask.isPending || settling;
+  const navRef = useRef<HTMLDivElement>(null);
+  const markNavPress = useRecoverFocus(navRef, current);
   const photo = items.find((item) => item.occurrenceId === photoId);
   // A photo whose row left the queue closes for good, so it does not reopen when the row comes back.
   if (queue.isSuccess && photoId && !photo) setPhotoId(undefined);
@@ -271,12 +274,15 @@ export function QueueScreen() {
         </ul>
 
         {simple && items.length > 0 ? (
-          <div className={sharedStyles.actions}>
+          <div ref={navRef} className={sharedStyles.actions}>
             <Button
               variant="secondary"
               label={t('parents.queue.previous')}
               disabled={current === 0}
-              onPress={() => setIndex(current - 1)}
+              onPress={() => {
+                markNavPress();
+                setIndex(current - 1);
+              }}
             />
             <p role="status" className={sharedStyles.muted}>
               {t('parents.queue.showingOne', { current: current + 1, total: items.length })}
@@ -285,7 +291,10 @@ export function QueueScreen() {
               variant="secondary"
               label={t('parents.queue.next')}
               disabled={current >= items.length - 1}
-              onPress={() => setIndex(current + 1)}
+              onPress={() => {
+                markNavPress();
+                setIndex(current + 1);
+              }}
             />
           </div>
         ) : null}

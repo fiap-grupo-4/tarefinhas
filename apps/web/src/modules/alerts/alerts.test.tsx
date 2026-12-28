@@ -77,7 +77,7 @@ describe('help requests on the alerts screen', () => {
     await askForHelp(sample);
     const answer = vi
       .spyOn(sample.backend.help, 'answer')
-      .mockResolvedValueOnce(fail(appError('UNAVAILABLE', 'Offline')));
+      .mockResolvedValueOnce(fail(appError('NETWORK_ERROR', 'Offline')));
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
     await view.user.click(await screen.findByRole('button', { name: t('parents.help.onMyWay') }));
     await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
@@ -89,12 +89,29 @@ describe('help requests on the alerts screen', () => {
   });
 });
 
+describe('idempotency keys after a refusal', () => {
+  it('sends a new key after a definitive refusal, because the first one is spent', async () => {
+    const sample = guardianBackend();
+    const answer = vi
+      .spyOn(sample.backend.help, 'answer')
+      .mockResolvedValueOnce(fail(appError('NOT_FOUND', 'Gone')));
+    await askForHelp(sample);
+    const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
+    await view.user.click(await screen.findByRole('button', { name: t('parents.help.onMyWay') }));
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+    await view.user.click(await screen.findByRole('button', { name: t('parents.help.onMyWay') }));
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
+    const [firstKey, secondKey] = answer.mock.calls.map((call) => call[2]);
+    expect(secondKey).not.toBe(firstKey);
+  });
+});
+
 describe('idempotency keys across answers', () => {
   it('retries a failed answer with its own key, after another answer went in between', async () => {
     const sample = guardianBackend();
     const answer = vi
       .spyOn(sample.backend.help, 'answer')
-      .mockResolvedValueOnce(fail(appError('UNAVAILABLE', 'Offline')));
+      .mockResolvedValueOnce(fail(appError('NETWORK_ERROR', 'Offline')));
     function Probe() {
       const mutation = useAnswerHelpRequest();
       return (
@@ -156,7 +173,7 @@ describe('alerts states', () => {
     const sample = guardianBackend();
     const list = vi
       .spyOn(sample.backend.help, 'listActive')
-      .mockResolvedValueOnce(fail(appError('UNAVAILABLE', 'Offline')));
+      .mockResolvedValueOnce(fail(appError('NETWORK_ERROR', 'Offline')));
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
 
     await view.user.click(
@@ -172,7 +189,7 @@ describe('failures and waiting on the alerts screen', () => {
     const sample = guardianBackend();
     await askForHelp(sample);
     vi.spyOn(sample.backend.help, 'answer').mockResolvedValueOnce(
-      fail(appError('UNAVAILABLE', 'Offline')),
+      fail(appError('NETWORK_ERROR', 'Offline')),
     );
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
     await view.user.click(await screen.findByRole('button', { name: t('parents.help.resolved') }));
@@ -189,7 +206,7 @@ describe('failures and waiting on the alerts screen', () => {
       createdAt: new Date().toISOString(),
     });
     vi.spyOn(sample.backend.notificationsRepository, 'markRead').mockResolvedValueOnce(
-      fail(appError('UNAVAILABLE', 'Offline')),
+      fail(appError('NETWORK_ERROR', 'Offline')),
     );
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
     await view.user.click(
@@ -202,7 +219,7 @@ describe('failures and waiting on the alerts screen', () => {
     const sample = guardianBackend();
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
     vi.spyOn(sample.backend.digestSchedule, 'save').mockResolvedValueOnce(
-      fail(appError('UNAVAILABLE', 'Offline')),
+      fail(appError('NETWORK_ERROR', 'Offline')),
     );
     await view.user.click(await screen.findByRole('radio', { name: '18h' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
@@ -221,7 +238,7 @@ describe('failures and waiting on the alerts screen', () => {
   it('retries a digest time that did not load', async () => {
     const sample = guardianBackend();
     vi.spyOn(sample.backend.digestSchedule, 'get').mockResolvedValueOnce(
-      fail(appError('UNAVAILABLE', 'Offline')),
+      fail(appError('NETWORK_ERROR', 'Offline')),
     );
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
     await view.user.click(

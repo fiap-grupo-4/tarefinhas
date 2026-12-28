@@ -40,16 +40,24 @@ interface AnswerInput {
 /** One key per request and answer: a retry reuses it even after another answer went in between. */
 const attemptKey = ({ helpRequestId, answer }: AnswerInput) => `${helpRequestId}:${answer}`;
 
+/**
+ * Only a failure the server did not decide keeps the key: the same answer may be sent again with it.
+ * A definitive refusal spends it, so the next try is a new command.
+ */
+const RETRYABLE_FAILURES = new Set(['NETWORK_ERROR', 'REMOTE_ERROR', 'IDEMPOTENCY_CONFLICT']);
+
 export function useAnswerHelpRequest() {
   const useCases = useUseCases();
   const queryClient = useQueryClient();
   const keys = useRef(new Map<string, string>());
   return useAppMutation(
-    (input: AnswerInput) => {
+    async (input: AnswerInput) => {
       const key = attemptKey(input);
       const idempotencyKey = keys.current.get(key) ?? crypto.randomUUID();
       keys.current.set(key, idempotencyKey);
-      return useCases.help.answerHelpRequest.execute({ ...input, idempotencyKey });
+      const result = await useCases.help.answerHelpRequest.execute({ ...input, idempotencyKey });
+      if (!result.success && !RETRYABLE_FAILURES.has(result.error.code)) keys.current.delete(key);
+      return result;
     },
     {
       onSuccess: async (_output, input) => {

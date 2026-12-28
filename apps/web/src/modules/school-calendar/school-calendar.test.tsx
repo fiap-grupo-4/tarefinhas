@@ -522,6 +522,37 @@ describe('AgendaScreen, keyboard and screen readers', () => {
   });
 });
 
+describe('AgendaScreen, focus when a view closes', () => {
+  const name = 'Feira de livros';
+  const openers = () => [
+    t('parents.agenda.new'),
+    t('parents.agenda.import'),
+    t('parents.agenda.editNamed', { name }),
+  ];
+
+  it('goes back to the control that opened it', async () => {
+    const view = renderApp(<AgendaScreen />, { backend: seedEvent().backend });
+    await screen.findByText(name);
+    for (const opener of openers()) {
+      await view.user.click(button(opener));
+      await view.user.click(button(t('common.actions.cancel')));
+      await waitFor(() => expect(document.activeElement).toBe(button(opener)));
+    }
+  });
+
+  it('goes to the new event button after saving one or deleting one', async () => {
+    const view = renderApp(<AgendaScreen />, { backend: seedEvent().backend });
+    await screen.findByText(name);
+    const newEvent = () => button(t('parents.agenda.new'));
+    await addEvent(view, 'Passeio', today());
+    await waitFor(() => expect(document.activeElement).toBe(newEvent()));
+    await view.user.click(button(t('parents.agenda.deleteNamed', { name })));
+    await view.user.click(button(t('parents.agenda.deleteConfirm')));
+    await waitFor(() => expect(screen.queryByText(name)).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(newEvent()));
+  });
+});
+
 describe('AgendaScreen, offline', () => {
   afterEach(() => onlineManager.setOnline(true));
 

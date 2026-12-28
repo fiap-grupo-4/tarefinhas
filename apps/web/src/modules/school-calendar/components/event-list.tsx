@@ -41,7 +41,7 @@ export function EventList({
             const type = eventTypes[event.type];
             const name = event.title;
             return (
-              <li key={event.id}>
+              <li key={event.id} data-event={event.id}>
                 <Surface padding={4} tone={type.tone}>
                   <div className={styles.event}>
                     <span className={`${styles.tile} ${styles[type.tone]}`} aria-hidden="true">
@@ -60,19 +60,23 @@ export function EventList({
                     {actions ? (
                       <div className={sharedStyles.actions}>
                         {canGeneratePreparationTasks(event) && event.day >= today ? (
-                          <Button
-                            variant="secondary"
-                            iconName="list"
-                            label={t('parents.agenda.prepare')}
-                            accessibilityLabel={t('parents.agenda.prepareNamed', { name })}
-                            onPress={() => actions.onPrepare(event)}
-                          />
+                          <span data-action="prepare">
+                            <Button
+                              variant="secondary"
+                              iconName="list"
+                              label={t('parents.agenda.prepare')}
+                              accessibilityLabel={t('parents.agenda.prepareNamed', { name })}
+                              onPress={() => actions.onPrepare(event)}
+                            />
+                          </span>
                         ) : null}
-                        <IconButton
-                          iconName="pencil"
-                          accessibilityLabel={t('parents.agenda.editNamed', { name })}
-                          onPress={() => actions.onEdit(event)}
-                        />
+                        <span data-action="edit">
+                          <IconButton
+                            iconName="pencil"
+                            accessibilityLabel={t('parents.agenda.editNamed', { name })}
+                            onPress={() => actions.onEdit(event)}
+                          />
+                        </span>
                         <IconButton
                           iconName="trash"
                           accessibilityLabel={t('parents.agenda.deleteNamed', { name })}

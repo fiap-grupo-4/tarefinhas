@@ -126,9 +126,7 @@ export function ImportPreview({
             })}
           />
         ) : null}
-        {imports.failure ? (
-          <Banner tone="danger" message={errorMessage(imports.failure)} />
-        ) : null}
+        {imports.failure ? <Banner tone="danger" message={errorMessage(imports.failure)} /> : null}
         <div className={sharedStyles.actions}>
           <Button
             label={t('parents.agenda.importSelected', { count: chosen.length })}

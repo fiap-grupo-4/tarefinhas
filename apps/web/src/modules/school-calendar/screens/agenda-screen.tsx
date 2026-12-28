@@ -20,6 +20,18 @@ import { WeekAgenda } from '../components/week-agenda';
 import { familyToday } from '../dates';
 import { useChildren, useDeleteEvent, useSaveEvent } from '../view-models/use-agenda';
 
+const NEW_EVENT = '[data-action="new"] button';
+const IMPORT = '[data-action="import"] button';
+const rowButton = (event: SchoolEvent, action: 'edit' | 'prepare') =>
+  `[data-event="${event.id}"] [data-action="${action}"] button`;
+
+const focusControl = (selector: string) =>
+  (
+    document.querySelector<HTMLElement>(selector) ??
+    // The row may be gone, or in a week still loading.
+    document.querySelector<HTMLElement>(NEW_EVENT)
+  )?.focus();
+
 type View =
   | { kind: 'week' }
   | { kind: 'form'; event?: SchoolEvent }
@@ -32,13 +44,12 @@ function Agenda({ childList }: { childList: Child[] }) {
   const [view, setView] = useState<View>({ kind: 'week' });
   const [weekStart, setWeekStart] = useState(() => startOfWeek(familyToday()));
   const [deleting, setDeleting] = useState<SchoolEvent>();
-  const week = useRef<HTMLDivElement>(null);
-  const leftWeek = useRef(false);
+  const backTo = useRef<string>(null);
 
-  // Whatever replaced the week is gone when it comes back, and so is the focus.
+  // The week and the other views replace each other, and the focused control goes with what
+  // leaves: coming back, it returns to the control that opened the view.
   useEffect(() => {
-    if (view.kind !== 'week') leftWeek.current = true;
-    else if (leftWeek.current) week.current?.focus();
+    if (view.kind === 'week' && backTo.current) focusControl(backTo.current);
   }, [view.kind]);
 
   const backToWeek = (message?: string, day?: string) => {
@@ -49,8 +60,10 @@ function Agenda({ childList }: { childList: Child[] }) {
 
   const save = useSaveEvent((event) => {
     const created = view.kind === 'form' && !view.event;
+    backTo.current = NEW_EVENT;
     const offers = created && canGeneratePreparationTasks(event) && event.day >= familyToday();
     if (!offers) {
+      if (!created) backTo.current = rowButton(event, 'edit');
       return backToWeek(t('parents.agenda.saved', { name: event.title }), event.day);
     }
     setWeekStart(startOfWeek(event.day));
@@ -58,11 +71,12 @@ function Agenda({ childList }: { childList: Child[] }) {
   });
   const remove = useDeleteEvent((event) => {
     setDeleting(undefined);
-    week.current?.focus();
+    focusControl(NEW_EVENT);
     show(t('parents.agenda.deleted', { name: event.title }));
   });
 
   function openForm(event?: SchoolEvent) {
+    backTo.current = event ? rowButton(event, 'edit') : NEW_EVENT;
     save.reset();
     setView({ kind: 'form', ...(event ? { event } : {}) });
   }
@@ -75,30 +89,42 @@ function Agenda({ childList }: { childList: Child[] }) {
             {simple ? null : <p className={sharedStyles.muted}>{t('parents.agenda.subtitle')}</p>}
             <div className={sharedStyles.actions}>
               {simple ? null : (
-                <Button
-                  variant="secondary"
-                  label={t('parents.agenda.import')}
-                  onPress={() => setView({ kind: 'import' })}
-                />
+                <span data-action="import">
+                  <Button
+                    variant="secondary"
+                    label={t('parents.agenda.import')}
+                    onPress={() => {
+                      backTo.current = IMPORT;
+                      setView({ kind: 'import' });
+                    }}
+                  />
+                </span>
               )}
-              <Button iconName="plus" label={t('parents.agenda.new')} onPress={() => openForm()} />
+              <span data-action="new">
+                <Button
+                  iconName="plus"
+                  label={t('parents.agenda.new')}
+                  onPress={() => openForm()}
+                />
+              </span>
             </div>
           </div>
-          <div ref={week} tabIndex={-1}>
-            <WeekAgenda
-              childList={childList}
-              weekStart={weekStart}
-              onWeekChange={setWeekStart}
-              actions={{
-                onEdit: openForm,
-                onPrepare: (event) => setView({ kind: 'prepare', event }),
-                onDelete: (event) => {
-                  remove.reset();
-                  setDeleting(event);
-                },
-              }}
-            />
-          </div>
+          <WeekAgenda
+            childList={childList}
+            weekStart={weekStart}
+            onWeekChange={setWeekStart}
+            actions={{
+              onEdit: openForm,
+              onPrepare: (event) => {
+                backTo.current = rowButton(event, 'prepare');
+                setView({ kind: 'prepare', event });
+              },
+              onDelete: (event) => {
+                remove.reset();
+                setDeleting(event);
+              },
+            }}
+          />
         </>
       ) : null}
       {view.kind === 'form' ? (

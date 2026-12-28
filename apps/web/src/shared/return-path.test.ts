@@ -36,3 +36,15 @@ describe('safeReturnPath', () => {
     expect(safeReturnPath('/convite/../tarefas?a=1#b')).toBe('/tarefas?a=1#b');
   });
 });
+
+// Encoded separators are not decoded on navigation: the path stays in this application.
+describe('encoded separators', () => {
+  it.each(['/%2F%2Fevil.example', '/%5C%5Cevil.example', '/%2fevil.example', '/a/%2F..%2F..'])(
+    'keeps %s on the same origin',
+    (value) => {
+      const path = safeReturnPath(value) as string;
+      expect(new URL(path, 'https://app.example').origin).toBe('https://app.example');
+      expect(path.startsWith('//')).toBe(false);
+    },
+  );
+});

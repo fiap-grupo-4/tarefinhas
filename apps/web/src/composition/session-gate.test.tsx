@@ -2,8 +2,9 @@
 import { appError } from '@app/application';
 import { fail, ok } from '@app/domain';
 import { t } from '@app/i18n';
+import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   emptyBackend,
   expectNoAxeViolations,
@@ -253,5 +254,46 @@ describe('waiting confirmations in the menu', () => {
     await waitFor(() => expect(queue).toHaveBeenCalled());
     expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull();
     expect(screen.queryByText(new RegExp(t('parents.nav.waitingBadge')))).toBeNull();
+  });
+});
+
+describe('a session check that cannot answer', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+    vi.useRealTimers();
+  });
+
+  const form = (
+    <SessionGate>
+      <input aria-label={secret} />
+    </SessionGate>
+  );
+
+  async function typedIn() {
+    const view = renderApp(form, { path: '/familia' });
+    const field = (await screen.findByLabelText(secret)) as HTMLInputElement;
+    await view.user.type(field, 'half a form');
+    return { view, field };
+  }
+
+  it('is not paused while offline: the screen is put out of reach', async () => {
+    const { view, field } = await typedIn();
+    onlineManager.setOnline(false);
+    view.backend.auth.currentUser = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    act(() => void view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(field.closest('[hidden][inert]')).not.toBeNull();
+    expect(field.value).toBe('half a form');
+  });
+
+  it('gives up after a while', async () => {
+    const { view, field } = await typedIn();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    view.backend.auth.currentUser = () => new Promise<never>(() => {});
+    act(() => void view.queryClient.invalidateQueries({ queryKey: queryKeys.session }));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(field.closest('[hidden][inert]')).not.toBeNull();
+    expect(field.value).toBe('half a form');
   });
 });

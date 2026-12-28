@@ -12,11 +12,22 @@ import { useRouter } from 'next/navigation';
 import { useCallback } from 'react';
 import { errorMessage } from './errors';
 import { queryKeys } from './query-keys';
-import { unwrap } from './result';
+import { AppFailure, unwrap } from './result';
 import { useUseCases } from './services';
 import { useToast } from './toast';
 
 const SIGN_OUT = ['sign-out'];
+/** A check that takes longer than this counts as failed, and the screens are put out of reach. */
+const CHECK_LIMIT_MS = 10_000;
+
+function withinLimit<T>(check: Promise<T>) {
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<never>((_, reject) => {
+    const tooLong = { code: 'NETWORK_ERROR', message: 'The session check took too long' } as const;
+    timer = setTimeout(() => reject(new AppFailure(tooLong)), CHECK_LIMIT_MS);
+  });
+  return Promise.race([check, limit]).finally(() => clearTimeout(timer));
+}
 
 /** Who is signed in, and to which family: what screens and caches belong to. */
 export function sessionIdentity(session: CurrentSession | undefined) {
@@ -47,8 +58,12 @@ export function useSession() {
     queryKey: queryKeys.session,
     // Every focus of the window asks again: child mode or sign out may happen in another tab.
     staleTime: 0,
-    queryFn: async () => {
-      const session = await unwrap(useCases.account.getCurrentSession.execute());
+    // Paused while offline, the last answer would stay on screen without limit.
+    networkMode: 'always',
+    queryFn: async ({ signal }) => {
+      const session = await withinLimit(unwrap(useCases.account.getCurrentSession.execute()));
+      // A cancelled check still arrives: it is old news and must not empty what came after.
+      if (signal.aborted) return session;
       const previous = queryClient.getQueryData<CurrentSession>(queryKeys.session);
       // Another account or family in this tab must not see what the last one loaded.
       const owner = sessionIdentity(previous);

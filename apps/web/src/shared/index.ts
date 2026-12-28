@@ -1,8 +1,10 @@
+export { KeepOnFailure } from './keep-on-failure';
+export { useFieldErrors } from './use-field-errors';
 export { Brand, BrandMark } from './brand';
 export { errorMessage } from './errors';
 export { Form } from './form';
 export { ComingSoon, Page, StandalonePage } from './page';
-export { useAppMutation, useAppQuery } from './query';
+export { useAppMutation, useAppQuery, useSecretMutation } from './query';
 export { createQueryClient } from './query-client';
 export { queryKeys } from './query-keys';
 export { Failure, Loading, QueryState } from './query-state';

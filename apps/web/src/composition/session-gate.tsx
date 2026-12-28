@@ -5,6 +5,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { ChildDeviceScreen, ChildModeScreen } from '@/modules/account';
 import {
   Failure,
+  KeepOnFailure,
   Loading,
   sessionIdentity,
   sharedStyles,
@@ -36,24 +37,25 @@ export function SessionGate({ children }: { children: ReactNode }) {
     }
   }, [destination, router]);
 
-  const failure = session.isError ? (
-    <div className={sharedStyles.notice}>
-      <Failure cause={session.error} onRetry={session.refetch} />
-    </div>
-  ) : null;
   if (access?.kind === 'allow') {
-    // Kept mounted, out of reach, so that a passing failure loses no form and no one-time link.
     // The key starts the screens over for another account or family.
     return (
-      <>
-        {failure}
-        <div key={sessionIdentity(session.data)} hidden={session.isError} inert={session.isError}>
-          {children}
-        </div>
-      </>
+      <KeepOnFailure
+        key={sessionIdentity(session.data)}
+        failure={session.error}
+        onRetry={session.refetch}
+      >
+        {children}
+      </KeepOnFailure>
     );
   }
-  if (failure) return failure;
+  if (session.isError) {
+    return (
+      <div className={sharedStyles.notice}>
+        <Failure cause={session.error} onRetry={session.refetch} />
+      </div>
+    );
+  }
   if (access?.kind === 'child-mode') return <ChildModeScreen />;
   if (access?.kind === 'child-device') return <ChildDeviceScreen />;
   return <Loading />;

@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { createUseCases } from '@app/application/testing';
 import { createSampleFamily, InMemoryBackend } from '@app/application/testing';
 import { render } from '@testing-library/react';
@@ -69,3 +70,13 @@ export async function expectNoAxeViolations(container: Element) {
 }
 
 export { vi };
+
+/** Everything the commands of this tab were given: passwords and PINs must not be in it. */
+export function cached(queryClient: QueryClient) {
+  return JSON.stringify(
+    queryClient
+      .getMutationCache()
+      .getAll()
+      .map((mutation) => mutation.state.variables ?? null),
+  );
+}

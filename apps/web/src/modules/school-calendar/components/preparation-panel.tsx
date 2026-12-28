@@ -42,6 +42,10 @@ export function PreparationPanel({
   }));
   const { result } = preparation;
   const typeName = eventTypes[event.type].label;
+  const titles = existing.data;
+  const chosen: PreparationTask[] = steps.filter(
+    ({ title }) => titles && !titles.includes(title) && !left.includes(title),
+  );
 
   function toggle(title: string) {
     setLeft((current) =>
@@ -66,67 +70,61 @@ export function PreparationPanel({
         </div>
         <p className={sharedStyles.muted}>{t('parents.agenda.prepareHint')}</p>
         <QueryState query={existing}>
-          {(titles) => {
-            const chosen: PreparationTask[] = steps.filter(
-              ({ title }) => !titles.includes(title) && !left.includes(title),
-            );
-            return (
-              <>
-                <ul className={sharedStyles.list}>
-                  {steps.map(({ title, day }) => (
-                    <li key={title}>
-                      <ChoiceRow
-                        title={title}
-                        details={
-                          titles.includes(title)
-                            ? t('parents.agenda.alreadyCreated')
-                            : formatShortDay(day)
-                        }
-                        checked={titles.includes(title) || !left.includes(title)}
-                        disabled={preparation.pending || titles.includes(title)}
-                        onToggle={() => toggle(title)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-                {result && result.failed.length > 0 ? (
-                  <>
-                    {result.created.length > 0 ? (
-                      <Banner
-                        tone="success"
-                        message={t('parents.agenda.tasksCreated', {
-                          titles: result.created.join(', '),
-                        })}
-                      />
-                    ) : null}
+          {(titles) => (
+            <>
+              <ul className={sharedStyles.list}>
+                {steps.map(({ title, day }) => (
+                  <li key={title}>
+                    <ChoiceRow
+                      title={title}
+                      details={
+                        titles.includes(title)
+                          ? t('parents.agenda.alreadyCreated')
+                          : formatShortDay(day)
+                      }
+                      checked={titles.includes(title) || !left.includes(title)}
+                      disabled={preparation.pending || titles.includes(title)}
+                      onToggle={() => toggle(title)}
+                    />
+                  </li>
+                ))}
+              </ul>
+              {result && result.failed.length > 0 ? (
+                <>
+                  {result.created.length > 0 ? (
                     <Banner
-                      tone="danger"
-                      message={t('parents.agenda.tasksFailed', {
-                        titles: result.failed.join(', '),
+                      tone="success"
+                      message={t('parents.agenda.tasksCreated', {
+                        titles: result.created.join(', '),
                       })}
                     />
-                  </>
-                ) : null}
-                {preparation.failure ? (
-                  <Banner tone="danger" message={errorMessage(preparation.failure)} />
-                ) : null}
-                <div className={sharedStyles.actions}>
-                  <Button
-                    label={t('parents.agenda.createTasks', { count: chosen.length })}
-                    disabled={chosen.length === 0}
-                    loading={preparation.pending}
-                    onPress={() => preparation.create(chosen)}
+                  ) : null}
+                  <Banner
+                    tone="danger"
+                    message={t('parents.agenda.tasksFailed', {
+                      titles: result.failed.join(', '),
+                    })}
                   />
-                  <Button
-                    variant="secondary"
-                    label={t('parents.agenda.notNow')}
-                    onPress={() => onDone()}
-                  />
-                </div>
-              </>
-            );
-          }}
+                </>
+              ) : null}
+              {preparation.failure ? (
+                <Banner tone="danger" message={errorMessage(preparation.failure)} />
+              ) : null}
+            </>
+          )}
         </QueryState>
+        <div className={sharedStyles.actions}>
+          {titles ? (
+            <Button
+              label={t('parents.agenda.createTasks', { count: chosen.length })}
+              // Not while creating: what was just created leaves the count before the answer.
+              disabled={chosen.length === 0 && !preparation.pending}
+              loading={preparation.pending}
+              onPress={() => preparation.create(chosen)}
+            />
+          ) : null}
+          <Button variant="secondary" label={t('parents.agenda.notNow')} onPress={() => onDone()} />
+        </div>
       </div>
     </Surface>
   );

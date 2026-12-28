@@ -176,7 +176,7 @@ function Agenda({ childList }: { childList: Child[] }) {
         primaryAction={{
           label: t('parents.agenda.deleteConfirm'),
           variant: 'primary',
-          disabled: remove.isPending,
+          busy: remove.isPending,
           onPress: () => deleting && !remove.isPending && remove.mutate(deleting),
         }}
         secondaryAction={{

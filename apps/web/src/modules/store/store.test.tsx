@@ -317,3 +317,108 @@ describe('RewardsScreen, field errors', () => {
     expect(screen.queryByText(t('parents.rewards.costInvalid'))).toBeNull();
   });
 });
+
+/** A promise the test resolves when it wants the pending call to go on. */
+function gate() {
+  let open = () => {};
+  const closed = new Promise<void>((resolve) => (open = resolve));
+  return { closed, open: () => open() };
+}
+
+const failLater = (answer: Promise<void>) => async () => {
+  await answer;
+  return fail(appError('NETWORK_ERROR', 'offline'));
+};
+
+function expectRunningButFocused(pressed: HTMLElement) {
+  expect((pressed as HTMLButtonElement).disabled).toBe(false);
+  expect(pressed.getAttribute('aria-busy')).toBe('true');
+  expect(document.activeElement).toBe(pressed);
+}
+
+describe('RewardsScreen, slow actions that fail', () => {
+  it('keeps the focus on the button of the form', async () => {
+    const { backend } = guardianBackend();
+    const answer = gate();
+    const save = vi.fn(failLater(answer.closed));
+    backend.rewardRepository.save = save;
+    const view = renderApp(<RewardsScreen />, { backend });
+    await view.user.click(await screen.findByRole('button', { name: t('parents.rewards.new') }));
+    await view.user.type(
+      screen.getByRole('textbox', { name: t('parents.rewards.nameRequired') }),
+      'Piquenique',
+    );
+    await view.user.type(
+      screen.getByRole('textbox', { name: t('parents.rewards.costLabel') }),
+      '10',
+    );
+    const pressed = button(t('parents.rewards.save'));
+    pressed.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expectRunningButFocused(pressed));
+    await view.user.keyboard('{Enter}');
+    answer.open();
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(document.activeElement).toBe(pressed);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the focus inside the dialog, which still closes with Escape', async () => {
+    const { backend } = await withRedemption();
+    const answer = gate();
+    backend.redemptionGateway.cancel = failLater(answer.closed);
+    const view = renderApp(<RewardsScreen />, { backend });
+    const opener = await screen.findByRole('button', { name: cancelName });
+    await view.user.click(opener);
+    const confirm = button(t('parents.rewards.cancelConfirm'));
+    confirm.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expectRunningButFocused(confirm));
+    answer.open();
+    const dialog = screen.getByRole('dialog');
+    await within(dialog).findByRole('alert');
+    expect(document.activeElement).toBe(confirm);
+    await view.user.tab();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await view.user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('blocks the other buttons without taking them out of reach', async () => {
+    const { backend } = await withRedemption();
+    backend.redemptionGateway.deliver = failLater(gate().closed);
+    const view = renderApp(<RewardsScreen />, { backend });
+    const deliver = await screen.findByRole('button', { name: deliverName });
+    await view.user.click(deliver);
+    const other = button(cancelName) as HTMLButtonElement;
+    await waitFor(() => expect(other.getAttribute('aria-disabled')).toBe('true'));
+    expect(other.disabled).toBe(false);
+    expect(other.getAttribute('aria-busy')).toBeNull();
+    expect(deliver.getAttribute('aria-busy')).toBe('true');
+  });
+});
+
+describe('RewardsScreen, while the list is still being read again', () => {
+  function withStuckRefresh(view: ReturnType<typeof renderApp>) {
+    vi.spyOn(view.queryClient, 'invalidateQueries').mockImplementation(() => new Promise(() => {}));
+  }
+
+  it('says why a delivery failed', async () => {
+    const { backend } = await withRedemption();
+    backend.redemptionGateway.deliver = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const view = renderApp(<RewardsScreen />, { backend });
+    withStuckRefresh(view);
+    await view.user.click(await screen.findByRole('button', { name: deliverName }));
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+  });
+
+  it('says it was delivered and takes the request out, so it cannot be sent again', async () => {
+    const { backend } = await withRedemption();
+    const view = renderApp(<RewardsScreen />, { backend });
+    withStuckRefresh(view);
+    await view.user.click(await screen.findByRole('button', { name: deliverName }));
+    expect(await screen.findByText(t('parents.rewards.delivered', what))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: deliverName })).toBeNull();
+  });
+});

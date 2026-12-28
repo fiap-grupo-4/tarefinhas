@@ -74,7 +74,7 @@ export function RedemptionSection() {
           <DeliveryList
             redemptions={simple ? list.slice(0, 1) : list}
             iconOf={iconOf}
-            pending={resolution.pending}
+            running={resolution.running}
             onDeliver={(redemption) => resolution.resolve({ action: 'deliver', redemption })}
             onCancel={
               simple
@@ -100,7 +100,7 @@ export function RedemptionSection() {
         primaryAction={{
           label: t('parents.rewards.cancelConfirm'),
           variant: 'primary',
-          disabled: resolution.pending,
+          busy: resolution.running !== undefined,
           onPress: () =>
             cancelling && resolution.resolve({ action: 'cancel', redemption: cancelling }),
         }}

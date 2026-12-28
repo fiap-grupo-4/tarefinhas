@@ -2,7 +2,7 @@
 import { appError } from '@app/application';
 import { addDays, defaultFamilyTimezone, fail, localDateIn, startOfWeek } from '@app/domain';
 import { t } from '@app/i18n';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
@@ -368,7 +368,11 @@ describe('AgendaScreen, import while things go wrong or take long', () => {
     await chooseFile(view, calendarOf(dated('Entra')));
     await view.user.click(await findButton(importCount(1)));
     await waitFor(async () => expect(isDisabled(await box('Entra'))).toBe(true));
-    expect(isDisabled(button(t('common.actions.cancel')))).toBe(true);
+    // The way out stays within reach of the keyboard, and does nothing until the saving ends.
+    const cancel = button(t('common.actions.cancel'));
+    expect(cancel.getAttribute('aria-disabled')).toBe('true');
+    await view.user.click(cancel);
+    expect(screen.getByRole('checkbox', { name: 'Entra' })).toBeTruthy();
     expect(isDisabled(radio('Theo'))).toBe(true);
     saving.open();
     await waitFor(() => expect(events(view)).toHaveLength(1));
@@ -650,5 +654,41 @@ describe('AgendaScreen, field errors', () => {
     expect(screen.getByText(t('parents.agenda.dateInvalid'))).toBeTruthy();
     await fillDate(view, today());
     expect(screen.queryByText(t('parents.agenda.dateInvalid'))).toBeNull();
+  });
+});
+
+describe('AgendaScreen, import pressed twice', () => {
+  it('creates each event once when pressed again before the screen redraws', async () => {
+    const view = renderAgenda();
+    await chooseFile(view, calendarOf(dated('Feira'), dated('Passeio')));
+    const pressed = await findButton(importCount(2));
+    act(() => {
+      pressed.click();
+      pressed.click();
+    });
+    await waitFor(() => expect(screen.queryByRole('checkbox')).toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(
+      events(view)
+        .map(({ title }) => title)
+        .sort(),
+    ).toEqual(['Feira', 'Passeio']);
+  });
+});
+
+describe('AgendaScreen, preparation when the tasks do not load', () => {
+  it('still offers to leave it for later', async () => {
+    const { backend } = seedEvent('Prova de artes');
+    const [event] = [...backend.schoolEvents.values()];
+    backend.schoolEvents.set(event!.id, { ...event!, type: 'EXAM' });
+    backend.taskRepository.list = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const view = renderApp(<AgendaScreen />, { backend });
+    await view.user.click(
+      await findButton(t('parents.agenda.prepareNamed', { name: 'Prova de artes' })),
+    );
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    await view.user.click(button(t('parents.agenda.notNow')));
+    expect(await screen.findByText('Prova de artes')).toBeTruthy();
+    expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull();
   });
 });

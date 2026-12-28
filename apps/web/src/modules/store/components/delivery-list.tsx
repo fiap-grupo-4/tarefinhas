@@ -19,13 +19,14 @@ const requestedAt = new Intl.DateTimeFormat('pt-BR', {
 export function DeliveryList({
   redemptions,
   iconOf,
-  pending,
+  running,
   onDeliver,
   onCancel,
 }: {
   redemptions: RedemptionSummary[];
   iconOf: (rewardId: string) => string;
-  pending: boolean;
+  /** The command on its way, if any: it is shown running and the other buttons wait. */
+  running: { action: 'deliver' | 'cancel'; redemption: RedemptionSummary } | undefined;
   onDeliver: (redemption: RedemptionSummary) => void;
   /** Left out in simple mode, which keeps one action per screen. */
   onCancel?: ((redemption: RedemptionSummary) => void) | undefined;
@@ -34,6 +35,7 @@ export function DeliveryList({
     <ul className={sharedStyles.list}>
       {redemptions.map((redemption) => {
         const names = { what: redemption.title, kid: redemption.childNickname };
+        const delivering = running?.action === 'deliver' && running.redemption.id === redemption.id;
         return (
           <li key={redemption.id}>
             <Surface padding={4}>
@@ -64,7 +66,7 @@ export function DeliveryList({
                       variant="secondary"
                       label={t('parents.rewards.cancel')}
                       accessibilityLabel={t('parents.rewards.cancelNamed', names)}
-                      disabled={pending}
+                      blocked={running !== undefined}
                       onPress={() => onCancel(redemption)}
                     />
                   ) : null}
@@ -72,7 +74,8 @@ export function DeliveryList({
                     iconName="check"
                     label={t('parents.rewards.deliver')}
                     accessibilityLabel={t('parents.rewards.deliverNamed', names)}
-                    disabled={pending}
+                    loading={delivering}
+                    blocked={running !== undefined && !delivering}
                     onPress={() => onDeliver(redemption)}
                   />
                 </div>

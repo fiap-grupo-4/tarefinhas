@@ -130,14 +130,15 @@ export function ImportPreview({
         <div className={sharedStyles.actions}>
           <Button
             label={t('parents.agenda.importSelected', { count: chosen.length })}
-            disabled={chosen.length === 0}
+            // Not while importing: what was just saved leaves the count before the answer.
+            disabled={chosen.length === 0 && !imports.pending}
             loading={imports.pending}
             onPress={() => imports.run(childId, chosen)}
           />
           <Button
             variant="secondary"
             label={t('common.actions.cancel')}
-            disabled={imports.pending}
+            blocked={imports.pending}
             onPress={onCancel}
           />
         </div>

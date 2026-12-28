@@ -5,11 +5,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { queryKeys, useAppMutation, useAppQuery, useUseCases } from '@/shared';
 
+const redemptionsKey = [...queryKeys.rewards, 'redemptions'];
+
 export function usePendingRedemptions() {
   const useCases = useUseCases();
-  return useAppQuery([...queryKeys.rewards, 'redemptions'], () =>
-    useCases.store.listPendingRedemptions.execute(),
-  );
+  return useAppQuery(redemptionsKey, () => useCases.store.listPendingRedemptions.execute());
 }
 
 type Resolution = { action: 'deliver' | 'cancel'; redemption: RedemptionSummary };
@@ -26,8 +26,14 @@ export function useResolveRedemption(
       const command =
         action === 'deliver' ? useCases.store.deliverRedemption : useCases.store.cancelRedemption;
       const result = await command.execute({ redemptionId: redemption.id });
-      // A refusal can mean someone else resolved it, so the list is read again either way.
-      await queryClient.invalidateQueries({ queryKey: queryKeys.rewards });
+      // What was resolved leaves the list now, so that it cannot be sent again. A refusal can mean
+      // someone else resolved it, so the list is read again either way, without holding the answer.
+      if (result.success) {
+        queryClient.setQueryData<RedemptionSummary[]>(redemptionsKey, (list) =>
+          list?.filter(({ id }) => id !== redemption.id),
+        );
+      }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.rewards });
       void queryClient.invalidateQueries({ queryKey: queryKeys.panel });
       return result;
     },
@@ -43,7 +49,7 @@ export function useResolveRedemption(
   return {
     resolve,
     reset: mutation.reset,
-    pending: mutation.isPending,
+    running: mutation.isPending ? mutation.variables : undefined,
     failure: mutation.error,
     failedId: mutation.error ? mutation.variables?.redemption.id : undefined,
   };

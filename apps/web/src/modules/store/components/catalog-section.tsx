@@ -91,7 +91,7 @@ export function CatalogSection() {
         primaryAction={{
           label: t('parents.rewards.archive'),
           variant: 'primary',
-          disabled: archive.isPending,
+          busy: archive.isPending,
           onPress: () => archiving && !archive.isPending && archive.mutate(archiving.id),
         }}
         secondaryAction={{

@@ -4,7 +4,7 @@ import type { Child, SchoolEvent } from '@app/domain';
 import { t } from '@app/i18n';
 import { Banner, Button, Heading, SegmentedControl } from '@app/ui-web';
 import { useState } from 'react';
-import { QueryState, sharedStyles } from '@/shared';
+import { errorMessage, QueryState, sharedStyles } from '@/shared';
 import { eventTypeOf } from '../agenda-rules';
 import { formatShortDay } from '../dates';
 import { eventTypes } from '../event-types';
@@ -125,6 +125,9 @@ export function ImportPreview({
               titles: result.failed.map((event) => event.title).join(', '),
             })}
           />
+        ) : null}
+        {imports.failure ? (
+          <Banner tone="danger" message={errorMessage(imports.failure)} />
         ) : null}
         <div className={sharedStyles.actions}>
           <Button

@@ -3,8 +3,9 @@ import { appError } from '@app/application';
 import { createUseCases } from '@app/application/testing';
 import { fail } from '@app/domain';
 import { t } from '@app/i18n';
+import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { RewardsScreen } from '.';
 
@@ -200,5 +201,25 @@ describe('RewardsScreen, experiences', () => {
     await screen.findByRole('button', { name: deliverName });
     await view.user.click(button(t('parents.rewards.new')));
     await expectNoAxeViolations(view.container);
+  });
+});
+
+describe('RewardsScreen, offline', () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  it('refuses to deliver or cancel at once, leaving the request as it was', async () => {
+    const { backend, redemptionId } = await withRedemption();
+    const view = renderApp(<RewardsScreen />, { backend });
+    await view.user.click(await screen.findByRole('button', { name: cancelName }));
+    onlineManager.setOnline(false);
+    await view.user.click(button(t('parents.rewards.cancelConfirm')));
+    const dialog = screen.getByRole('dialog');
+    expect((await within(dialog).findByRole('alert')).textContent).toContain(
+      t('errors.NETWORK_ERROR'),
+    );
+    await view.user.click(button(t('parents.rewards.cancelKeep')));
+    await view.user.click(button(deliverName));
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(backend.redemptions.get(redemptionId)?.status).toBe('REQUESTED');
   });
 });

@@ -63,5 +63,5 @@ export function useImportEvents(onSettled: (result: ImportResult, events: IcsEve
     mutation.mutate({ childId, events }, { onSettled: () => (running.current = false) });
   }
 
-  return { run, pending: mutation.isPending, result: mutation.data };
+  return { run, pending: mutation.isPending, result: mutation.data, failure: mutation.error };
 }

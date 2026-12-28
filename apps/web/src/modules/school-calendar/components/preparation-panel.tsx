@@ -3,7 +3,7 @@
 import type { SchoolEvent } from '@app/domain';
 import { t, type MessageKey } from '@app/i18n';
 import { Banner, Button, Heading, Surface } from '@app/ui-web';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { errorMessage, QueryState, sharedStyles } from '@/shared';
 import { preparationSteps } from '../agenda-rules';
 import { familyToday, formatShortDay } from '../dates';
@@ -26,6 +26,11 @@ export function PreparationPanel({
 }) {
   const existing = useExistingPreparation(event.id);
   const [left, setLeft] = useState<string[]>([]);
+  const question = useRef<HTMLDivElement>(null);
+  // The panel replaces what had the focus, so it takes it over.
+  useEffect(() => {
+    question.current?.focus();
+  }, []);
   const preparation = useCreatePreparation(event, ({ created, failed }) => {
     if (failed.length === 0) {
       onDone(t('parents.agenda.tasksCreated', { titles: created.join(', ') }));
@@ -54,9 +59,11 @@ export function PreparationPanel({
             date: formatShortDay(event.day),
           })}
         </p>
-        <Heading level={2}>
-          {t('parents.agenda.prepareTitle', { type: typeName.toLowerCase() })}
-        </Heading>
+        <div ref={question} tabIndex={-1}>
+          <Heading level={2}>
+            {t('parents.agenda.prepareTitle', { type: typeName.toLowerCase() })}
+          </Heading>
+        </div>
         <p className={sharedStyles.muted}>{t('parents.agenda.prepareHint')}</p>
         <QueryState query={existing}>
           {(titles) => {

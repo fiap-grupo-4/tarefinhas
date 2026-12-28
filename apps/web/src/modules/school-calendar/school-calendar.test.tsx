@@ -3,7 +3,8 @@ import { appError } from '@app/application';
 import { addDays, defaultFamilyTimezone, fail, localDateIn } from '@app/domain';
 import { t } from '@app/i18n';
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { AgendaScreen } from '.';
 
@@ -497,5 +498,54 @@ describe('AgendaScreen, simple mode away from the current week', () => {
     await view.user.click(button(t('parents.agenda.backToThisWeek')));
     expect(await screen.findByText(t('parents.agenda.emptyWeek'))).toBeTruthy();
     expect(screen.queryByText(/^Semana de /)).toBeNull();
+  });
+});
+
+describe('AgendaScreen, keyboard and screen readers', () => {
+  const exam = () => {
+    const sample = seedEvent('Prova de artes');
+    const event = sample.backend.schoolEvents.get(sample.eventId)!;
+    sample.backend.schoolEvents.set(sample.eventId, { ...event, type: 'EXAM' });
+    return sample;
+  };
+  const prepare = () => t('parents.agenda.prepareNamed', { name: 'Prova de artes' });
+  const question = () => t('parents.agenda.prepareTitle', { type: 'prova' });
+
+  it('names the preparation button after its text and moves the focus into the panel', async () => {
+    const view = renderApp(<AgendaScreen />, { backend: exam().backend });
+    const open = await findButton(prepare());
+    await expectNoAxeViolations(view.container);
+    open.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(document.activeElement?.textContent).toBe(question()));
+    await expectNoAxeViolations(view.container);
+  });
+});
+
+describe('AgendaScreen, offline', () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  it('refuses a new event at once and keeps what was typed', async () => {
+    const view = renderAgenda();
+    await view.user.click(await findButton(t('parents.agenda.new')));
+    await view.user.type(titleField(), 'Festa');
+    await fillDate(view, today());
+    onlineManager.setOnline(false);
+    await view.user.click(button(t('parents.agenda.save')));
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect((titleField() as HTMLInputElement).value).toBe('Festa');
+    expect(events(view)).toHaveLength(0);
+  });
+
+  it('says why an import did not go and keeps the choices', async () => {
+    const view = renderAgenda();
+    await chooseFile(view, calendarOf(dated('Entra'), dated('Fica de fora')));
+    await view.user.click(await box('Fica de fora'));
+    onlineManager.setOnline(false);
+    await view.user.click(button(importCount(1)));
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    expect(await isChecked('Fica de fora')).toBe(false);
+    expect(await isChecked('Entra')).toBe(true);
+    expect(events(view)).toHaveLength(0);
   });
 });

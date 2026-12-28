@@ -486,7 +486,7 @@
     "noChildrenLink": "Ir para Crianças",
     "savedLine": "{{type}} de {{kid}} salva para {{date}}.",
     "prepare": "Preparar",
-    "prepareNamed": "Criar tarefas de preparação para {{name}}",
+    "prepareNamed": "Preparar: criar tarefas para {{name}}",
     "steps": {
       "review": "Revisar a matéria",
       "practice": "Fazer exercícios de treino",

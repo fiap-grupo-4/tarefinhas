@@ -29,6 +29,13 @@ function guardian(userId: string): CurrentSession {
   };
 }
 
+function withoutFamily(userId: string): CurrentSession {
+  return {
+    status: 'NO_FAMILY',
+    user: { id: userId, email: `${userId}@exemplo.test`, isAnonymous: false },
+  };
+}
+
 function renderWith(session: CurrentSession) {
   const queryClient = new QueryClient();
   queryClient.setQueryData(queryKeys.session, session);
@@ -77,6 +84,36 @@ describe('toasts across a change of person', () => {
 
   it('keeps the toasts of a sign-in that follows a signed-out state', async () => {
     const queryClient = renderWith({ status: 'SIGNED_OUT' });
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar' }));
+
+    act(() => queryClient.setQueryData(queryKeys.session, guardian('ana')));
+
+    expect(screen.getByText('Visível')).toBeTruthy();
+  });
+
+  it('ends with the sign-out, before the next session check has answered', async () => {
+    const queryClient = renderWith(guardian('ana'));
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar' }));
+
+    // What the sign-out does: the session is forgotten and asked again, and no answer comes.
+    act(() => void queryClient.resetQueries({ queryKey: queryKeys.session }));
+    act(() => showFirstRender?.('Atrasada'));
+
+    expect(screen.queryByText('Visível')).toBeNull();
+    expect(screen.queryByText('Atrasada')).toBeNull();
+  });
+
+  it('drops the toasts when the family of the same person is gone', async () => {
+    const queryClient = renderWith(guardian('ana'));
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar' }));
+
+    act(() => queryClient.setQueryData(queryKeys.session, withoutFamily('ana')));
+
+    expect(screen.queryByText('Visível')).toBeNull();
+  });
+
+  it('keeps the toasts when the person joins a family', async () => {
+    const queryClient = renderWith(withoutFamily('ana'));
     fireEvent.click(screen.getByRole('button', { name: 'Mostrar' }));
 
     act(() => queryClient.setQueryData(queryKeys.session, guardian('ana')));

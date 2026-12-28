@@ -73,6 +73,21 @@ describe('CreateTask, UpdateTask and ArchiveTask', () => {
     expect(backend.tasks.get(draftId)?.task.title).toBe('Ler');
   });
 
+  it('does not save a task whose command was cancelled before it was sent', async () => {
+    const { useCases, familyId, children, backend } = setup();
+    const before = backend.tasks.size;
+
+    const result = await useCases.tasks.createTask.execute({
+      familyId,
+      task: taskInput({ title: 'Ler' }),
+      childIds: [children.lia],
+      signal: { aborted: true },
+    });
+
+    expect(result).toMatchObject({ success: false, error: { code: 'CANCELLED' } });
+    expect(backend.tasks.size).toBe(before);
+  });
+
   it('updates future pending occurrences but keeps started ones', async () => {
     const { useCases, tasks, children, backend } = setup();
     const taskId = tasks.brushTeeth;

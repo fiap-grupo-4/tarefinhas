@@ -69,8 +69,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return queryClient.getQueryCache().subscribe((event) => {
       if (event.type !== 'updated' || event.query.queryKey[0] !== queryKeys.session[0]) return;
       const data = event.query.state.data as CurrentSession | undefined;
-      // A session that was reset has nothing new to compare: the next check answers.
-      if (data === undefined) return;
+      // Only a sign-out empties the session. It ends here, not when the next check answers: that one
+      // may be slow or fail. While a check runs or fails, the last answer stays, so nothing ends.
       const next = ownerOf(data);
       const ended = ownerEnded(previous, next);
       previous = next;

@@ -7,6 +7,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { useSignOut } from '@/shared';
 import { queryKeys } from '@/shared/query-keys';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { EditTaskScreen, NewTaskScreen, TasksScreen } from '.';
@@ -37,6 +38,18 @@ function EditHost({ taskId }: { taskId: string }) {
       {shown ? <EditPage taskId={taskId} /> : null}
       <button type="button" onClick={() => setShown(false)}>
         Sair da tela
+      </button>
+    </>
+  );
+}
+
+function EditPageWithSignOut({ taskId }: { taskId: string }) {
+  const signOut = useSignOut();
+  return (
+    <>
+      <EditPage taskId={taskId} />
+      <button type="button" onClick={signOut}>
+        Sair da conta
       </button>
     </>
   );
@@ -1379,6 +1392,36 @@ describe('retries and stored versions', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it('sends and says nothing after a sign-out whose next session check never answers', async () => {
+    const { backend, tasks } = guardianBackend();
+    const stored = backend.taskRepository.get.bind(backend.taskRepository);
+    const view = renderApp(<EditPageWithSignOut taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    await view.user.clear(await nameField());
+    await view.user.type(await nameField(), 'Segredo da família');
+    const save = vi.spyOn(backend.taskRepository, 'save');
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(backend.taskRepository, 'get').mockImplementationOnce(async (id) => {
+      await held;
+      return stored(id);
+    });
+    await view.user.click(await saveButton());
+
+    vi.spyOn(backend.auth, 'currentUser').mockImplementation(() => new Promise(() => {}));
+    await view.user.click(button('Sair da conta'));
+    await waitFor(() => expect(view.router.url.pathname).toBe('/entrar'));
+    release();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(save).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain('Segredo da família');
+  });
+
   it('says nothing of a save that answers after the session ended', async () => {
     const { backend, tasks } = guardianBackend();
     let release: () => void = () => {};
@@ -1522,6 +1565,29 @@ describe('retries and stored versions', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(router.url.pathname).toBe('/tarefas/nova');
+  });
+
+  it('does not sync the saved task when the session ended while it was being read', async () => {
+    const { user, backend, queryClient } = await lostCreateDraft();
+    await user.click(await saveButton());
+    await screen.findByText(t('parents.tasks.createConflictHint'));
+    const stored = backend.taskRepository.get.bind(backend.taskRepository);
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sync = vi.spyOn(backend.commands, 'syncTaskOccurrences');
+    vi.spyOn(backend.taskRepository, 'get').mockImplementationOnce(async (id) => {
+      await held;
+      return stored(id);
+    });
+
+    await user.click(screen.getByRole('button', { name: t('parents.tasks.openSaved') }));
+    act(() => queryClient.setQueryData(queryKeys.session, { status: 'SIGNED_OUT' }));
+    release();
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(sync).not.toHaveBeenCalled();
   });
 
   it('does not sync the saved task when the guardian left while it was being read', async () => {

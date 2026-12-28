@@ -2,6 +2,13 @@ import type { ButtonProps } from '@app/ui-contracts';
 import { Icon } from '../../base/icon/icon';
 import styles from './button.module.scss';
 
+type WithoutPress<T> = T extends unknown ? Omit<T, 'onPress'> : never;
+
+/** On the web a button may instead submit the form around it, so that Enter works there. */
+export type WebButtonProps =
+  | (ButtonProps & { submit?: false })
+  | (WithoutPress<ButtonProps> & { submit: true; onPress?: never });
+
 export function Button({
   label,
   accessibilityLabel,
@@ -13,10 +20,11 @@ export function Button({
   loading = false,
   disabled = false,
   testID,
-}: ButtonProps) {
+  submit = false,
+}: WebButtonProps) {
   return (
     <button
-      type="button"
+      type={submit ? 'submit' : 'button'}
       className={`${styles.button} ${styles[variant]} ${styles[size]}`}
       onClick={onPress}
       disabled={disabled || loading}

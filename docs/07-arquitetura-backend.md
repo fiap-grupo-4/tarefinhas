@@ -68,6 +68,12 @@ No `guardian`, a edição é limitada à própria linha e às colunas `display_n
 
 A criação de grupo de escolha usa a função `create_choice_group`, que grava o grupo e associa as 2 ou 3 tarefas numa única transação, com os privilégios de quem chama (o RLS decide). Tarefa de outra família, arquivada ou já agrupada cancela tudo.
 
+A tarefa é salva junto com etapas e atribuições pela função `save_task`, numa única transação e com os privilégios de quem chama. Um gatilho em `task` impede que categoria, grupo de escolha ou evento escolar apontem para outra família (chaves estrangeiras não passam pelo RLS).
+
+Os adaptadores de `packages/infrastructure` devolvem `AppResult`: erro de leitura ou gravação chega à interface, e gravação que não alcança nenhuma linha (RLS) falha com `NOT_FOUND`.
+
+Recuperação de senha: o link do e-mail volta para o `redirectTo` com os tokens no fragmento da URL (fluxo `implicit`). O app entrega a URL ao caso de uso `openRecoverySession`, limpa o endereço e chama `updatePassword`. O `redirectTo` precisa estar em `additional_redirect_urls` (`supabase/config.jsonc` e painel de produção).
+
 Tabelas das duas últimas linhas só recebem escrita da API, que usa a chave de serviço. Mudança de estado da ocorrência (`status`) também é exclusiva da API.
 
 Toda migration que cria tabela deve ativar RLS e incluir teste com duas famílias, verificando que uma não enxerga a outra. A suíte pgTAP em `supabase/tests/database/` roda no job `database` do CI em cada PR e push na `main` (Supabase local + `supabase db reset` + `supabase test db`), e o mesmo job verifica que `database.types.ts`, o `db-schema.ts` da API e o cliente OpenAPI estão atualizados. O seed de demonstração (`supabase/seed.sql`) cria a família demo com login `ana@demo.dev` / `demo1234`.

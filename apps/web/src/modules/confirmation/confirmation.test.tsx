@@ -31,6 +31,18 @@ function familyWithSubmissions(): SampleFamily & { liaId: string; theoId: string
 const rowOf = (title: string) => screen.getByText(title).closest('li') as HTMLElement;
 
 describe('confirmation queue', () => {
+  it('says one point in the singular when the task is worth one', async () => {
+    const { backend, tasks, children } = guardianBackend();
+    submit(backend, tasks.homework, children.lia, { pointsSnapshot: 1 });
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    expect(await screen.findByText('Lição de casa aprovada. Lia ganhou 1 ponto.')).toBeTruthy();
+  });
+
   it('approves one item with one press and credits its points', async () => {
     const { backend, children } = familyWithSubmissions();
     const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
@@ -161,6 +173,22 @@ describe('confirmation queue', () => {
       t('parents.queue.approvedAfterReturned', { task: 'Lição de casa' }),
     );
     expect(document.activeElement).toBe(notice);
+  });
+
+  it('moves the focus to the notice again when a second return is sent', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const returnAndAnnounce = async (task: string, kid: string, name: string) => {
+      await view.user.click(
+        await screen.findByRole('button', { name: t('parents.queue.returnItem', { task, kid }) }),
+      );
+      await view.user.type(screen.getByLabelText(t('parents.queue.returnLabel')), 'Tente de novo');
+      await view.user.click(screen.getByRole('button', { name: t('parents.queue.returnSend') }));
+      const notice = await screen.findByText(t('parents.queue.returnedToast', { name }));
+      expect(document.activeElement).toBe(notice);
+    };
+    await returnAndAnnounce('Lição de casa', 'Lia', 'Lia');
+    await returnAndAnnounce('Desenhar', 'Theo', 'Theo');
   });
 
   it('refuses a return longer than the limit beside the field', async () => {

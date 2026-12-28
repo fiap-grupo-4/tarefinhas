@@ -296,12 +296,12 @@ function singleNoticeFor(
   if (summary.alreadyHandled.length === 1)
     return { text: t('parents.queue.alreadyHandled'), warning: false };
   if (summary.approved.length === 1 && item) {
+    const toast = { task: item.title, name: item.childNickname };
     return {
-      text: t('parents.queue.approvedToast', {
-        task: item.title,
-        name: item.childNickname,
-        points: item.points,
-      }),
+      text:
+        item.points === 1
+          ? t('parents.queue.approvedToastOne', toast)
+          : t('parents.queue.approvedToast', { ...toast, points: item.points }),
       warning: false,
     };
   }

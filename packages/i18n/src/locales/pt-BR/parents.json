@@ -228,6 +228,7 @@
     "returnedAfterApproved": "{{task}} já tinha sido aprovada por outro responsável; a mensagem não foi enviada.",
     "returnedAfterDecided": "{{task}} já tinha outra decisão; a mensagem não foi enviada.",
     "approvedAfterReturned": "{{task}} já tinha sido devolvida; ela não foi aprovada.",
+    "approvedToastOne": "{{task}} aprovada. {{name}} ganhou 1 ponto.",
     "approvedToast": "{{task}} aprovada. {{name}} ganhou {{points}} pontos.",
     "returnedToast": "Devolução enviada para {{name}} com a sua orientação.",
     "evidenceUnavailable": "A foto existe, mas não deu para abrir agora.",

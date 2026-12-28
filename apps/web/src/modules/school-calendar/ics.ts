@@ -134,10 +134,7 @@ function isRealDay(day: string) {
 const DATE_VALUE = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})\d{2}(Z?))?$/;
 
 /** The day and time of a DTSTART or DTEND in the calendar of the family. */
-function readMoment(
-  { value, params }: Property,
-  familyZone: string,
-): Moment | 'DATE' | 'TIMEZONE' {
+function readMoment({ value, params }: Property, familyZone: string): Moment | 'DATE' | 'TIMEZONE' {
   const match = DATE_VALUE.exec(value.trim());
   if (!match) return 'DATE';
   const [, year, month, date, hour, minute, utc] = match;

@@ -22,7 +22,11 @@ describe('parseIcs', () => {
 
   it('unfolds lines and unescapes text, with LF line ends and no UID', () => {
     const text = calendar(
-      ...event('DTSTART:20261223', 'SUMMARY:Feira de ciências\\, artes\\; e ma', ' temática\\nsala'),
+      ...event(
+        'DTSTART:20261223',
+        'SUMMARY:Feira de ciências\\, artes\\; e ma',
+        ' temática\\nsala',
+      ),
     ).replaceAll('\r\n', '\n');
     expect(parsed(text).events[0]?.title).toBe('Feira de ciências, artes; e matemática sala');
   });

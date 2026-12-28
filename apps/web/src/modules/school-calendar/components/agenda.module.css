@@ -1,0 +1,51 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.field label {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Mirrors the text controls of ui-web. */
+.input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding: 0.6em 0.8em;
+  border: var(--border-width) solid var(--color-border-default);
+  border-radius: var(--radius-field);
+  background: var(--color-surface-page);
+  color: var(--color-text-default);
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--color-feedback-danger);
+}
+
+.input:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-feedback-danger);
+}
+
+.day h2::first-letter {
+  text-transform: uppercase;
+}
+
+.week {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  text-align: center;
+}

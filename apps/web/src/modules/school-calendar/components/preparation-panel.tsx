@@ -1,0 +1,125 @@
+'use client';
+
+import type { SchoolEvent } from '@app/domain';
+import { t, type MessageKey } from '@app/i18n';
+import { Banner, Button, Checkbox, Heading, Surface } from '@app/ui-web';
+import { useState } from 'react';
+import { errorMessage, QueryState, sharedStyles } from '@/shared';
+import { preparationSteps } from '../agenda-rules';
+import { familyToday, formatShortDay } from '../dates';
+import { eventTypeLabels } from '../event-types';
+import {
+  useCreatePreparation,
+  useExistingPreparation,
+  type PreparationTask,
+} from '../view-models/use-preparation';
+
+export function PreparationPanel({
+  event,
+  childName,
+  onDone,
+}: {
+  event: SchoolEvent;
+  childName: string;
+  onDone: (message?: string) => void;
+}) {
+  const existing = useExistingPreparation(event.id);
+  const [left, setLeft] = useState<string[]>([]);
+  const preparation = useCreatePreparation(event, ({ created, failed }) => {
+    if (failed.length === 0) {
+      onDone(t('parents.agenda.tasksCreated', { titles: created.join(', ') }));
+    }
+  });
+  const steps = preparationSteps(event, familyToday()).map(({ id, day }) => ({
+    day,
+    title: t(`parents.agenda.steps.${id}` as MessageKey),
+  }));
+  const { result } = preparation;
+  const typeName = eventTypeLabels[event.type];
+
+  function toggle(title: string) {
+    setLeft((current) =>
+      current.includes(title) ? current.filter((other) => other !== title) : [...current, title],
+    );
+  }
+
+  return (
+    <Surface padding={5}>
+      <div className={sharedStyles.stack}>
+        <p className={sharedStyles.text}>
+          {t('parents.agenda.savedLine', {
+            type: typeName,
+            kid: childName,
+            date: formatShortDay(event.day),
+          })}
+        </p>
+        <Heading level={2}>
+          {t('parents.agenda.prepareTitle', { type: typeName.toLowerCase() })}
+        </Heading>
+        <p className={sharedStyles.muted}>{t('parents.agenda.prepareHint')}</p>
+        <QueryState query={existing}>
+          {(titles) => {
+            const chosen: PreparationTask[] = steps.filter(
+              ({ title }) => !titles.includes(title) && !left.includes(title),
+            );
+            return (
+              <>
+                <ul className={sharedStyles.list}>
+                  {steps.map(({ title, day }) => (
+                    <li key={title}>
+                      <Checkbox
+                        label={title}
+                        helperText={
+                          titles.includes(title)
+                            ? t('parents.agenda.alreadyCreated')
+                            : formatShortDay(day)
+                        }
+                        checked={titles.includes(title) || !left.includes(title)}
+                        disabled={titles.includes(title)}
+                        onCheckedChange={() => toggle(title)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+                {result && result.failed.length > 0 ? (
+                  <>
+                    {result.created.length > 0 ? (
+                      <Banner
+                        tone="success"
+                        message={t('parents.agenda.tasksCreated', {
+                          titles: result.created.join(', '),
+                        })}
+                      />
+                    ) : null}
+                    <Banner
+                      tone="danger"
+                      message={t('parents.agenda.tasksFailed', {
+                        titles: result.failed.join(', '),
+                      })}
+                    />
+                  </>
+                ) : null}
+                {preparation.failure ? (
+                  <Banner tone="danger" message={errorMessage(preparation.failure)} />
+                ) : null}
+                <div className={sharedStyles.actions}>
+                  <Button
+                    label={t('parents.agenda.createTasks', { count: chosen.length })}
+                    disabled={chosen.length === 0}
+                    loading={preparation.pending}
+                    onPress={() => preparation.create(chosen)}
+                  />
+                  <Button
+                    variant="secondary"
+                    label={t('parents.agenda.notNow')}
+                    onPress={() => onDone()}
+                  />
+                </div>
+              </>
+            );
+          }}
+        </QueryState>
+      </div>
+    </Surface>
+  );
+}

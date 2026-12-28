@@ -433,7 +433,7 @@ describe('a failure of an item that left the list', () => {
     });
     vi.spyOn(sample.backend.help, 'answer').mockImplementationOnce(async () => {
       await gate;
-      return failed();
+      return fail(appError('NETWORK_ERROR', 'Offline'));
     });
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
     const resolved = await screen.findByRole('button', { name: t('parents.help.resolved') });

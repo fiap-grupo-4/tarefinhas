@@ -102,7 +102,12 @@ export function QueueScreen() {
       },
       onError: (cause) => {
         if (refs.length === 1) {
-          const refusal = refusalNotice('approve', failureCode(cause), items, refs[0]!.occurrenceId);
+          const refusal = refusalNotice(
+            'approve',
+            failureCode(cause),
+            items,
+            refs[0]!.occurrenceId,
+          );
           if (refusal) {
             setNotice(refusal);
             return;

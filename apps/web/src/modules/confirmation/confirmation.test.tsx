@@ -360,7 +360,9 @@ describe('confirmation queue', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(reads).toBe(1);
     await view.user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: t('common.actions.tryAgain') }),
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: t('common.actions.tryAgain'),
+      }),
     );
     await waitFor(() => expect(reads).toBe(2));
   });

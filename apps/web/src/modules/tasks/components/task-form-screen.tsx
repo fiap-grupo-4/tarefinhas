@@ -318,10 +318,7 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
       ) : null}
       <div ref={retryArea}>
         {occurrencesPending ? (
-          <ResultNotice
-            cause={savesFinished > 0 ? savesFinished : undefined}
-            ownArea={retryArea}
-          >
+          <ResultNotice cause={savesFinished > 0 ? savesFinished : undefined} ownArea={retryArea}>
             <Banner
               tone="warning"
               message={t('parents.tasks.pendingSync')}

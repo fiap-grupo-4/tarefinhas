@@ -531,9 +531,9 @@ describe('task list recovery', () => {
 
   it('sends one sync for two presses of retry before the list redraws', async () => {
     const { backend } = guardianBackend();
-    const sync = vi.spyOn(backend.commands, 'syncTaskOccurrences').mockResolvedValueOnce(
-      fail(appError('REMOTE_ERROR', 'down')),
-    );
+    const sync = vi
+      .spyOn(backend.commands, 'syncTaskOccurrences')
+      .mockResolvedValueOnce(fail(appError('REMOTE_ERROR', 'down')));
     let release: () => void = () => {};
     sync.mockImplementationOnce(
       () =>

@@ -186,8 +186,7 @@ export function useTaskActions() {
   // later, when the network comes back, for a screen the guardian has already left.
   return {
     save: useAppMutation(
-      async (input: SaveTaskInput) =>
-        ok(await saveTask(useCases, familyId, input, sessionSignal)),
+      async (input: SaveTaskInput) => ok(await saveTask(useCases, familyId, input, sessionSignal)),
       { onSettled: refresh },
     ),
     openSaved: useAppMutation(

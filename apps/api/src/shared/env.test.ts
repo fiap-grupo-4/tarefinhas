@@ -30,3 +30,24 @@ describe('web origins of the environment', () => {
     expect(envSchema.parse({}).PUBLIC_WEB_URL).toBe('http://localhost:3000');
   });
 });
+
+describe('a web origin is nothing but an origin', () => {
+  it.each([
+    'https://app.example/convite',
+    'https://app.example?a=1',
+    'https://app.example#a',
+    'https://*.example',
+    'https://user:secret@app.example',
+  ])('refuses %s', (value) => {
+    expect(problem({ PUBLIC_WEB_URL: value })).toContain('PUBLIC_WEB_URL');
+    expect(problem({ CORS_ORIGINS: value })).toContain('CORS_ORIGINS');
+  });
+
+  it('accepts a trailing slash and a port', () => {
+    expect(problem({ PUBLIC_WEB_URL: 'http://localhost:3000/' })).toBe('');
+  });
+
+  it('never repeats a password in the message', () => {
+    expect(problem({ PUBLIC_WEB_URL: 'https://user:secret@app.example' })).not.toContain('secret');
+  });
+});

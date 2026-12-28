@@ -15,7 +15,8 @@
 
 @media (min-width: 60rem) {
   .editor {
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+    /* Proportional, not rem: the columns keep their share when the font level grows. */
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 
   .form {

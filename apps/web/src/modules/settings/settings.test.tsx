@@ -13,6 +13,9 @@ const button = (name: string) => screen.getByRole('button', { name });
 const radio = (name: string) => screen.getByRole('radio', { name });
 const htmlAttribute = (name: string) => document.documentElement.getAttribute(name);
 
+/** The theme cookie is URI-encoded, so assertions read it decoded. */
+const decodedCookie = () => decodeURIComponent(document.cookie);
+
 /** The family shell mounts the guardian's own sync next to every screen; the tests do the same. */
 function setup() {
   const sample = guardianBackend();
@@ -301,6 +304,26 @@ describe('the look follows the signed-in guardian', () => {
     expect(htmlAttribute('data-font-level')).toBe('1');
   });
 
+  it('does not carry the reduced motion of the previous guardian to the next one', async () => {
+    const { backend } = guardianBackend();
+    backend.preferences.set(`GUARDIAN:${backend.guardianId}`, { ...darkSaved, reducedMotion: true });
+    function Switching() {
+      const [guardianId, setGuardianId] = useState(backend.guardianId);
+      return (
+        <>
+          <button onClick={() => setGuardianId('00000000-0000-4000-8000-0000000000ff')}>
+            trocar
+          </button>
+          <OwnPreferencesSync guardianId={guardianId} />
+        </>
+      );
+    }
+    const view = renderApp(<Switching />, { backend });
+    await waitFor(() => expect(htmlAttribute('data-motion')).toBe('reduced'));
+    await view.user.click(screen.getByRole('button', { name: 'trocar' }));
+    await waitFor(() => expect(htmlAttribute('data-motion')).toBe('enabled'));
+  });
+
   it('leaves reduced motion to the system when the guardian never chose it', async () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) => ({
@@ -414,9 +437,10 @@ describe('the look leaves with the account', () => {
       { backend },
     );
     await waitFor(() => expect(htmlAttribute('data-theme')).toBe('dark'));
+    await waitFor(() => expect(decodedCookie()).toContain('"theme":"dark"'));
     backend.currentUserId = undefined;
     await view.queryClient.invalidateQueries({ queryKey: queryKeys.session });
     await waitFor(() => expect(htmlAttribute('data-theme')).toBe('light'));
-    expect(document.cookie).not.toContain('"fontLevel":2');
+    expect(decodedCookie()).not.toContain('"theme":"dark"');
   });
 });

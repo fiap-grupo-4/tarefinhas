@@ -299,6 +299,24 @@ describe('confirmation queue', () => {
     expect(keys[1]).toBe(keys[0]);
   });
 
+  it('clears the error of a row as soon as a new approval of it starts', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const decide = backend.confirmations.decide;
+    let attempts = 0;
+    backend.confirmations.decide = (input, key) => {
+      attempts += 1;
+      if (attempts === 1) return Promise.resolve(fail(appError('REMOTE_ERROR', 'unavailable')));
+      return new Promise(() => undefined) as ReturnType<typeof decide>;
+    };
+    const homework = t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' });
+    await view.user.click(await screen.findByRole('button', { name: homework }));
+    expect(await screen.findByText(t('errors.REMOTE_ERROR'))).toBeTruthy();
+    await view.user.click(screen.getByRole('button', { name: homework }));
+    await waitFor(() => expect(attempts).toBe(2));
+    expect(screen.queryByText(t('errors.REMOTE_ERROR'))).toBeNull();
+  });
+
   it('reads the queue again after a failed approval, so the row shows its real state', async () => {
     const { backend } = familyWithSubmissions();
     const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });

@@ -16,6 +16,7 @@ function gateway(storage: KeyValueStorage = createMemoryStorage()) {
       publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY as string,
       storage,
     }),
+    storage,
   );
 }
 
@@ -41,10 +42,15 @@ async function follow(link: string): Promise<string> {
   return response.headers.get('location') ?? '';
 }
 
-async function requestRecovery(storage: KeyValueStorage) {
+async function signUpAccount(): Promise<string> {
   const email = `recovery-${Date.now()}-${Math.floor(Math.random() * 1e6)}@test.dev`;
   const signedUp = await gateway().signUp({ email, password: 'first-password' });
   expect(signedUp.success).toBe(true);
+  return email;
+}
+
+async function requestRecovery(storage: KeyValueStorage) {
+  const email = await signUpAccount();
   expect((await gateway(storage).requestPasswordReset(email, REDIRECT_TO)).success).toBe(true);
   const link = await recoveryLinkFor(email);
   return { email, link, landed: await follow(link) };
@@ -75,11 +81,14 @@ describe('Password recovery against the local stack', () => {
 
   it('keeps the first link usable when a second request is rate limited', async () => {
     const browser = createMemoryStorage();
-    const { email, landed } = await requestRecovery(browser);
-    expect(await gateway(browser).requestPasswordReset(email, REDIRECT_TO)).toMatchObject({
-      success: false,
-      error: { code: 'RATE_LIMITED' },
-    });
+    const email = await signUpAccount();
+    const requester = gateway(browser);
+    // Back to back: the local limit is one email per second, so nothing slow goes in between.
+    const first = await requester.requestPasswordReset(email, REDIRECT_TO);
+    const second = await requester.requestPasswordReset(email, REDIRECT_TO);
+    expect(first.success).toBe(true);
+    expect(second).toMatchObject({ success: false, error: { code: 'RATE_LIMITED' } });
+    const landed = await follow(await recoveryLinkFor(email));
     expect(await gateway(browser).sessionFromRecoveryUrl(landed)).toMatchObject({
       success: true,
       data: { email },

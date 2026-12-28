@@ -43,7 +43,7 @@ export function createRemotePorts(options: RemotePortsOptions): Ports {
   const { storage } = options;
   const runtime = createRuntimeDependencies();
   return {
-    auth: new SupabaseAuthGateway(supabase),
+    auth: new SupabaseAuthGateway(supabase, storage),
     families: new SupabaseFamilyGateway(supabase),
     account: new ApiAccountGateway(api),
     activeChild: new LocalActiveChildStore(storage),

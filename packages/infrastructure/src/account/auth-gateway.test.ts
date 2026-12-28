@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DbClient } from '../supabase';
 import { SupabaseAuthGateway } from './auth-gateway';
+import { createMemoryStorage } from './device-stores';
 
 function gateway(auth: Record<string, unknown>) {
-  return new SupabaseAuthGateway({ auth } as unknown as DbClient);
+  return new SupabaseAuthGateway({ auth } as unknown as DbClient, createMemoryStorage());
 }
 
 describe('SupabaseAuthGateway password recovery', () => {
@@ -11,10 +12,10 @@ describe('SupabaseAuthGateway password recovery', () => {
     const reset = vi.fn().mockResolvedValue({ error: null });
     const auth = gateway({ resetPasswordForEmail: reset });
     await auth.requestPasswordReset('ana@demo.dev', 'https://app.example.com/reset');
-    await auth.requestPasswordReset('ana@demo.dev');
+    await auth.requestPasswordReset('bia@demo.dev');
     expect(reset.mock.calls).toEqual([
       ['ana@demo.dev', { redirectTo: 'https://app.example.com/reset' }],
-      ['ana@demo.dev', {}],
+      ['bia@demo.dev', {}],
     ]);
   });
 

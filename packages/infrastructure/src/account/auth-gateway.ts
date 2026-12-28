@@ -1,6 +1,8 @@
 import { appError, type AppResult, type AuthGateway, type AuthUser } from '@app/application';
 import { ok } from '@app/domain';
 import { remoteError } from '../supabase';
+import type { KeyValueStorage } from './device-stores';
+import { RecentRecoveryRequests } from './recovery-requests';
 import { invalidRecoveryLink, readRecoveryUrl } from './recovery-url';
 import { isSignedOut } from './session-errors';
 import type { DbClient } from '../supabase';
@@ -36,48 +38,20 @@ function exchangeFailure(error: {
   return invalidRecoveryLink();
 }
 
-interface VerifierStorage {
-  storageKey: string;
-  storage: {
-    getItem(key: string): string | null | Promise<string | null>;
-    setItem(key: string, value: string): void | Promise<void>;
-  };
-}
-
 export class SupabaseAuthGateway implements AuthGateway {
-  private starting: Promise<unknown> = Promise.resolve();
+  private readonly recentRequests: RecentRecoveryRequests;
+  private readonly requesting = new Map<string, Promise<AppResult<void>>>();
   private exchanging: { code: string; result: Promise<AppResult<AuthUser>> } | undefined;
 
-  constructor(private readonly supabase: DbClient) {}
-
-  // auth-js 2.120.0 overwrites the pending PKCE verifier before calling the server and removes it
-  // when the call fails, which would kill a link already e-mailed. These fields are internal to the
-  // client, so recovery-retry.test.ts runs against the real one. Calls are serialised so that one
-  // request cannot put back a verifier older than the one another has just stored.
-  private keepingVerifier<T extends { error: unknown }>(request: () => Promise<T>): Promise<T> {
-    const run = async () => {
-      const { storage, storageKey } = this.supabase.auth as unknown as Partial<VerifierStorage>;
-      const key = `${storageKey}-code-verifier`;
-      const previous = await storage?.getItem(key);
-      const restore = async () => {
-        if (previous != null) await storage?.setItem(key, previous);
-      };
-      try {
-        const result = await request();
-        if (result.error) await restore();
-        return result;
-      } catch (cause) {
-        await restore();
-        throw cause;
-      }
-    };
-    const result = this.starting.then(run, run);
-    this.starting = result.catch(() => undefined);
-    return result;
+  constructor(
+    private readonly supabase: DbClient,
+    storage: KeyValueStorage,
+  ) {
+    this.recentRequests = new RecentRecoveryRequests(storage);
   }
 
   async signUp(input: { email: string; password: string }) {
-    const { data, error } = await this.keepingVerifier(() => this.supabase.auth.signUp(input));
+    const { data, error } = await this.supabase.auth.signUp(input);
     if (error || !data.user) return fail(remoteError(error));
     return ok(toAuthUser(data.user));
   }
@@ -105,11 +79,30 @@ export class SupabaseAuthGateway implements AuthGateway {
     }
   }
 
-  async requestPasswordReset(email: string, redirectTo?: string) {
-    const { error } = await this.keepingVerifier(() =>
-      this.supabase.auth.resetPasswordForEmail(email, redirectTo ? { redirectTo } : {}),
+  // Asking again breaks the link already sent, even when the server refuses the second request: the
+  // server ties the link to the last request and the client drops its verifier. So a repeated
+  // request stops here, and a double tap shares the one on its way.
+  requestPasswordReset(email: string, redirectTo?: string): Promise<AppResult<void>> {
+    const pending = this.requesting.get(email);
+    if (pending) return pending;
+    const result = this.sendPasswordReset(email, redirectTo).finally(() =>
+      this.requesting.delete(email),
     );
-    return error ? fail(remoteError(error)) : ok(undefined);
+    this.requesting.set(email, result);
+    return result;
+  }
+
+  private async sendPasswordReset(email: string, redirectTo?: string): Promise<AppResult<void>> {
+    if (await this.recentRequests.includes(email)) {
+      return fail(appError('RATE_LIMITED', 'A recovery link was requested less than a minute ago'));
+    }
+    const { error } = await this.supabase.auth.resetPasswordForEmail(
+      email,
+      redirectTo ? { redirectTo } : {},
+    );
+    if (error) return fail(remoteError(error));
+    await this.recentRequests.add(email);
+    return ok(undefined);
   }
 
   async updatePassword(password: string) {
@@ -138,6 +131,8 @@ export class SupabaseAuthGateway implements AuthGateway {
   }
 
   private async exchange(code: string): Promise<AppResult<AuthUser>> {
+    // Trying a code spends the verifier, whatever the outcome: a new link may be needed right away.
+    await this.recentRequests.clear();
     const { data, error } = await this.supabase.auth.exchangeCodeForSession(code);
     if (error) return exchangeFailure(error);
     // Returned by the client, though missing from its public type.

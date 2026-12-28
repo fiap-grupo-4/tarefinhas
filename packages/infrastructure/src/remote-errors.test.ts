@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SupabaseAuthGateway, SupabaseFamilyGateway } from './account';
+import { createMemoryStorage, SupabaseAuthGateway, SupabaseFamilyGateway } from './account';
 import { SupabaseDigestScheduleRepository, SupabaseNotificationsRepository } from './alerts';
 import { createApiClient } from './api-client';
 import { SupabaseChildRepository } from './children';
@@ -211,7 +211,7 @@ describe('Session reads', () => {
       withUser('AuthSessionMissingError', 400),
       withUser('AuthApiError', 403),
     ]) {
-      expect(await new SupabaseAuthGateway(supabase).currentUser()).toEqual({
+      expect(await new SupabaseAuthGateway(supabase, createMemoryStorage()).currentUser()).toEqual({
         success: true,
         data: undefined,
       });
@@ -220,7 +220,9 @@ describe('Session reads', () => {
 
   it('does not treat an unreachable auth server as signed out', async () => {
     const supabase = withUser('AuthRetryableFetchError', 0);
-    expect(await new SupabaseAuthGateway(supabase).currentUser()).toMatchObject({ success: false });
+    expect(
+      await new SupabaseAuthGateway(supabase, createMemoryStorage()).currentUser(),
+    ).toMatchObject({ success: false });
   });
 
   it('surfaces a sign-out failure', async () => {
@@ -228,6 +230,8 @@ describe('Session reads', () => {
       { data: null, error: null },
       { signOut: async () => ({ error: { message: 'offline' } }) },
     );
-    expect(await new SupabaseAuthGateway(supabase).signOut()).toMatchObject({ success: false });
+    expect(await new SupabaseAuthGateway(supabase, createMemoryStorage()).signOut()).toMatchObject({
+      success: false,
+    });
   });
 });

@@ -3,6 +3,7 @@
 import { addDays, startOfWeek } from '@app/domain';
 import { t } from '@app/i18n';
 import { Button, EmptyState, Icon } from '@app/ui-web';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Failure, Page, QueryState, sharedStyles, useSimpleMode } from '@/shared';
@@ -21,13 +22,21 @@ import { weekTotals } from '../view-models/week';
 
 const UNKNOWN = '–';
 
+/** A week written in the URL as its first day; anything else is ignored. */
+function searchWeek(value: string | null): string | undefined {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+}
+
 export function PanelScreen() {
   const now = useNow();
   const today = localDay(now);
-  const chooseWeek = (week: string) =>
-    week === startOfWeek(today) ? undefined : week;
-  // Undefined while the current week is on screen, so the page follows the turn of the week.
-  const [chosenWeek, setChosenWeek] = useState<string>();
+  const showWeek = (week: string | undefined) =>
+    router.replace(week === undefined || week === startOfWeek(today) ? pathname : `${pathname}?semana=${week}`);
+  // The week is in the URL, so Back from a day returns to the same week. Without it, the page
+  // follows the turn of the week.
+  const router = useRouter();
+  const pathname = usePathname();
+  const chosenWeek = searchWeek(useSearchParams().get('semana'));
   const weekOf = chosenWeek ?? startOfWeek(today);
   const [shownIndex, setShownIndex] = useState(0);
   const simple = useSimpleMode();
@@ -76,8 +85,8 @@ export function PanelScreen() {
             weekOf={weekOf}
             weekEnd={weekEnd}
             isCurrentWeek={isCurrentWeek}
-            onChange={(days) => setChosenWeek(chooseWeek(addDays(weekOf, days)))}
-            onCurrent={() => setChosenWeek(undefined)}
+            onChange={(days) => showWeek(addDays(weekOf, days))}
+            onCurrent={() => showWeek(undefined)}
           />
           <Link className={styles.primaryLink} href="/tarefas/nova">
             <Icon name="plus" size={20} />

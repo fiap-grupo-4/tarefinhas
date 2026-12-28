@@ -6,6 +6,7 @@ import { t } from '@app/i18n';
 import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
+import { router } from '@/testing/router';
 import { useFamilyRealtime } from '@/shared';
 import { DayScreen, PanelScreen } from '.';
 import { localDay, timeOf } from './view-models/calendar';
@@ -309,6 +310,14 @@ describe('panel of the week', () => {
     await view.user.click(onMyWay);
     await screen.findByRole('alert');
     await waitFor(() => expect(reads).toBeGreaterThan(readsBefore));
+  });
+
+  it('keeps the week in the URL, so going back from a day returns to it', async () => {
+    const { backend } = familyWithProgress();
+    renderApp(<PanelScreen />, { backend, path: '/painel' });
+    await screen.findByRole('region', { name: 'Semana de Lia' });
+    fireEvent.click(screen.getByRole('button', { name: t('parents.panel.nextWeek') }));
+    expect(router.path).toMatch(/semana=\d{4}-\d{2}-\d{2}/);
   });
 
   it('moves the focus to the error when answering a help request fails', async () => {

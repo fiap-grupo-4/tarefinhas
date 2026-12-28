@@ -1,0 +1,15 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { Failure, Loading } from '@/shared';
+import { stepPaths, useRedirect, useSignUpStep } from '../view-models/use-sign-up-step';
+
+/** The steps after the PIN, for a guardian who has one. Anyone else goes where they stopped. */
+export function SignUpStepGate({ children }: { children: ReactNode }) {
+  const { session, step, failure, retry } = useSignUpStep();
+  const allowed = session?.status === 'GUARDIAN' && session.hasPin;
+  useRedirect(!allowed && step ? stepPaths[step] : undefined);
+
+  if (failure) return <Failure cause={failure} onRetry={retry} />;
+  return allowed ? children : <Loading />;
+}

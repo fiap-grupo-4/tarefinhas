@@ -63,7 +63,18 @@
     "nextChildSub": "Apelido, avatar e faixa escolar — pode ajustar depois",
     "emailPlaceholder": "seu@email.com",
     "namePlaceholder": "Ex.: Ana Souza",
-    "stepOf": "Passo {{current}} de {{total}}"
+    "stepOf": "Passo {{current}} de {{total}}",
+    "defaultFamilyName": "Família de {{name}}",
+    "nameMissing": "Escreva o seu nome.",
+    "emailMissing": "Escreva o seu e-mail.",
+    "passwordMissing": "Escreva a sua senha.",
+    "hidePassword": "Ocultar senha",
+    "familyStepTitle": "Falta criar a sua família",
+    "familyStepDesc": "A sua conta já existe. Diga o seu nome para criar a família.",
+    "createFamily": "Criar família",
+    "useOtherAccount": "Sair e usar outra conta",
+    "sessionError": "Não deu para conferir a sua sessão.",
+    "consentMissing": "Marque o aceite para continuar."
   },
   "children": {
     "title": "Crianças",
@@ -86,7 +97,36 @@
     "firstTask": "Criar a primeira tarefa",
     "seeMore": "Ver outras opções",
     "addAnother": "Cadastrar outra criança",
-    "prefsHint": "Ajustar acessibilidade"
+    "prefsHint": "Ajustar acessibilidade",
+    "empty": "Nenhuma criança cadastrada",
+    "emptyHint": "Cadastre a primeira criança para montar a rotina.",
+    "edit": "Editar",
+    "editName": "Editar {{name}}",
+    "archive": "Arquivar",
+    "archiveName": "Arquivar {{name}}",
+    "archiveTitle": "Arquivar {{name}}?",
+    "archiveDesc": "O perfil sai das listas e deixa de receber tarefas. O histórico fica guardado.",
+    "pair": "Conectar aparelho",
+    "pairName": "Conectar o aparelho de {{name}}",
+    "nicknameMissing": "Escreva um apelido.",
+    "nicknameTooLong": "Use até 40 letras.",
+    "saved": "Perfil salvo.",
+    "archived": "{{name}} foi arquivado.",
+    "stages": {
+      "PRESCHOOL": "Educação infantil",
+      "ELEMENTARY_1": "1º ao 3º ano",
+      "ELEMENTARY_2": "4º ao 5º ano",
+      "ELEMENTARY_3": "6º ao 9º ano",
+      "HIGH_SCHOOL": "Ensino médio"
+    },
+    "avatars": {
+      "star": "Estrela",
+      "sun": "Sol",
+      "moon": "Lua",
+      "flower": "Flor",
+      "cat": "Gato",
+      "dog": "Cachorro"
+    }
   },
   "pairing": {
     "thisDevice": "Neste aparelho",
@@ -110,7 +150,14 @@
     "paired": "Aparelho da {{name}} conectado",
     "pairedDesc": "Ele já abre direto no Meu dia da {{name}}. Para sair desse modo, só com o seu PIN.",
     "backToPanel": "Voltar ao painel",
-    "connectAnother": "Conectar outro aparelho"
+    "connectAnother": "Conectar outro aparelho",
+    "title": "Conectar aparelho",
+    "chooseChild": "Criança",
+    "generate": "Gerar código",
+    "copied": "Código copiado.",
+    "copyFailed": "Não deu para copiar. Anote o código.",
+    "noChildren": "Cadastre uma criança antes de conectar um aparelho.",
+    "finish": "Ir para o painel"
   },
   "panel": {
     "title": "Painel da semana",
@@ -405,7 +452,32 @@
     "roleParent": "Responsável",
     "inviteDesc": "O convidado terá acesso à área dos responsáveis",
     "emailPlaceholder": "Ex.: joao@familia.com",
-    "digestDesc": "Receba um resumo do dia das crianças"
+    "digestDesc": "Receba um resumo do dia das crianças",
+    "linkOnce": "Copie agora: o link só aparece desta vez.",
+    "invitesTitle": "Convites",
+    "noInvites": "Nenhum convite ainda",
+    "noEmail": "Convite sem e-mail",
+    "statusPENDING": "Aguardando",
+    "statusACCEPTED": "Aceito",
+    "statusCANCELLED": "Cancelado",
+    "statusEXPIRED": "Vencido",
+    "validUntil": "Vale até {{date}}",
+    "cancelName": "Cancelar o convite para {{email}}",
+    "cancelTitle": "Cancelar este convite?",
+    "cancelDesc": "O link deixa de funcionar.",
+    "keep": "Manter convite",
+    "you": "Você",
+    "linkCopied": "Link copiado.",
+    "linkCopyFailed": "Não deu para copiar. Selecione o link e copie.",
+    "mailSubject": "Convite para o Tarefinhas",
+    "historyLink": "Ver o histórico de aprovações",
+    "acceptGenericTitle": "Você recebeu um convite para uma família",
+    "acceptGenericDesc": "Aceite para acompanhar a rotina das crianças junto com quem convidou.",
+    "join": "Entrar na família",
+    "createAndJoin": "Criar conta e entrar",
+    "alreadyInFamily": "Esta conta já faz parte de uma família. Para usar o convite, saia e entre com outra conta.",
+    "notFound": "Este convite não existe. Confira o link ou peça um novo.",
+    "joined": "Você entrou na família."
   },
   "settings": {
     "title": "Configurações de acessibilidade",
@@ -448,5 +520,73 @@
     "onMyWay": "Estou indo",
     "resolved": "Resolvido",
     "sent": "Resposta enviada à criança"
+  },
+  "titles": {
+    "signIn": "Entrar",
+    "signUp": "Criar conta",
+    "pin": "Definir PIN",
+    "firstChild": "Cadastrar criança",
+    "pairing": "Parear aparelho",
+    "recover": "Recuperar senha",
+    "newPassword": "Nova senha",
+    "invite": "Convite",
+    "panel": "Painel da semana",
+    "day": "Detalhe do dia",
+    "queue": "Confirmações",
+    "history": "Histórico de aprovações",
+    "tasks": "Tarefas",
+    "newTask": "Nova tarefa",
+    "editTask": "Editar tarefa",
+    "rewards": "Trocas",
+    "agenda": "Agenda escolar",
+    "alerts": "Avisos",
+    "settings": "Ajustes",
+    "children": "Crianças",
+    "family": "Família"
+  },
+  "shell": {
+    "menu": "Menu principal",
+    "more": "Mais opções",
+    "tabs": "Menu rápido"
+  },
+  "recovery": {
+    "send": "Enviar link",
+    "sentLatest": "Só o link mais recente funciona.",
+    "alreadySent": "O link já foi enviado. Confira o e-mail ou espere um minuto.",
+    "opening": "Abrindo o seu link",
+    "newTitle": "Criar uma senha nova",
+    "newPassword": "Senha nova",
+    "confirmPassword": "Repita a senha nova",
+    "passwordsDiffer": "As duas senhas não ficaram iguais.",
+    "save": "Salvar senha nova",
+    "saved": "Senha nova salva.",
+    "noLink": "Para criar uma senha nova, abra o link que enviamos por e-mail.",
+    "askAgain": "Pedir um novo link"
+  },
+  "pin": {
+    "label": "PIN de 4 números",
+    "confirmLabel": "Repita o PIN",
+    "fourDigits": "O PIN precisa ter 4 números.",
+    "save": "Salvar PIN"
+  },
+  "childMode": {
+    "title": "Modo criança ligado",
+    "description": "Para voltar à área dos pais, digite o PIN.",
+    "pinLabel": "PIN dos responsáveis",
+    "leave": "Sair do modo criança"
+  },
+  "childDevice": {
+    "title": "Este aparelho é de uma criança",
+    "description": "A área dos pais não abre aqui."
+  },
+  "history": {
+    "childFilter": "Criança",
+    "allChildren": "Todas as crianças",
+    "empty": "Nada aprovado ainda",
+    "emptyHint": "As aprovações e devoluções aparecem aqui.",
+    "approved": "Aprovada por {{name}}",
+    "returned": "Devolvida por {{name}}",
+    "someone": "um responsável",
+    "message": "Recado: {{message}}"
   }
 }

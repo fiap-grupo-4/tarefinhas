@@ -1,0 +1,71 @@
+import { createUseCases } from '@app/application/testing';
+import { createSampleFamily, InMemoryBackend } from '@app/application/testing';
+import { render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
+import type { ReactNode } from 'react';
+import { expect, vi } from 'vitest';
+import { ThemeProvider } from '@/composition/theme-provider';
+import { AppProviders, createQueryClient, type AppServices } from '@/shared';
+import { router } from './router';
+
+export function servicesFor(backend: InMemoryBackend): AppServices {
+  return {
+    useCases: createUseCases(backend),
+    createFamily: (input) => backend.families.createFamily(input),
+    registerAccount: (credentials) => backend.auth.signUp(credentials),
+  };
+}
+
+/** Signed in as Ana, the guardian of the sample family (PIN 1234). */
+export function guardianBackend() {
+  return createSampleFamily();
+}
+
+export function signedOutBackend() {
+  const family = createSampleFamily();
+  family.backend.currentUserId = undefined;
+  return family;
+}
+
+export function emptyBackend() {
+  return new InMemoryBackend();
+}
+
+export function renderApp(
+  ui: ReactNode,
+  {
+    backend = guardianBackend().backend,
+    path = '/',
+    complexity,
+  }: { backend?: InMemoryBackend; path?: string; complexity?: 'simple' } = {},
+) {
+  window.matchMedia ??= (query: string) =>
+    ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }) as unknown as MediaQueryList;
+  router.reset(path);
+  const user = userEvent.setup();
+  const queryClient = createQueryClient({ retry: false });
+  const view = render(
+    <ThemeProvider initialPreferences={complexity ? { complexity } : {}}>
+      <AppProviders services={servicesFor(backend)} queryClient={queryClient}>
+        {ui}
+      </AppProviders>
+    </ThemeProvider>,
+  );
+  return { ...view, backend, router, user, queryClient };
+}
+
+export async function expectNoAxeViolations(container: Element) {
+  const { violations } = await axe.run(container, {
+    // jsdom computes no colours; contrast is verified on the tokens and in the browser.
+    rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+  });
+  expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+}
+
+export { vi };

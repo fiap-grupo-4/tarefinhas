@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+import { appError } from '@app/application';
+import { fail } from '@app/domain';
+import { t } from '@app/i18n';
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
+import { ChildrenScreen, FirstChildScreen, PairingScreen } from '.';
+
+const nickname = () => screen.getByLabelText(new RegExp(`^${t('parents.children.nickname')}`));
+const button = (name: string) => screen.getByRole('button', { name });
+
+describe('children list', () => {
+  it('lists, edits and archives', async () => {
+    const view = renderApp(<ChildrenScreen />, { path: '/criancas' });
+    expect(await screen.findByText('Lia')).toBeTruthy();
+    await expectNoAxeViolations(view.container);
+
+    await view.user.click(button(t('parents.children.editName', { name: 'Lia' })));
+    await view.user.clear(nickname());
+    await view.user.type(nickname(), 'Liz{Enter}');
+    expect(await screen.findByText('Liz')).toBeTruthy();
+
+    await view.user.click(button(t('parents.children.archiveName', { name: 'Theo' })));
+    const dialog = screen.getByRole('dialog');
+    await view.user.click(
+      within(dialog).getByRole('button', { name: t('parents.children.archive') }),
+    );
+    await waitFor(() => expect(screen.queryByText('Theo')).toBeNull());
+  });
+
+  it('adds a child, refusing an empty nickname next to the field', async () => {
+    const view = renderApp(<ChildrenScreen />, { path: '/criancas' });
+    await view.user.click(await screen.findByRole('button', { name: t('parents.children.add') }));
+    await view.user.click(button(t('parents.children.save')));
+    expect(await screen.findByText(t('parents.children.nicknameMissing'))).toBeTruthy();
+    expect(document.activeElement).toBe(nickname());
+
+    await view.user.type(nickname(), 'Nina');
+    await view.user.click(button(t('parents.children.save')));
+    expect(await screen.findByText('Nina')).toBeTruthy();
+  });
+
+  it('shows the empty state', async () => {
+    const { backend } = guardianBackend();
+    backend.children.clear();
+    renderApp(<ChildrenScreen />, { backend, path: '/criancas' });
+    expect(await screen.findByText(t('parents.children.empty'))).toBeTruthy();
+  });
+
+  it('offers a retry when the list cannot be loaded', async () => {
+    const { backend } = guardianBackend();
+    const list = backend.childRepository.list;
+    backend.childRepository.list = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const view = renderApp(<ChildrenScreen />, { backend, path: '/criancas' });
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy();
+    backend.childRepository.list = list;
+    await view.user.click(button(t('common.actions.tryAgain')));
+    expect(await screen.findByText('Lia')).toBeTruthy();
+  });
+});
+
+describe('first child', () => {
+  it('registers the child and goes on to pairing, once', async () => {
+    const { backend } = guardianBackend();
+    backend.children.clear();
+    const save = vi.spyOn(backend.childRepository, 'save');
+    const view = renderApp(<FirstChildScreen />, { backend, path: '/cadastro/crianca' });
+    await view.user.type(
+      await screen.findByLabelText(new RegExp(`^${t('parents.children.nickname')}`)),
+      'Nina',
+    );
+    await view.user.dblClick(button(t('parents.children.save')));
+    await waitFor(() => expect(view.router.url.pathname).toBe('/cadastro/parear'));
+    expect(save).toHaveBeenCalledOnce();
+    const [child] = [...backend.children.values()];
+    expect(view.router.url.searchParams.get('crianca')).toBe(child?.id);
+  });
+});
+
+describe('pairing', () => {
+  it('shows a code with its expiry, copies it and makes another', async () => {
+    const view = renderApp(<PairingScreen />, { path: '/criancas/parear' });
+    const copy = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: copy },
+    });
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.pairing.generate') }),
+    );
+    const [first] = [...view.backend.pairingCodes.keys()];
+    const spoken = t('parents.pairing.codeSpoken', { code: (first as string).split('').join(' ') });
+    expect(await screen.findByText(spoken)).toBeTruthy();
+    expect(screen.getByText(/Vale por mais (9:5\d|10:00)/)).toBeTruthy();
+    await expectNoAxeViolations(view.container);
+
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: copy },
+    });
+    await view.user.click(button(t('parents.pairing.copyCode')));
+    expect(copy).toHaveBeenCalledWith(first);
+
+    await view.user.click(button(t('parents.pairing.newCode')));
+    await waitFor(() => expect(view.backend.pairingCodes.size).toBe(2));
+    expect(screen.queryByRole('button', { name: t('parents.pairing.thisDevice') })).toBeNull();
+  });
+
+  it('says when the code has expired and offers another', async () => {
+    const { backend } = guardianBackend();
+    backend.account.createPairingCode = async () => ({
+      success: true,
+      data: { code: '123456', expiresAt: new Date(Date.now() - 1000).toISOString() },
+    });
+    const view = renderApp(<PairingScreen />, { backend, path: '/criancas/parear' });
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.pairing.generate') }),
+    );
+    expect(await screen.findByText(t('parents.pairing.expired'))).toBeTruthy();
+    expect(button(t('parents.pairing.newCode'))).toBeTruthy();
+  });
+});

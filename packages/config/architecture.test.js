@@ -103,3 +103,24 @@ describe('application module boundaries', () => {
     expect(messages.some((message) => message.ruleId === 'no-restricted-imports')).toBe(true);
   });
 });
+
+describe('web module boundaries', () => {
+  const rejected = async (code) => {
+    const messages = await lint(
+      [...base, ...moduleBoundaries],
+      'src/modules/tasks/screens/tasks-screen.ts',
+      `${code} export { value };`,
+    );
+    return messages.some((message) => message.ruleId === 'no-restricted-imports');
+  };
+
+  it('keeps screens away from the adapters that reach the backend', async () => {
+    expect(await rejected("import { value } from '@app/infrastructure';")).toBe(true);
+    expect(await rejected("import { value } from '@/composition/container';")).toBe(true);
+  });
+
+  it('lets screens use the use cases and shared helpers', async () => {
+    expect(await rejected("import { value } from '@app/application';")).toBe(false);
+    expect(await rejected("import { value } from '@/shared';")).toBe(false);
+  });
+});

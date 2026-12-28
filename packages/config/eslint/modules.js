@@ -21,7 +21,15 @@ export const moduleBoundaries = [
         'error',
         {
           paths: [{ name: 'node:fetch', message: 'Use an infrastructure adapter.' }],
-          patterns: ['@supabase/*', '@supabase/**', '@/modules/*/*', '@/modules/*/**'],
+          patterns: [
+            '@supabase/*',
+            '@supabase/**',
+            '@app/infrastructure',
+            '@app/infrastructure/**',
+            '@/composition/container',
+            '@/modules/*/*',
+            '@/modules/*/**',
+          ],
         },
       ],
     },

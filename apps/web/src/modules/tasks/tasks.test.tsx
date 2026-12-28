@@ -64,6 +64,31 @@ describe('task list', () => {
     expect(archive).toHaveBeenCalledOnce();
   });
 
+  it('keeps the focus on the archive button and Escape working while the archive runs and after it fails', async () => {
+    const { backend } = guardianBackend();
+    let release: () => void = () => {};
+    const held = new Promise<Awaited<ReturnType<typeof backend.taskRepository.save>>>((resolve) => {
+      release = () => resolve(fail(appError('CONFLICT', 'changed')));
+    });
+    const archive = vi.spyOn(backend.taskRepository, 'save').mockImplementationOnce(() => held);
+    const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
+    await view.user.click(await archiveButton('Lição de casa'));
+    const dialog = within(screen.getByRole('dialog'));
+    const confirm = dialog.getByRole('button', { name: t('parents.tasks.archive') });
+
+    await view.user.click(confirm);
+    await waitFor(() => expect(archive).toHaveBeenCalledOnce());
+    expect(document.activeElement).toBe(confirm);
+    await view.user.keyboard('{Enter}');
+    expect(archive).toHaveBeenCalledOnce();
+
+    release();
+    expect(await dialog.findByText(t('errors.CONFLICT'))).toBeTruthy();
+    expect(document.activeElement).toBe(confirm);
+    await view.user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('shows the empty state when the family has no tasks', async () => {
     const { backend } = guardianBackend();
     backend.tasks.clear();

@@ -109,7 +109,8 @@ export function TasksScreen() {
         primaryAction={{
           label: t('parents.tasks.archive'),
           variant: 'primary',
-          disabled: actions.archive.isPending,
+          // Busy keeps the focus on the button; the guard in onPress sends nothing on a second press.
+          busy: actions.archive.isPending,
           onPress: () => archiving && !actions.archive.isPending && archive(archiving),
         }}
         secondaryAction={{

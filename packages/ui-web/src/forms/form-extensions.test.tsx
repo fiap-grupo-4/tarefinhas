@@ -50,7 +50,6 @@ describe('web form support', () => {
       <IconPicker
         label="Ícone"
         options={['backpack', 'book-open']}
-        value={undefined}
         onValueChange={() => {}}
         error="Escolha um ícone."
       />,

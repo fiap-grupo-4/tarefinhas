@@ -267,7 +267,17 @@
     "weekSummary": "Resumo da semana",
     "evolved": "Evoluiu:",
     "wins": "Conquistas:",
-    "phonePreview": "Prévia no celular"
+    "phonePreview": "Prévia no celular",
+    "digestOff": "Sem resumo",
+    "helpSection": "Pedidos de ajuda",
+    "unread": "Novo",
+    "markRead": "Marcar como lido",
+    "kindDigest": "Resumo diário",
+    "kindHelpAnswered": "Resposta enviada à criança",
+    "kindOther": "Aviso da família",
+    "digestOffSaved": "Resumo diário desligado.",
+    "digestUpdated": "Resumo diário marcado para {{hour}}.",
+    "othersSection": "Outros avisos"
   },
   "tasks": {
     "title": "Tarefas",

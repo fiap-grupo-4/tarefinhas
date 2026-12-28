@@ -1,0 +1,71 @@
+'use client';
+
+import type { ProfileRef } from '@app/application';
+import type { Preferences } from '@app/domain';
+import { t } from '@app/i18n';
+import { Banner, Button } from '@app/ui-web';
+import type { Area } from '@app/tokens';
+import { errorMessage, Form, sharedStyles, useUnsavedChanges } from '@/shared';
+import { useRef, useState } from 'react';
+import { isSamePreferences, quietHoursError } from '../view-models/draft';
+import { useSavePreferences } from '../view-models/use-preferences';
+import { PreferenceFields } from './preference-fields';
+import { PreferencesPreview } from './preferences-preview';
+
+/** Holds the draft of one profile. Keyed by profile, so switching profiles starts from its saved values. */
+export function PreferencesEditor({
+  profile,
+  name,
+  area,
+  saved,
+}: {
+  profile: ProfileRef;
+  name: string;
+  area: Area;
+  saved: Preferences;
+}) {
+  const [draft, setDraft] = useState(saved);
+  const fields = useRef<HTMLDivElement>(null);
+  const dirty = !isSamePreferences(draft, saved);
+  const quietError = quietHoursError(draft.quietHours);
+  const save = useSavePreferences(profile);
+  useUnsavedChanges(dirty);
+
+  function change(patch: Partial<Preferences>) {
+    setDraft((current) => ({ ...current, ...patch }));
+  }
+
+  function submit() {
+    if (quietError) {
+      fields.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus();
+      return;
+    }
+    save.mutate(draft);
+  }
+
+  return (
+    <>
+      <PreferencesPreview name={name} area={area} preferences={draft} />
+      <Form onSubmit={submit}>
+        <div ref={fields}>
+          <PreferenceFields draft={draft} quietError={quietError} onChange={change} />
+        </div>
+        {save.error ? <Banner tone="danger" message={errorMessage(save.error)} /> : null}
+        <div className={sharedStyles.actions}>
+          <Button
+            submit
+            label={t('parents.settings.save')}
+            loading={save.isPending}
+            disabled={!dirty}
+          />
+          <Button
+            variant="secondary"
+            label={t('parents.settings.discard')}
+            disabled={!dirty}
+            onPress={() => setDraft(saved)}
+          />
+        </div>
+      </Form>
+    </>
+  );
+}

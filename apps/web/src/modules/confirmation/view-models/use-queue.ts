@@ -1,14 +1,48 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import {
   isUnknownOutcome,
   queryKeys,
+  unwrap,
   useAppMutation,
   useAppQuery,
   useCommandKeys,
   useUseCases,
 } from '@/shared';
+
+/**
+ * Reads the queue once, without the query's retries, and settles undefined on a failure. Offline the
+ * read is paused by the query client, so it also settles undefined as soon as the connection drops.
+ */
+export function useRereadQueue() {
+  const queryClient = useQueryClient();
+  const useCases = useUseCases();
+  return () =>
+    settleOnConnectionLoss(() =>
+      queryClient
+        .fetchQuery({
+          queryKey: queryKeys.queue,
+          queryFn: () => unwrap(useCases.confirmation.getConfirmationQueue.execute({})),
+          // A reread must go to the server: a cached list is what the failed action was based on.
+          staleTime: 0,
+        })
+        .catch(() => undefined),
+    );
+}
+
+function settleOnConnectionLoss<T>(read: () => Promise<T | undefined>): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    const stop = onlineManager.subscribe((online) => {
+      if (!online) finish(undefined);
+    });
+    function finish(value: T | undefined) {
+      stop();
+      resolve(value);
+    }
+    read().then(finish);
+  });
+}
 
 export function useConfirmationQueue() {
   const useCases = useUseCases();

@@ -587,6 +587,92 @@ describe('confirmation queue', () => {
     expect(screen.getByRole('status').textContent).toContain('Desenhar');
   });
 
+  /** Every live region of the page that says something: the page also keeps an empty one. */
+  const statusText = () =>
+    screen
+      .queryAllByRole('status')
+      .map((node) => node.textContent ?? '')
+      .join(' ');
+
+  it('releases an approval row at once with the connection message when the connection drops during its reread', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const reads = holdQueueReads(backend);
+    const real = backend.confirmations.decide;
+    let calls = 0;
+    backend.confirmations.decide = async (input, key) => {
+      calls += 1;
+      if (calls === 1) return fail(appError('NETWORK_ERROR', 'offline'));
+      return real(input, key);
+    };
+    const lia = await screen.findByRole('button', {
+      name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+    });
+    reads.hold(1);
+    lia.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(calls).toBe(1));
+    try {
+      await pause(50);
+      onlineManager.setOnline(false);
+      await screen.findByText(t('errors.NETWORK_ERROR'), undefined, { timeout: 2000 });
+      expect(lia.getAttribute('aria-busy')).not.toBe('true');
+    } finally {
+      onlineManager.setOnline(true);
+      reads.release();
+    }
+  });
+
+  it('never lets a reread that ends late overwrite the approval that came after it', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const read = backend.confirmations.queue;
+    // The read of the approval itself passes; the reread that follows the failure stays open until the end.
+    let openLateReread = () => undefined as void;
+    const lateReread = new Promise<void>((resolve) => {
+      openLateReread = resolve;
+    });
+    let reads = 0;
+    backend.confirmations.queue = async (options) => {
+      reads += 1;
+      if (reads === 2) await lateReread;
+      return read(options);
+    };
+    const real = backend.confirmations.decide;
+    let calls = 0;
+    backend.confirmations.decide = async (input, key) => {
+      calls += 1;
+      if (calls === 1) return fail(appError('NETWORK_ERROR', 'offline'));
+      return real(input, key);
+    };
+    const lia = await screen.findByRole('button', {
+      name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+    });
+    const theo = screen.getByRole('button', {
+      name: t('parents.queue.approveItem', { task: 'Desenhar', kid: 'Theo' }),
+    });
+    reads = 0;
+    lia.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(calls).toBe(1));
+    await pause(50);
+    try {
+      onlineManager.setOnline(false);
+      await screen.findByText(t('errors.NETWORK_ERROR'), undefined, { timeout: 2000 });
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    theo.focus();
+    await view.user.keyboard('{Enter}');
+    await waitFor(() => expect(calls).toBe(2));
+    await waitFor(() => expect(statusText()).toContain('Theo'));
+    openLateReread();
+    await pause(100);
+    expect(screen.queryByText(t('errors.NETWORK_ERROR'))).toBeNull();
+    expect(statusText()).toContain('Theo');
+    backend.confirmations.queue = read;
+  });
+
   it('keeps a return row busy until its failure is shown: a second send meanwhile sends nothing', async () => {
     const { backend } = familyWithSubmissions();
     const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });

@@ -25,6 +25,7 @@ import { batchSummary } from '../view-models/queue';
 import {
   useApproveOccurrences,
   useConfirmationQueue,
+  useRereadQueue,
   queueRefKey,
   useReturnOccurrence,
   type QueueRef,
@@ -38,6 +39,7 @@ interface Notice {
 
 export function QueueScreen() {
   const queue = useConfirmationQueue();
+  const reread = useRereadQueue();
   const approve = useApproveOccurrences();
   const returnTask = useReturnOccurrence();
   const simple = useSimpleMode();
@@ -71,10 +73,10 @@ export function QueueScreen() {
 
   /** A failed row that left the queue cannot show its error, so the queue is read again to find out. */
   async function leftTheQueue(occurrenceId: string) {
-    // Offline the queue cannot be read, and its refetch would wait for the connection: the row keeps its error.
+    // Offline the queue cannot be read: the row keeps its error at once, without waiting for a connection.
     if (!onlineManager.isOnline()) return false;
-    const fresh = await queue.refetch();
-    return !(fresh.data ?? []).some((item) => item.occurrenceId === occurrenceId);
+    const fresh = await reread();
+    return fresh !== undefined && !fresh.some((item) => item.occurrenceId === occurrenceId);
   }
 
   /** Asks for a fresh photo link; the photo closes when the item has no evidence any more. */

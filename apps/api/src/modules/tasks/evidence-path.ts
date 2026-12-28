@@ -7,7 +7,8 @@ export interface EvidenceOwner {
   occurrenceId: string;
 }
 
-const generatedFileName = new RegExp(`^\\d+\\.(?:${evidenceExtensions.join('|')})$`);
+/** Upload time in milliseconds, which has 13 digits until the year 2286. */
+const generatedFileName = new RegExp(`^\\d{13}\\.(?:${evidenceExtensions.join('|')})$`);
 
 const folderOf = (owner: EvidenceOwner) =>
   `${owner.familyId}/${owner.childId}/${owner.occurrenceId}/`;

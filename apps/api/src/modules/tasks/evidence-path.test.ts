@@ -43,6 +43,7 @@ const refusedPaths = {
   'missing extension': `${folder}/1766000000000`,
   'extension that is not an image': `${folder}/1766000000000.svg`,
   'file name the API never generates': `${folder}/photo.jpg`,
+  'oversized file name': `${folder}/${'1'.repeat(5000)}.jpg`,
   'trailing line break': `${folder}/1766000000000.jpg\n`,
   'leading slash': `/${folder}/1766000000000.jpg`,
   'another occurrence': `${ids.familyA}/${ids.childA}/${ids.task}/1766000000000.jpg`,

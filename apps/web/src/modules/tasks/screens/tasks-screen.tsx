@@ -74,7 +74,10 @@ export function TasksScreen() {
     archiveInFlight.current.set(task.id, controller);
     setSending((current) => [...current, task.id]);
     try {
-      const saved = await actions.archive.mutateAsync({ taskId: task.id, signal: controller.signal });
+      const saved = await actions.archive.mutateAsync({
+        taskId: task.id,
+        signal: controller.signal,
+      });
       toast.show(t('parents.tasks.archivedToast'));
       setFailures((current) => current.filter((failure) => failure.taskId !== task.id));
       if (saved.occurrencesPending) {

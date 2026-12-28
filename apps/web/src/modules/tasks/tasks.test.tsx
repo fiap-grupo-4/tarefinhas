@@ -191,10 +191,12 @@ describe('task list', () => {
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const save = vi.spyOn(backend.taskRepository, 'save').mockImplementationOnce(async (...args) => {
-      await held;
-      return stored(...args);
-    });
+    const save = vi
+      .spyOn(backend.taskRepository, 'save')
+      .mockImplementationOnce(async (...args) => {
+        await held;
+        return stored(...args);
+      });
     const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
     await view.user.click(await archiveButton('Lição de casa'));
     await view.user.click(
@@ -434,9 +436,9 @@ describe('task list recovery', () => {
 
   it('keeps the result of each retry when two retries overlap', async () => {
     const { backend } = guardianBackend();
-    const sync = vi.spyOn(backend.commands, 'syncTaskOccurrences').mockResolvedValue(
-      fail(appError('REMOTE_ERROR', 'down')),
-    );
+    const sync = vi
+      .spyOn(backend.commands, 'syncTaskOccurrences')
+      .mockResolvedValue(fail(appError('REMOTE_ERROR', 'down')));
     const view = renderApp(<TasksScreen />, { backend, path: '/tarefas' });
     await view.user.click(await archiveButton('Lição de casa'));
     await view.user.click(

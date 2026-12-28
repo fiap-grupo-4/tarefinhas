@@ -108,7 +108,8 @@ export interface CancelSignal {
 }
 
 // The caller left: the save it asked for must not be sent after the read answers.
-const CANCELLED = () => fail(appError('CANCELLED', 'The command was cancelled before it was saved'));
+const CANCELLED = () =>
+  fail(appError('CANCELLED', 'The command was cancelled before it was saved'));
 
 export class UpdateTask implements UseCase<UpdateTaskInput, SavedTask> {
   constructor(

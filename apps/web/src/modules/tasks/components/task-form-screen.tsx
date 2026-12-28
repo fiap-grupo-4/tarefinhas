@@ -174,38 +174,44 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
         }
       : { mode: 'create' as const, draftId, form };
     // Callbacks of mutate do not run once the guardian has left, so a late answer moves nobody.
-    actions.save.mutate({ input, signal: leaving.signal }, {
-      onSuccess: (outcome) => {
-        setUnknownBefore(false);
-        finish(outcome);
+    actions.save.mutate(
+      { input, signal: leaving.signal },
+      {
+        onSuccess: (outcome) => {
+          setUnknownBefore(false);
+          finish(outcome);
+        },
+        onError: (error) => {
+          if (!isUnknownOutcome(error)) return;
+          setUnknownBefore(true);
+          // The group comes after the task: when the task answer was lost, the group was never asked for.
+          // Neither the task nor the group is confirmed, so no notice may say that one of them was saved.
+          const groupAsked = !groupLocked && Boolean(toGroupRequest(form, { groupLocked: false }));
+          if (groupAsked) {
+            setGroupPending(undefined);
+            setGroupUnknown(true);
+          }
+        },
       },
-      onError: (error) => {
-        if (!isUnknownOutcome(error)) return;
-        setUnknownBefore(true);
-        // The group comes after the task: when the task answer was lost, the group was never asked for.
-        // Neither the task nor the group is confirmed, so no notice may say that one of them was saved.
-        const groupAsked = !groupLocked && Boolean(toGroupRequest(form, { groupLocked: false }));
-        if (groupAsked) {
-          setGroupPending(undefined);
-          setGroupUnknown(true);
-        }
-      },
-    });
+    );
   }
 
   /** Opens the task stored under the draft; the sync runs there, so a lost answer is made good. */
   function openSaved() {
-    actions.openSaved.mutate({ taskId: draftId, signal: leaving.signal }, {
-      onSuccess: (opened) => {
-        if (opened === 'archived') return;
-        // An unknown group is still open: the stored task says whether it was formed.
-        const groupOpen = groupPending ?? (groupUnknown ? 'group' : undefined);
-        const kinds: TaskPending[] = groupOpen ? [groupOpen] : [];
-        if (opened === 'pending') kinds.push('occurrences');
-        if (kinds.length === 0) router.push(`/tarefas/${draftId}`);
-        else router.replace(`/tarefas/${draftId}?pendencias=${kinds.join(',')}`);
+    actions.openSaved.mutate(
+      { taskId: draftId, signal: leaving.signal },
+      {
+        onSuccess: (opened) => {
+          if (opened === 'archived') return;
+          // An unknown group is still open: the stored task says whether it was formed.
+          const groupOpen = groupPending ?? (groupUnknown ? 'group' : undefined);
+          const kinds: TaskPending[] = groupOpen ? [groupOpen] : [];
+          if (opened === 'pending') kinds.push('occurrences');
+          if (kinds.length === 0) router.push(`/tarefas/${draftId}`);
+          else router.replace(`/tarefas/${draftId}?pendencias=${kinds.join(',')}`);
+        },
       },
-    });
+    );
   }
 
   /** What a refused save says, and the way out it offers. Other refusals show their own message. */

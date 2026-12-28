@@ -13,6 +13,8 @@ export class SupabaseEvidenceUploader implements EvidenceUploader {
       .from(BUCKET)
       .uploadToSignedUrl(target.path, target.token, file.data as Blob | ArrayBuffer | Uint8Array, {
         contentType: file.contentType,
+        // Photos of children: the storage-js default would let caches keep them for an hour.
+        cacheControl: '0',
       });
     return error ? fail(remoteError(error)) : ok(undefined);
   }

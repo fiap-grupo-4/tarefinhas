@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { activeChildHeaders, requireChild, requireGuardian } from '../../shared/actor';
 import { errorResponseSchema } from '../../shared/http-error';
 import { unwrap } from '../../shared/result';
+import { evidenceExtensions } from './evidence-path';
 import type { TasksUseCases } from './use-cases/tasks-use-cases';
 
 const occurrenceParams = z.object({ occurrenceId: z.uuid() });
@@ -176,7 +177,7 @@ export function tasksRoutes(deps: { useCases: TasksUseCases }): FastifyPluginAsy
           summary: 'URL assinada para enviar a foto de evidência (RN-25)',
           body: z.object({
             occurrenceId: z.uuid(),
-            extension: z.enum(['jpg', 'png', 'webp']).default('jpg'),
+            extension: z.enum(evidenceExtensions).default('jpg'),
           }),
           response: {
             200: z.object({ path: z.string(), signedUrl: z.string(), token: z.string() }),

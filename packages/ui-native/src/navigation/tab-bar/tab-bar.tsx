@@ -21,7 +21,11 @@ export function TabBar({ items, activeKey, onChange, accessibilityLabel, testID 
             onPress={() => onChange(item.key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={item.label}
+            accessibilityLabel={
+              item.badgeDescription
+                ? `${item.label}, ${item.badgeLabel} ${item.badgeDescription}`
+                : item.label
+            }
             style={({ pressed }) => [
               styles.item,
               active && styles.active,

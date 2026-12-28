@@ -53,7 +53,11 @@ export function IconPicker({
                 }}
                 type="button"
                 role="radio"
-                className={`${styles.option} ${selected ? styles.selected : ''}`}
+                className={
+                  optionLabels[iconName]
+                    ? styles.labelled
+                    : `${styles.option} ${selected ? styles.selected : ''}`
+                }
                 onClick={() => onValueChange(iconName)}
                 onKeyDown={(event) => {
                   if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
@@ -71,7 +75,16 @@ export function IconPicker({
                 aria-label={optionLabels[iconName] ?? iconName}
                 tabIndex={selected || (!options.includes(value!) && index === 0) ? 0 : -1}
               >
-                <Icon name={iconName} size={32} />
+                {optionLabels[iconName] ? (
+                  <>
+                    <span className={`${styles.option} ${selected ? styles.selected : ''}`}>
+                      <Icon name={iconName} size={32} />
+                    </span>
+                    <span>{optionLabels[iconName]}</span>
+                  </>
+                ) : (
+                  <Icon name={iconName} size={32} />
+                )}
               </button>
             );
           })}

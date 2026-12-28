@@ -54,10 +54,14 @@ export function RecoveryRequestScreen() {
         <TextField
           label={t('parents.auth.email')}
           value={email}
-          onChangeText={setEmail}
+          onChangeText={(typed) => {
+            setError(undefined);
+            setEmail(typed);
+          }}
           keyboardType="email"
           autoComplete="email"
           required
+          requiredMark={t('common.form.required')}
           {...(error ? { error } : {})}
         />
         {send.isSuccess ? (

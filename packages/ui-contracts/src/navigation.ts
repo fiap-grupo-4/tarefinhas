@@ -6,6 +6,8 @@ export interface TabBarItem {
   label: string;
   iconName: string;
   badgeLabel?: string;
+  /** What the badge counts, for who cannot see where it sits. */
+  badgeDescription?: string;
 }
 
 export interface TabBarProps extends BaseProps {

@@ -9,10 +9,13 @@ import {
   errorMessage,
   Failure,
   Form,
+  KeepOnFailure,
+  sessionIdentity,
   Loading,
   sharedStyles,
   StandalonePage,
-  useAppMutation,
+  useFieldErrors,
+  useSecretMutation,
   useRefreshSession,
   useSession,
   useSignOut,
@@ -23,6 +26,60 @@ import { PasswordField } from '../components/password-field';
 import { hasErrors, newPasswordError } from '../validation';
 import { useRecoveryLink } from '../view-models/use-recovery-link';
 
+/** Holds what was typed, so that another account starts with empty fields. */
+function NewPasswordForm({
+  pending,
+  failure,
+  onSubmit,
+  onUseOtherAccount,
+}: {
+  pending: boolean;
+  failure: unknown;
+  onSubmit: (password: string) => Promise<unknown>;
+  onUseOtherAccount: () => void;
+}) {
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const { errors, setErrors, correcting } = useFieldErrors<'password' | 'confirmation'>();
+
+  function submit() {
+    const found = {
+      password: newPasswordError(password),
+      confirmation: password === confirmation ? undefined : t('parents.recovery.passwordsDiffer'),
+    };
+    setErrors(found);
+    if (!hasErrors(found)) return onSubmit(password);
+  }
+
+  return (
+    <Form onSubmit={submit}>
+      <PasswordField
+        label={t('parents.recovery.newPassword')}
+        value={password}
+        onChangeText={correcting(setPassword, 'password', 'confirmation')}
+        autoComplete="new-password"
+        // The error says the same sentence: shown together it would be read twice.
+        helperText={errors.password ? undefined : t('parents.auth.weakPassword')}
+        error={errors.password}
+      />
+      <PasswordField
+        label={t('parents.recovery.confirmPassword')}
+        value={confirmation}
+        onChangeText={correcting(setConfirmation, 'confirmation')}
+        autoComplete="new-password"
+        error={errors.confirmation}
+      />
+      {failure ? <Banner tone="danger" message={errorMessage(failure)} /> : null}
+      <Button submit label={t('parents.recovery.save')} loading={pending} />
+      <Button
+        variant="quiet"
+        label={t('parents.auth.useOtherAccount')}
+        onPress={onUseOtherAccount}
+      />
+    </Form>
+  );
+}
+
 export function NewPasswordScreen() {
   const useCases = useUseCases();
   const link = useRecoveryLink();
@@ -31,10 +88,7 @@ export function NewPasswordScreen() {
   const router = useRouter();
   const signOut = useSignOut();
   const { show } = useToast();
-  const [password, setPassword] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  const [errors, setErrors] = useState<{ password?: string; confirmation?: string }>({});
-  const save = useAppMutation(
+  const save = useSecretMutation(
     (value: string) => useCases.account.updatePassword.execute({ password: value }),
     {
       // The guard must already see a guardian when the panel opens.
@@ -45,18 +99,6 @@ export function NewPasswordScreen() {
       },
     },
   );
-
-  function submit() {
-    const found = {
-      password: newPasswordError(password),
-      confirmation: password === confirmation ? undefined : t('parents.recovery.passwordsDiffer'),
-    };
-    setErrors({
-      ...(found.password ? { password: found.password } : {}),
-      ...(found.confirmation ? { confirmation: found.confirmation } : {}),
-    });
-    if (!hasErrors(found)) return save.mutateAsync(password);
-  }
 
   const askAgain = (
     <Link className={sharedStyles.link} href="/recuperar-senha">
@@ -81,7 +123,17 @@ export function NewPasswordScreen() {
         </>
       );
     }
-    if (session.isError) return <Failure cause={session.error} onRetry={session.refetch} />;
+    if (session.isError && !session.data) {
+      return <Failure cause={session.error} onRetry={session.refetch} />;
+    }
+    return (
+      <KeepOnFailure failure={session.error} onRetry={session.refetch}>
+        {passwordStep()}
+      </KeepOnFailure>
+    );
+  }
+
+  function passwordStep() {
     if (!session.data || save.isSuccess) return <Loading />;
     // Only a recovery link leads here: a signed-in guardian cannot change the password without one.
     if (session.data.status !== 'PASSWORD_RECOVERY') {
@@ -93,26 +145,13 @@ export function NewPasswordScreen() {
       );
     }
     return (
-      <Form onSubmit={submit}>
-        <PasswordField
-          label={t('parents.recovery.newPassword')}
-          value={password}
-          onChangeText={setPassword}
-          autoComplete="new-password"
-          helperText={t('parents.auth.weakPassword')}
-          error={errors.password}
-        />
-        <PasswordField
-          label={t('parents.recovery.confirmPassword')}
-          value={confirmation}
-          onChangeText={setConfirmation}
-          autoComplete="new-password"
-          error={errors.confirmation}
-        />
-        {save.error ? <Banner tone="danger" message={errorMessage(save.error)} /> : null}
-        <Button submit label={t('parents.recovery.save')} loading={save.isPending} />
-        <Button variant="quiet" label={t('parents.auth.useOtherAccount')} onPress={signOut} />
-      </Form>
+      <NewPasswordForm
+        key={sessionIdentity(session.data)}
+        pending={save.isPending}
+        failure={save.error}
+        onSubmit={save.mutateAsync}
+        onUseOtherAccount={signOut}
+      />
     );
   }
 

@@ -2,7 +2,7 @@
 
 import type { InviteSummary } from '@app/application';
 import { t, type MessageKey } from '@app/i18n';
-import { Button, Dialog } from '@app/ui-web';
+import { Banner, Button, Dialog, Surface } from '@app/ui-web';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -15,9 +15,15 @@ import {
   useToast,
   useUseCases,
 } from '@/shared';
-import { formatDate } from '../format';
+import { formatDate, formatDateTime } from '../format';
 
 const emailOf = (invite: InviteSummary) => invite.email ?? t('parents.family.noEmail');
+
+/** Without an e-mail, only the validity tells one invite from another. */
+const cancelName = ({ email, expiresAt }: InviteSummary) =>
+  email
+    ? t('parents.family.cancelName', { email })
+    : t('parents.family.cancelNameNoEmail', { date: formatDateTime(expiresAt) });
 
 export function InviteList() {
   const useCases = useUseCases();
@@ -46,30 +52,34 @@ export function InviteList() {
         {(list) => (
           <ul className={sharedStyles.list}>
             {list.map((invite) => (
-              <li key={invite.id} className={sharedStyles.row}>
-                <div>
-                  <strong>{emailOf(invite)}</strong>
-                  <p className={sharedStyles.muted}>
-                    <span>{t(`parents.family.status${invite.status}` as MessageKey)}</span>
+              <li key={invite.id}>
+                <Surface tone={invite.status === 'PENDING' ? 'vanilla' : 'card'} padding={3}>
+                  <div className={sharedStyles.row}>
+                    <div>
+                      <strong>{emailOf(invite)}</strong>
+                      <p className={sharedStyles.muted}>
+                        <span>{t(`parents.family.status${invite.status}` as MessageKey)}</span>
+                        {invite.status === 'PENDING' ? (
+                          <span>
+                            {' · '}
+                            {t('parents.family.validUntil', { date: formatDate(invite.expiresAt) })}
+                          </span>
+                        ) : null}
+                      </p>
+                    </div>
                     {invite.status === 'PENDING' ? (
-                      <span>
-                        {' · '}
-                        {t('parents.family.validUntil', { date: formatDate(invite.expiresAt) })}
-                      </span>
+                      <Button
+                        variant="secondary"
+                        label={t('parents.family.cancelInvite')}
+                        accessibilityLabel={cancelName(invite)}
+                        onPress={() => {
+                          cancel.reset();
+                          setCancelling(invite);
+                        }}
+                      />
                     ) : null}
-                  </p>
-                </div>
-                {invite.status === 'PENDING' ? (
-                  <Button
-                    variant="secondary"
-                    label={t('parents.family.cancelInvite')}
-                    accessibilityLabel={t('parents.family.cancelName', { email: emailOf(invite) })}
-                    onPress={() => {
-                      cancel.reset();
-                      setCancelling(invite);
-                    }}
-                  />
-                ) : null}
+                  </div>
+                </Surface>
               </li>
             ))}
           </ul>
@@ -78,19 +88,22 @@ export function InviteList() {
       <Dialog
         open={cancelling !== undefined}
         title={t('parents.family.cancelTitle')}
-        description={cancel.error ? errorMessage(cancel.error) : t('parents.family.cancelDesc')}
+        description={t('parents.family.cancelDesc')}
         onClose={() => setCancelling(undefined)}
         closeLabel={t('common.actions.close')}
         primaryAction={{
           label: t('parents.family.cancelInvite'),
-          disabled: cancel.isPending,
+          // Not disabled while asking: that would throw the focus out of the dialog.
+          busy: cancel.isPending,
           onPress: () => cancelling && !cancel.isPending && cancel.mutate(cancelling.id),
         }}
         secondaryAction={{
           label: t('parents.family.keep'),
           onPress: () => setCancelling(undefined),
         }}
-      />
+      >
+        {cancel.error ? <Banner tone="danger" message={errorMessage(cancel.error)} /> : null}
+      </Dialog>
     </>
   );
 }

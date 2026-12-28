@@ -19,12 +19,19 @@ export function TextField({
   error,
   helperText,
   required = false,
+  requiredMark,
   accessibilityHint,
   testID,
   autoComplete,
-}: TextFieldProps & { autoComplete?: string }) {
+}: TextFieldProps & { autoComplete?: string; requiredMark?: string }) {
   return (
-    <FieldShell label={label} error={error} helperText={helperText} required={required}>
+    <FieldShell
+      label={label}
+      error={error}
+      helperText={helperText}
+      required={required}
+      requiredMark={requiredMark}
+    >
       {({ controlId, describedBy, invalid }) => (
         <input
           id={controlId}

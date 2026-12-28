@@ -6,10 +6,11 @@ import { Button } from '@app/ui-web';
 import { useState } from 'react';
 import {
   errorMessage,
+  failureCode,
   Form,
   sharedStyles,
   StandalonePage,
-  useAppMutation,
+  useSecretMutation,
   useRefreshSession,
   useUseCases,
 } from '@/shared';
@@ -20,11 +21,16 @@ export function ChildModeScreen() {
   const refreshSession = useRefreshSession();
   const [pin, setPin] = useState('');
   const [invalid, setInvalid] = useState<string>();
-  const leave = useAppMutation(
+  const leave = useSecretMutation(
     (value: string) => useCases.account.exitChildMode.execute({ pin: value }),
     { onSuccess: refreshSession },
   );
-  const error = invalid ?? (leave.error ? errorMessage(leave.error) : undefined);
+  // The server calls a PIN that does not match "invalid", which reads as a format problem.
+  const refusal =
+    failureCode(leave.error) === 'INVALID_PIN'
+      ? t('parents.childMode.wrongPin')
+      : leave.error && errorMessage(leave.error);
+  const error = invalid ?? refusal ?? undefined;
 
   function submit() {
     if (!validateGuardianPin(pin).success) return setInvalid(t('parents.pin.fourDigits'));
@@ -39,7 +45,12 @@ export function ChildModeScreen() {
         <PinInput
           label={t('parents.childMode.pinLabel')}
           value={pin}
-          onChangeText={setPin}
+          onChangeText={(typed) => {
+            setInvalid(undefined);
+            // Resetting a check on its way would hide that it is running.
+            if (leave.error) leave.reset();
+            setPin(typed);
+          }}
           error={error}
         />
         <Button submit label={t('parents.childMode.leave')} loading={leave.isPending} />

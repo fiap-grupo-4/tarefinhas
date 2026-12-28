@@ -11,6 +11,8 @@ export function useDeleteFamily() {
   const refreshSession = useRefreshSession();
   return useMutation({
     mutationKey: SIGN_OUT_KEY,
+    // The PIN is a secret: it must not outlive the attempt in the cache.
+    gcTime: 0,
     mutationFn: ({ pin }: { pin: string }) =>
       unwrap(useCases.account.deleteFamily.execute({ pin, confirmation: true })),
     onSuccess: async () => {

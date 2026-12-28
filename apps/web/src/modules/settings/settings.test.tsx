@@ -6,7 +6,8 @@ import type { UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { OwnPreferencesSync, SettingsScreen } from '.';
-import { queryKeys, useFamilyRealtime } from '@/shared';
+import { queryKeys, SIGN_OUT_KEY, useFamilyRealtime, useSignedOutByChoice } from '@/shared';
+import { useDeleteFamily } from './view-models/use-account';
 import { LookFollowsSession } from '@/composition/look-follows-session';
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -306,7 +307,10 @@ describe('the look follows the signed-in guardian', () => {
 
   it('does not carry the reduced motion of the previous guardian to the next one', async () => {
     const { backend } = guardianBackend();
-    backend.preferences.set(`GUARDIAN:${backend.guardianId}`, { ...darkSaved, reducedMotion: true });
+    backend.preferences.set(`GUARDIAN:${backend.guardianId}`, {
+      ...darkSaved,
+      reducedMotion: true,
+    });
     function Switching() {
       const [guardianId, setGuardianId] = useState(backend.guardianId);
       return (
@@ -372,6 +376,49 @@ describe('a change from another device', () => {
       (screen.getByRole('button', { name: t('parents.settings.save') }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
+  });
+
+  it('goes back to a value the guardian reverted, so a later save from another device reaches the form', async () => {
+    const sample = guardianBackend();
+    const { backend } = sample;
+    const view = renderApp(
+      <>
+        <RealtimeFor familyId={backend.familyId} />
+        <SettingsScreen />
+      </>,
+      { backend, path: '/configuracoes' },
+    );
+    await view.user.click(await screen.findByRole('radio', { name: '150%' }));
+    await view.user.click(screen.getByRole('radio', { name: '100%' }));
+    backend.preferences.set(`GUARDIAN:${backend.guardianId}`, { ...darkSaved, fontLevel: 3 });
+    emitFamilyEvent(backend, 'preferences');
+    expect(await screen.findByRole('radio', { name: '130%', checked: true })).toBeTruthy();
+  });
+
+  it('keeps an edit made while the save is running, and leaves it unsaved', async () => {
+    const sample = guardianBackend();
+    const { backend } = sample;
+    const view = renderApp(<SettingsScreen />, { backend, path: '/configuracoes' });
+    const originalSave = backend.preferencesRepository.save;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(backend.preferencesRepository, 'save').mockImplementationOnce(
+      async (profile, prefs) => {
+        await gate;
+        return originalSave(profile, prefs);
+      },
+    );
+    await view.user.click(await screen.findByRole('radio', { name: '150%' }));
+    await view.user.click(button(t('parents.settings.save')));
+    await view.user.click(radio('Escuro'));
+    release();
+    await waitFor(() =>
+      expect(backend.preferences.get(`GUARDIAN:${backend.guardianId}`)?.fontLevel).toBe(4),
+    );
+    expect(await screen.findByRole('radio', { name: 'Escuro', checked: true })).toBeTruthy();
+    expect((button(t('parents.settings.save')) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('keeps the guardian edits and saves them on top of the new values', async () => {
@@ -442,5 +489,43 @@ describe('the look leaves with the account', () => {
     await view.queryClient.invalidateQueries({ queryKey: queryKeys.session });
     await waitFor(() => expect(htmlAttribute('data-theme')).toBe('light'));
     expect(decodedCookie()).not.toContain('"theme":"dark"');
+  });
+});
+
+describe('the sign-out mark after a refused deletion', () => {
+  it('does not mark a sign-out, and the PIN leaves the cache', async () => {
+    const sample = guardianBackend();
+    function Probe() {
+      const deleteFamily = useDeleteFamily();
+      const marked = useSignedOutByChoice();
+      return (
+        <button type="button" onClick={() => deleteFamily.mutate({ pin: '0000' })}>
+          {marked ? 'marcado' : 'livre'}
+        </button>
+      );
+    }
+    const view = renderApp(<Probe />, { backend: sample.backend });
+    await view.user.click(screen.getByRole('button'));
+    await waitFor(() =>
+      expect(
+        view.queryClient
+          .getMutationCache()
+          .getAll()
+          .some((mutation) => mutation.state.status === 'error'),
+      ).toBe(true),
+    );
+    expect(screen.getByRole('button').textContent).toBe('livre');
+    view.unmount();
+    await waitFor(() =>
+      expect(
+        view.queryClient
+          .getMutationCache()
+          .getAll()
+          .filter(
+            (mutation) =>
+              JSON.stringify(mutation.options.mutationKey) === JSON.stringify(SIGN_OUT_KEY),
+          ),
+      ).toHaveLength(0),
+    );
   });
 });

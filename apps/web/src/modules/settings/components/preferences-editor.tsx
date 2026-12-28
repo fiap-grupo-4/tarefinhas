@@ -31,11 +31,14 @@ export function PreferencesEditor({
   const draft: Preferences = { ...saved, ...changes };
   const dirty = Object.keys(changedFields(changes, saved)).length > 0;
   const quietError = quietHoursError(draft.quietHours);
-  const save = useSavePreferences(profile, () => setChanges({}));
+  const save = useSavePreferences(profile, (sent) =>
+    setChanges((current) => changedFields(current, sent)),
+  );
   useUnsavedChanges(dirty);
 
+  // Only differences from the saved values are kept, so a reverted edit does not hide a later remote save.
   function change(patch: Partial<Preferences>) {
-    setChanges((current) => ({ ...current, ...patch }));
+    setChanges((current) => changedFields({ ...current, ...patch }, saved));
   }
 
   function submit() {

@@ -71,9 +71,12 @@ export function useRefreshSession() {
   }, [queryClient]);
 }
 
-/** The guard keeps no return path for who left on purpose: the next person is somebody else. */
-export const useSignedOutByChoice = () =>
-  useMutationState({ filters: { mutationKey: SIGN_OUT } }).length > 0;
+/** Only a sign out on its way or done counts: a refused one (a wrong PIN) must not send anyone to the sign in page. */
+export function useSignedOutByChoice() {
+  const running = useMutationState({ filters: { mutationKey: SIGN_OUT, status: 'pending' } });
+  const done = useMutationState({ filters: { mutationKey: SIGN_OUT, status: 'success' } });
+  return running.length > 0 || done.length > 0;
+}
 
 export function useSignOut(destination = '/entrar') {
   const useCases = useUseCases();

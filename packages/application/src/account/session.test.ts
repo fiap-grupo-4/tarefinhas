@@ -128,13 +128,14 @@ describe('OpenRecoverySession', () => {
     expect(after.success && after.data.status).toBe('GUARDIAN');
   });
 
-  it('leaves child mode only when the link opens', async () => {
+  it('keeps child mode, so leaving it still asks for the PIN (RN-07)', async () => {
     const { backend, useCases, url } = await setup();
     await backend.activeChild.set('child-1');
-    await useCases.account.openRecoverySession.execute({ url: redirectTo });
-    expect(await backend.activeChild.get()).toBe('child-1');
     await useCases.account.openRecoverySession.execute({ url });
-    expect(await backend.activeChild.get()).toBeUndefined();
+    const during = await useCases.account.getCurrentSession.execute();
+    expect(during.success && during.data.status).toBe('PASSWORD_RECOVERY');
+    await useCases.account.updatePassword.execute({ password: 'brand-new-pass' });
+    expect(await backend.activeChild.get()).toBe('child-1');
   });
 
   it('refuses what this device did not ask for and what is not a recovery link', async () => {
@@ -215,5 +216,114 @@ describe('Child mode left on the device', () => {
     expect(deleted.success).toBe(true);
     expect(signOut).toHaveBeenCalledWith({ localOnly: true });
     expect(await backend.activeChild.get()).toBeUndefined();
+  });
+});
+
+describe('Signing out that fails', () => {
+  const offline = async () => ({
+    success: false as const,
+    error: appError('NETWORK_ERROR', 'offline'),
+  });
+
+  it('keeps child mode', async () => {
+    const { backend, children } = createSampleFamily();
+    const useCases = createUseCases(backend);
+    await backend.activeChild.set(children.lia);
+    vi.spyOn(backend.auth, 'signOut').mockImplementation(offline);
+    const result = await useCases.account.signOut.execute();
+    expect(result.success).toBe(false);
+    expect(await backend.activeChild.get()).toBe(children.lia);
+  });
+
+  it('keeps a recovery session as one', async () => {
+    const { backend } = createSampleFamily();
+    const useCases = createUseCases(backend);
+    await useCases.account.requestPasswordReset.execute({ email: 'ana@exemplo.com' });
+    await useCases.account.openRecoverySession.execute({ url: backend.lastRecoveryUrl ?? '' });
+    vi.spyOn(backend.auth, 'signOut').mockImplementation(offline);
+    await useCases.account.signOut.execute();
+    const session = await useCases.account.getCurrentSession.execute();
+    expect(session.success && session.data.status).toBe('PASSWORD_RECOVERY');
+  });
+});
+
+describe('Creating a family on a device left in child mode', () => {
+  it('clears a child that is not in the new family', async () => {
+    const backend = new InMemoryBackend();
+    await backend.activeChild.set('child-of-another-family');
+    const created = await createUseCases(backend).account.createFamily.execute({
+      email: 'new@example.com',
+      password: 'long-password',
+      displayName: 'Bia',
+      familyName: 'Souza',
+      acceptedTerms: true,
+    });
+    expect(created.success).toBe(true);
+    expect(await backend.activeChild.get()).toBeUndefined();
+  });
+});
+
+describe('Device storage that fails', () => {
+  const broken = async (): Promise<never> => {
+    throw new Error('storage unavailable');
+  };
+  const credentials = { email: 'ana@exemplo.com', password: 'brand-new-pass' };
+  const failed = { success: false, error: { code: 'STORAGE_ERROR' } };
+
+  function setup() {
+    const sample = createSampleFamily();
+    return { ...sample, useCases: createUseCases(sample.backend) };
+  }
+
+  async function recoveryUrl({ backend, useCases }: ReturnType<typeof setup>) {
+    await backend.auth.signOut();
+    await useCases.account.requestPasswordReset.execute({ email: credentials.email });
+    return backend.lastRecoveryUrl ?? '';
+  }
+
+  it('does not undo a sign-in, a new password or a sign-out', async () => {
+    const { backend, useCases } = setup();
+    vi.spyOn(backend.recovery, 'set').mockImplementation(broken);
+    vi.spyOn(backend.activeChild, 'get').mockImplementation(broken);
+    expect(
+      await useCases.account.updatePassword.execute({ password: credentials.password }),
+    ).toMatchObject({ success: true });
+    expect(await useCases.account.signIn.execute(credentials)).toMatchObject({ success: true });
+    expect(await useCases.account.signOut.execute()).toMatchObject({ success: true });
+  });
+
+  it('leaves no unmarked session when a recovery cannot be recorded', async () => {
+    const context = setup();
+    const url = await recoveryUrl(context);
+    vi.spyOn(context.backend.recovery, 'set').mockImplementation(broken);
+    expect(await context.useCases.account.openRecoverySession.execute({ url })).toMatchObject(
+      failed,
+    );
+    const session = await context.useCases.account.getCurrentSession.execute();
+    expect(session.success && session.data.status).toBe('SIGNED_OUT');
+  });
+
+  it('does not report a guardian when the recovery mark cannot be read', async () => {
+    const { backend, useCases } = setup();
+    vi.spyOn(backend.recovery, 'get').mockImplementation(broken);
+    expect(await useCases.account.getCurrentSession.execute()).toMatchObject(failed);
+  });
+
+  it('reports that child mode did not change', async () => {
+    const { backend, children, useCases } = setup();
+    vi.spyOn(backend.activeChild, 'set').mockImplementation(broken);
+    expect(await useCases.account.openChildMode.execute({ childId: children.lia })).toMatchObject(
+      failed,
+    );
+    expect(await useCases.account.exitChildMode.execute({ pin: '1234' })).toMatchObject(failed);
+  });
+
+  it('does not undo a family deletion', async () => {
+    const { backend, useCases } = setup();
+    vi.spyOn(backend.activeChild, 'set').mockImplementation(broken);
+    vi.spyOn(backend.recovery, 'set').mockImplementation(broken);
+    expect(
+      await useCases.account.deleteFamily.execute({ pin: '1234', confirmation: true }),
+    ).toMatchObject({ success: true });
   });
 });

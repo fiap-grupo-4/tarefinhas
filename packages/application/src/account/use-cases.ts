@@ -30,6 +30,33 @@ function isRedirectUrl(url: string): boolean {
   );
 }
 
+// Device storage may throw. Best effort only where a lost write leaves the device as restricted as
+// before; everywhere else the caller gets `storageFailed`.
+async function bestEffort(write: () => Promise<void>): Promise<void> {
+  try {
+    await write();
+  } catch {
+    // The previous state stays.
+  }
+}
+
+const storageFailed = () =>
+  fail(appError('STORAGE_ERROR', 'Could not use the storage of this device'));
+
+// Child mode survives signing out and in: a saved password would otherwise get around the PIN
+// (RN-07). Only a leftover pointing at no child of the signed-in family is cleared.
+async function dropForeignChildMode(deps: {
+  activeChild: ActiveChildStore;
+  children: ChildRepository;
+}) {
+  await bestEffort(async () => {
+    const childId = await deps.activeChild.get();
+    if (!childId) return;
+    const child = await deps.children.get(childId);
+    if (child.success && !child.data) await deps.activeChild.set(undefined);
+  });
+}
+
 function validateCredentials(email: string, password: string): AppResult<void> {
   if (!emailPattern.test(email)) return fail(appError('INVALID_EMAIL', 'Email is invalid'));
   return validatePassword(password);
@@ -47,7 +74,14 @@ export class CreateFamily implements UseCase<
   CreateFamilyInput,
   { familyId: string; user: AuthUser }
 > {
-  constructor(private readonly deps: { auth: AuthGateway; families: FamilyGateway }) {}
+  constructor(
+    private readonly deps: {
+      auth: AuthGateway;
+      families: FamilyGateway;
+      activeChild: ActiveChildStore;
+      children: ChildRepository;
+    },
+  ) {}
 
   async execute(input: CreateFamilyInput) {
     if (!input.acceptedTerms)
@@ -63,7 +97,9 @@ export class CreateFamily implements UseCase<
       familyName: input.familyName.trim(),
       displayName: input.displayName.trim(),
     });
-    return family.success ? ok({ familyId: family.data.familyId, user: user.data }) : family;
+    if (!family.success) return family;
+    await dropForeignChildMode(this.deps);
+    return ok({ familyId: family.data.familyId, user: user.data });
   }
 }
 
@@ -83,34 +119,22 @@ export class SignIn implements UseCase<{ email: string; password: string }, Auth
     }
     const signedIn = await this.deps.auth.signIn(input);
     if (!signedIn.success) return signedIn;
-    await this.deps.recovery.set(undefined);
-    await this.dropForeignChildMode();
+    await bestEffort(() => this.deps.recovery.set(undefined));
+    await dropForeignChildMode(this.deps);
     return signedIn;
-  }
-
-  // Signing in never ends child mode for a child of this family: a saved password would then get
-  // around the PIN (RN-07). Only a leftover pointing at no child of the family is cleared.
-  private async dropForeignChildMode() {
-    const childId = await this.deps.activeChild.get();
-    if (!childId) return;
-    const child = await this.deps.children.get(childId);
-    if (child.success && !child.data) await this.deps.activeChild.set(undefined);
   }
 }
 
+// Child mode is kept: clearing it would leave a guardian session without it whenever signing out
+// fails, and signing back in would skip the PIN (RN-07).
 export class SignOut implements UseCase<void, void> {
-  constructor(
-    private readonly deps: {
-      auth: AuthGateway;
-      activeChild: ActiveChildStore;
-      recovery: RecoverySessionStore;
-    },
-  ) {}
+  constructor(private readonly deps: { auth: AuthGateway; recovery: RecoverySessionStore }) {}
 
   async execute() {
-    await this.deps.activeChild.set(undefined);
-    await this.deps.recovery.set(undefined);
-    return this.deps.auth.signOut();
+    const signedOut = await this.deps.auth.signOut();
+    // A session that is still alive must stay a recovery session.
+    if (signedOut.success) await bestEffort(() => this.deps.recovery.set(undefined));
+    return signedOut;
   }
 }
 
@@ -136,26 +160,25 @@ export class UpdatePassword implements UseCase<{ password: string }, void> {
     const password = validatePassword(input.password);
     if (!password.success) return password;
     const updated = await this.deps.auth.updatePassword(input.password);
-    if (updated.success) await this.deps.recovery.set(undefined);
+    if (updated.success) await bestEffort(() => this.deps.recovery.set(undefined));
     return updated;
   }
 }
 
+// Child mode is left as it is: after choosing the password, leaving it still takes the PIN (RN-07).
 export class OpenRecoverySession implements UseCase<{ url: string }, AuthUser> {
-  constructor(
-    private readonly deps: {
-      auth: AuthGateway;
-      activeChild: ActiveChildStore;
-      recovery: RecoverySessionStore;
-    },
-  ) {}
+  constructor(private readonly deps: { auth: AuthGateway; recovery: RecoverySessionStore }) {}
 
   async execute(input: { url: string }) {
     const session = await this.deps.auth.sessionFromRecoveryUrl(input.url);
     if (!session.success) return session;
-    await this.deps.recovery.set(session.data.id);
-    // Opening the link proves access to the guardian mailbox, so child mode ends here.
-    await this.deps.activeChild.set(undefined);
+    try {
+      await this.deps.recovery.set(session.data.id);
+    } catch {
+      // Unmarked, this session would pass for a signed-in guardian.
+      await this.deps.auth.signOut({ localOnly: true });
+      return storageFailed();
+    }
     return session;
   }
 }
@@ -174,7 +197,13 @@ export class GetCurrentSession implements UseCase<void, CurrentSession> {
     if (!current.success) return current;
     const user = current.data;
     if (!user) return ok<CurrentSession>({ status: 'SIGNED_OUT' });
-    if ((await this.deps.recovery.get()) === user.id) {
+    let recoveringUserId: string | undefined;
+    try {
+      recoveringUserId = await this.deps.recovery.get();
+    } catch {
+      return storageFailed();
+    }
+    if (recoveringUserId === user.id) {
       return ok<CurrentSession>({ status: 'PASSWORD_RECOVERY', user });
     }
     if (user.isAnonymous) {
@@ -215,7 +244,11 @@ export class OpenChildMode implements UseCase<{ childId: string }, void> {
     if (!found.success) return found;
     const child = found.data;
     if (!child || child.archived) return fail(appError('NOT_FOUND', 'Child not found'));
-    await this.deps.activeChild.set(child.id);
+    try {
+      await this.deps.activeChild.set(child.id);
+    } catch {
+      return storageFailed();
+    }
     return ok(undefined);
   }
 }
@@ -228,7 +261,11 @@ export class ExitChildMode implements UseCase<{ pin: string }, void> {
     if (!pin.success) return pin;
     const verified = await this.deps.account.verifyGuardianPin(pin.data);
     if (!verified.success) return verified;
-    await this.deps.activeChild.set(undefined);
+    try {
+      await this.deps.activeChild.set(undefined);
+    } catch {
+      return storageFailed();
+    }
     return ok(undefined);
   }
 }
@@ -337,8 +374,8 @@ export class DeleteFamily implements UseCase<{ pin: string; confirmation: boolea
     if (!pin.success) return pin;
     const deleted = await this.deps.account.deleteFamily(pin.data);
     if (!deleted.success) return deleted;
-    await this.deps.activeChild.set(undefined);
-    await this.deps.recovery.set(undefined);
+    await bestEffort(() => this.deps.activeChild.set(undefined));
+    await bestEffort(() => this.deps.recovery.set(undefined));
     // The account is gone, so this stays a success even if signing out reports a failure. The
     // local session is dropped without depending on the server.
     await this.deps.auth.signOut({ localOnly: true });

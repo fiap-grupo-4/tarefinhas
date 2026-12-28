@@ -146,18 +146,19 @@ export function createUseCases(backend: Ports) {
   };
   return {
     account: {
-      createFamily: new CreateFamily({ auth: backend.auth, families: backend.families }),
+      createFamily: new CreateFamily({
+        auth: backend.auth,
+        families: backend.families,
+        activeChild: backend.activeChild,
+        children: backend.childRepository,
+      }),
       signIn: new SignIn({
         auth: backend.auth,
         activeChild: backend.activeChild,
         children: backend.childRepository,
         recovery: backend.recovery,
       }),
-      signOut: new SignOut({
-        auth: backend.auth,
-        activeChild: backend.activeChild,
-        recovery: backend.recovery,
-      }),
+      signOut: new SignOut({ auth: backend.auth, recovery: backend.recovery }),
       requestPasswordReset: new RequestPasswordReset(backend.auth),
       setGuardianPin: new SetGuardianPin(backend.account),
       openChildMode: new OpenChildMode({
@@ -184,7 +185,6 @@ export function createUseCases(backend: Ports) {
       updatePassword: new UpdatePassword({ auth: backend.auth, recovery: backend.recovery }),
       openRecoverySession: new OpenRecoverySession({
         auth: backend.auth,
-        activeChild: backend.activeChild,
         recovery: backend.recovery,
       }),
       deleteFamily: new DeleteFamily({

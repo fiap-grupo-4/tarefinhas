@@ -69,12 +69,18 @@ describe('SignIn, SignOut and password reset', () => {
     expect(right.success && right.data.email).toBe('ana@exemplo.com');
   });
 
-  it('clears the active child on sign out', async () => {
+  it('keeps child mode through sign out and back in (RN-07)', async () => {
     const { backend, children } = createSampleFamily({ clock });
     const useCases = createUseCases(backend);
+    await useCases.account.updatePassword.execute({ password: 'brand-new-pass' });
     await useCases.account.openChildMode.execute({ childId: children.lia });
     await useCases.account.signOut.execute();
-    expect(await backend.activeChild.get()).toBeUndefined();
+    expect(await backend.activeChild.get()).toBe(children.lia);
+    await useCases.account.signIn.execute({
+      email: 'ana@exemplo.com',
+      password: 'brand-new-pass',
+    });
+    expect(await backend.activeChild.get()).toBe(children.lia);
   });
 
   it('validates the email before requesting a reset', async () => {

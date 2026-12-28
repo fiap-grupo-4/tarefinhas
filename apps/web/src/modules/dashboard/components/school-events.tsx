@@ -20,7 +20,7 @@ export function SchoolEvents({
   const events = useSchoolEvents(from, to);
   return (
     <Surface tone="sky" padding={4}>
-      <section aria-labelledby="panel-school-title" className={sharedStyles.stack}>
+      <section aria-labelledby="panel-school-title" className={styles.section}>
         <h2 id="panel-school-title">{t('parents.panel.schoolAgenda')}</h2>
         <QueryState
           query={events}

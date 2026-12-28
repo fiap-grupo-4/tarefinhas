@@ -129,9 +129,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  margin-left: auto;
   min-height: var(--touch-min);
   padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-button);
+  white-space: nowrap;
   background: var(--color-action-primary);
   color: var(--color-action-onPrimary);
   font-weight: var(--font-weight-semibold);
@@ -220,9 +222,14 @@
 }
 
 .chip[aria-pressed='true'] {
-  border-color: var(--color-action-primary);
-  background: var(--color-action-primary);
-  color: var(--color-action-onPrimary);
+  border-color: var(--color-text-default);
+  background: var(--color-text-default);
+  color: var(--color-surface-card);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .period {

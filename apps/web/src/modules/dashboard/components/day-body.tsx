@@ -49,7 +49,7 @@ export function DayBody({
             <>
               <p className={sharedStyles.muted}>{dayStateLine(states)}</p>
               <DayPeriods groups={groups} simple={simple} />
-              <section aria-labelledby="day-events-title" className={sharedStyles.stack}>
+              <section aria-labelledby="day-events-title" className={styles.section}>
                 <h2 id="day-events-title">{t('parents.day.schoolEvents')}</h2>
                 {dayEvents(list).length === 0 ? (
                   <p className={sharedStyles.muted}>{t('parents.day.noSchoolEvents')}</p>
@@ -140,7 +140,7 @@ function DayHelps({
 }) {
   const helps = useDayHelpRequests(childId, day);
   return (
-    <section aria-labelledby="day-help-title" className={sharedStyles.stack}>
+    <section aria-labelledby="day-help-title" className={styles.section}>
       <h2 id="day-help-title">{t('parents.day.helpRequests')}</h2>
       <QueryState
         query={helps}

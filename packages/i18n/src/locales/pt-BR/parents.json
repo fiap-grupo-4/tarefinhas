@@ -559,7 +559,7 @@
     "previewTaskMeta": "3 etapas · 10 min · 5 pontos",
     "previewWaitingLabel": "Aguardando",
     "previewWaitingRow": "Arrumar a mochila",
-    "previewSampleChild": "Lia"
+    "previewSampleChildNone": "Criança"
   },
   "help": {
     "title": "Pedido de ajuda",

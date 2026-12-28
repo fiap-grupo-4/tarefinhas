@@ -40,6 +40,7 @@ export function SettingsScreen() {
         profile={current.profile}
         name={current.name}
         area={current.profile.profileType === 'CHILD' ? 'child' : 'guardian'}
+        sampleChildName={children.data?.[0]?.nickname}
       />
       <AccountSection />
     </Page>
@@ -50,16 +51,24 @@ function SelectedPreferences({
   profile,
   name,
   area,
+  sampleChildName,
 }: {
   profile: ProfileRef;
   name: string;
   area: 'guardian' | 'child';
+  sampleChildName: string | undefined;
 }) {
   const saved = usePreferences(profile);
   return (
     <QueryState query={saved}>
       {(preferences) => (
-        <PreferencesEditor profile={profile} name={name} area={area} saved={preferences} />
+        <PreferencesEditor
+          profile={profile}
+          name={name}
+          area={area}
+          saved={preferences}
+          sampleChildName={sampleChildName}
+        />
       )}
     </QueryState>
   );

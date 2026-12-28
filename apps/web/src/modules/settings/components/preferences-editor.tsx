@@ -19,11 +19,13 @@ export function PreferencesEditor({
   name,
   area,
   saved,
+  sampleChildName,
 }: {
   profile: ProfileRef;
   name: string;
   area: Area;
   saved: Preferences;
+  sampleChildName: string | undefined;
 }) {
   // Only what the guardian changed is kept: a save from another device reaches the form and stays.
   const [changes, setChanges] = useState<Partial<Preferences>>({});
@@ -37,8 +39,12 @@ export function PreferencesEditor({
   useUnsavedChanges(dirty);
 
   // Only differences from the saved values are kept, so a reverted edit does not hide a later remote save.
+  // While a save runs, edits are kept as typed: the answer decides what was sent and what is still open.
   function change(patch: Partial<Preferences>) {
-    setChanges((current) => changedFields({ ...current, ...patch }, saved));
+    setChanges((current) => {
+      const next = { ...current, ...patch };
+      return save.isPending ? next : changedFields(next, saved);
+    });
   }
 
   function submit() {
@@ -52,7 +58,12 @@ export function PreferencesEditor({
   return (
     <div className={styles.editor}>
       <div className={styles.preview}>
-        <PreferencesPreview name={name} area={area} preferences={draft} />
+        <PreferencesPreview
+          name={name}
+          area={area}
+          preferences={draft}
+          sampleChildName={sampleChildName}
+        />
       </div>
       <div className={styles.form}>
         <Form onSubmit={submit}>

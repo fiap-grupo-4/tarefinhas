@@ -18,10 +18,13 @@ export function PreferencesPreview({
   name,
   area,
   preferences,
+  sampleChildName,
 }: {
   name: string;
   area: Area;
   preferences: Preferences;
+  /** A real child of the family for the guardian's sample; undefined when there is none yet. */
+  sampleChildName: string | undefined;
 }) {
   const appLevel = useTheme().theme.typography.levelScale;
   const { attributes } = resolveTheme(preferences, {}, area);
@@ -65,7 +68,7 @@ export function PreferencesPreview({
                 <p className={styles.count}>{SAMPLE_WAITING_COUNT}</p>
               </Surface>
               <Surface tone="card" padding={4}>
-                <p>{t('parents.settings.previewSampleChild')}</p>
+                <p>{sampleChildName ?? t('parents.settings.previewSampleChildNone')}</p>
                 <p className={sharedStyles.muted}>{t('parents.settings.previewWaitingRow')}</p>
               </Surface>
             </div>

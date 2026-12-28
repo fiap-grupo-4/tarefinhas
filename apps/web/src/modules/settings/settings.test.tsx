@@ -396,6 +396,32 @@ describe('a change from another device', () => {
     expect(await screen.findByRole('radio', { name: '130%', checked: true })).toBeTruthy();
   });
 
+  it('keeps an undo made while the save is running, so the form ends where the guardian left it', async () => {
+    const sample = guardianBackend();
+    const { backend } = sample;
+    const view = renderApp(<SettingsScreen />, { backend, path: '/configuracoes' });
+    const originalSave = backend.preferencesRepository.save;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(backend.preferencesRepository, 'save').mockImplementationOnce(
+      async (profile, prefs) => {
+        await gate;
+        return originalSave(profile, prefs);
+      },
+    );
+    await view.user.click(await screen.findByRole('radio', { name: '150%' }));
+    await view.user.click(button(t('parents.settings.save')));
+    await view.user.click(radio('100%'));
+    release();
+    await waitFor(() =>
+      expect(backend.preferences.get(`GUARDIAN:${backend.guardianId}`)?.fontLevel).toBe(4),
+    );
+    expect(await screen.findByRole('radio', { name: '100%', checked: true })).toBeTruthy();
+    expect((button(t('parents.settings.save')) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('keeps an edit made while the save is running, and leaves it unsaved', async () => {
     const sample = guardianBackend();
     const { backend } = sample;
@@ -452,11 +478,31 @@ describe('a change from another device', () => {
 });
 
 describe('the guardian preview', () => {
-  it('shows the waiting count card of the panel, not a bare sentence', async () => {
-    setup();
+  it('shows the name of a real child of the family, not a fixed name', async () => {
+    const sample = guardianBackend();
+    const { backend } = sample;
+    backend.children.clear();
+    backend.children.set('child-bia', {
+      id: 'child-bia',
+      familyId: backend.familyId,
+      nickname: 'Bia',
+      avatar: 'fox',
+      schoolStage: 'ELEMENTARY_1',
+      archived: false,
+    });
+    renderApp(<SettingsScreen />, { backend, path: '/configuracoes' });
     const preview = await screen.findByTestId('settings-preview');
     expect(within(preview).getByText('Aguardando')).toBeTruthy();
-    expect(within(preview).getByText('Lia')).toBeTruthy();
+    expect(await within(preview).findByText('Bia')).toBeTruthy();
+    expect(within(preview).queryByText('Lia')).toBeNull();
+  });
+
+  it('shows a neutral example when the family has no child yet', async () => {
+    const sample = guardianBackend();
+    sample.backend.children.clear();
+    renderApp(<SettingsScreen />, { backend: sample.backend, path: '/configuracoes' });
+    const preview = await screen.findByTestId('settings-preview');
+    expect(within(preview).getByText(t('parents.settings.previewSampleChildNone'))).toBeTruthy();
   });
 });
 

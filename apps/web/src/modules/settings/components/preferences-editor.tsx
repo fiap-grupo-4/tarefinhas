@@ -33,8 +33,11 @@ export function PreferencesEditor({
   const draft: Preferences = { ...saved, ...changes };
   const dirty = Object.keys(changedFields(changes, saved)).length > 0;
   const quietError = quietHoursError(draft.quietHours);
-  const save = useSavePreferences(profile, (sent) =>
-    setChanges((current) => changedFields(current, sent)),
+  const save = useSavePreferences(
+    profile,
+    (sent) => setChanges((current) => changedFields(current, sent)),
+    // A failed save keeps the edits, and drops the ones that already match what is saved.
+    () => setChanges((current) => changedFields(current, saved)),
   );
   useUnsavedChanges(dirty);
 

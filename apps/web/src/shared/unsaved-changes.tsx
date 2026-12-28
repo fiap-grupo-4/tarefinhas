@@ -2,6 +2,7 @@
 
 import { t } from '@app/i18n';
 import { Dialog } from '@app/ui-web';
+import { sessionIdentity, useSession } from './session';
 import {
   createContext,
   useContext,
@@ -25,6 +26,9 @@ const LeaveGuardContext = createContext<LeaveGuard | null>(null);
 export function LeaveGuardProvider({ children }: { children: ReactNode }) {
   const dirtyIds = useRef(new Set<string>());
   const [pending, setPending] = useState<{ leave: () => void }>();
+  // A discard waiting for one account must not sign another one out after an account change.
+  const owner = sessionIdentity(useSession().data);
+  useEffect(() => setPending(undefined), [owner]);
 
   const guard = useMemo<LeaveGuard>(
     () => ({

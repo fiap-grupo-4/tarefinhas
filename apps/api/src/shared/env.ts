@@ -19,6 +19,7 @@ export const envSchema = z.object({
   EXPO_ACCESS_TOKEN: optionalString,
   EVIDENCE_BUCKET: z.string().default('evidence'),
   PUBLIC_WEB_URL: z.string().default('http://localhost:3000'),
+  CORS_ORIGINS: optionalString,
 });
 
 export type Env = z.infer<typeof envSchema>;

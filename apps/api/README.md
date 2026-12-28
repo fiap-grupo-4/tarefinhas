@@ -65,7 +65,7 @@ pnpm --filter @app/api dev    # http://localhost:3333
 
 Swagger UI em `http://localhost:3333/docs` (fora de produção; `ENABLE_API_DOCS=true` para expor em prod). Veja a seção "Documentação da API (Swagger)" no README raiz para obter o JWT da responsável do seed (`ana@demo.dev` / `demo1234`).
 
-Variáveis em `.env` (carregado via `process.loadEnvFile`): `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` são obrigatórias; `SUPABASE_JWT_SECRET`, `JOBS_SECRET`, `EXPO_ACCESS_TOKEN`, `EVIDENCE_BUCKET`, `PUBLIC_WEB_URL`, `ENABLE_API_DOCS` são opcionais — referência completa em `.env.example`.
+Variáveis em `.env` (carregado via `process.loadEnvFile`): `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` são obrigatórias; `SUPABASE_JWT_SECRET`, `JOBS_SECRET`, `EXPO_ACCESS_TOKEN`, `EVIDENCE_BUCKET`, `PUBLIC_WEB_URL`, `CORS_ORIGINS`, `ENABLE_API_DOCS` são opcionais — referência completa em `.env.example`. O navegador só chama a API a partir da origem de `PUBLIC_WEB_URL` e das listadas em `CORS_ORIGINS`: em produção, `PUBLIC_WEB_URL` precisa ser o endereço real da web.
 
 ## Scripts
 

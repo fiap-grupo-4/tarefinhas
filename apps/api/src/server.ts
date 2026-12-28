@@ -18,6 +18,7 @@ import { jobsRoutes } from './modules/jobs';
 import { storeRoutes } from './modules/store';
 import { tasksRoutes } from './modules/tasks';
 import { registerAuth } from './plugins/auth';
+import { registerCors } from './plugins/cors';
 import { registerIdempotency } from './plugins/idempotency';
 import { registerSwagger } from './plugins/swagger';
 import { isDomainError, toApiError } from './shared/domain-error-mapper';
@@ -45,6 +46,8 @@ export async function buildServer({ env, application }: ServerOptions): Promise<
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+
+  registerCors(app, env);
 
   app.setNotFoundHandler(async (_request, reply) => {
     const body: ErrorResponse = { code: 'NOT_FOUND', message: 'Route not found' };

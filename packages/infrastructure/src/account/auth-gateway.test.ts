@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DbClient } from '../supabase';
 import { SupabaseAuthGateway } from './auth-gateway';
 import { createMemoryStorage } from './device-stores';
@@ -32,6 +32,60 @@ describe('SupabaseAuthGateway password recovery', () => {
       success: false,
       error: { code: 'SAME_PASSWORD' },
     });
+  });
+});
+
+describe('SupabaseAuthGateway note of recovery requests', () => {
+  const KEY = 'tarefinhas.recoveryRequests';
+  const ok = () => vi.fn().mockResolvedValue({ data: { user: { id: 'u' } }, error: null });
+
+  function device(auth: Record<string, unknown> = {}) {
+    const storage = createMemoryStorage();
+    const client = {
+      resetPasswordForEmail: vi.fn().mockResolvedValue({ error: null }),
+      ...auth,
+    };
+    const gatewayOfDevice = new SupabaseAuthGateway(
+      { auth: client } as unknown as DbClient,
+      storage,
+    );
+    return { auth: gatewayOfDevice, storage, reset: client.resetPasswordForEmail };
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it('drops the address from storage once the interval is over', async () => {
+    vi.useFakeTimers();
+    const { auth, storage, reset } = device();
+    await auth.requestPasswordReset('ana@demo.dev');
+    vi.advanceTimersByTime(61_000);
+    reset.mockResolvedValue({ error: { code: 'x', message: 'x' } });
+    await auth.requestPasswordReset('bia@demo.dev');
+    expect(await storage.getItem(KEY)).toBeNull();
+  });
+
+  it('forgets the addresses on sign out', async () => {
+    const { auth, storage } = device({ signOut: vi.fn().mockResolvedValue({ error: null }) });
+    await auth.requestPasswordReset('ana@demo.dev');
+    await auth.signOut();
+    expect(await storage.getItem(KEY)).toBeNull();
+  });
+
+  it('allows a new link after a sign up, which drops the pending verifier', async () => {
+    const { auth, reset } = device({ signUp: ok() });
+    await auth.requestPasswordReset('ana@demo.dev');
+    await auth.signUp({ email: 'bia@demo.dev', password: 'demo1234' });
+    expect((await auth.requestPasswordReset('ana@demo.dev')).success).toBe(true);
+    expect(reset).toHaveBeenCalledTimes(2);
+  });
+
+  it('shares the request on its way between spellings of the same address', async () => {
+    const { auth, reset } = device();
+    await Promise.all([
+      auth.requestPasswordReset('ana@demo.dev'),
+      auth.requestPasswordReset(' Ana@Demo.dev '),
+    ]);
+    expect(reset).toHaveBeenCalledTimes(1);
   });
 });
 

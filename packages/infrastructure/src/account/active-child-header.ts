@@ -13,19 +13,13 @@ export function createActiveChildHeader(deps: {
   families: SupabaseFamilyGateway;
   activeChild: ActiveChildStore;
 }) {
-  // An account never moves between families, so a found family can be remembered.
-  const familyByUser = new Map<string, string>();
-
+  // Not remembered between requests: an account changes family by deleting, creating or accepting.
   async function familyOfSession(): Promise<AppResult<string | undefined>> {
     const { data, error } = await deps.supabase.auth.getSession();
     if (error) return fail(remoteError(error));
     const user = data.session?.user;
     if (!user || user.is_anonymous) return ok(undefined);
-    const known = familyByUser.get(user.id);
-    if (known) return ok(known);
-    const found = await deps.families.familyOfUser(user.id);
-    if (found.success && found.data) familyByUser.set(user.id, found.data);
-    return found;
+    return deps.families.familyOfUser(user.id);
   }
 
   return async () => {

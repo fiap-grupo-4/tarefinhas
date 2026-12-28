@@ -75,6 +75,19 @@ describe('X-Active-Child-Id (RN-07)', () => {
     expect(sent.map((request) => request.child)).toEqual(['lia', null, null, 'lia']);
   });
 
+  it('follows the account when its family changes', async () => {
+    const { ports, useCases, sent, signIn } = app();
+    await ports.activeChild.set('family-a', 'lia');
+    await signIn('ana');
+    await useCases.account.listInvites.execute();
+
+    families.ana = 'family-c';
+    await useCases.account.listInvites.execute();
+    families.ana = 'family-a';
+
+    expect(sent.map((request) => request.child)).toEqual(['lia', null]);
+  });
+
   it('is left out when a device pairs, without erasing the marker', async () => {
     const { ports, useCases, sent, signIn } = app();
     await signIn('ana');

@@ -2,7 +2,7 @@ import { appError, type AppResult, type AuthGateway, type AuthUser } from '@app/
 import { ok } from '@app/domain';
 import { remoteError } from '../supabase';
 import type { KeyValueStorage } from './device-stores';
-import { RecentRecoveryRequests } from './recovery-requests';
+import { normalizeEmail, RecentRecoveryRequests } from './recovery-requests';
 import { invalidRecoveryLink, readRecoveryUrl } from './recovery-url';
 import { isSignedOut } from './session-errors';
 import type { DbClient } from '../supabase';
@@ -51,6 +51,8 @@ export class SupabaseAuthGateway implements AuthGateway {
   }
 
   async signUp(input: { email: string; password: string }) {
+    // Signing up replaces the pending verifier, so a link sent before no longer works.
+    await this.recentRequests.clear();
     const { data, error } = await this.supabase.auth.signUp(input);
     if (error || !data.user) return fail(remoteError(error));
     return ok(toAuthUser(data.user));
@@ -69,6 +71,7 @@ export class SupabaseAuthGateway implements AuthGateway {
   }
 
   async signOut(options?: { localOnly?: boolean }) {
+    await this.recentRequests.clear();
     try {
       const { error } = await this.supabase.auth.signOut(
         options?.localOnly ? { scope: 'local' } : undefined,
@@ -83,12 +86,13 @@ export class SupabaseAuthGateway implements AuthGateway {
   // server ties the link to the last request and the client drops its verifier. So a repeated
   // request stops here, and a double tap shares the one on its way.
   requestPasswordReset(email: string, redirectTo?: string): Promise<AppResult<void>> {
-    const pending = this.requesting.get(email);
+    const key = normalizeEmail(email);
+    const pending = this.requesting.get(key);
     if (pending) return pending;
     const result = this.sendPasswordReset(email, redirectTo).finally(() =>
-      this.requesting.delete(email),
+      this.requesting.delete(key),
     );
-    this.requesting.set(email, result);
+    this.requesting.set(key, result);
     return result;
   }
 

@@ -44,6 +44,36 @@ describe('Help requests', () => {
     expect(missing.success ? undefined : missing.error.code).toBe('NOT_FOUND');
   });
 
+  it('sends the idempotency key the caller gives when answering', async () => {
+    const sample = createSampleFamily({ clock });
+    const useCases = createUseCases(sample.backend);
+    sample.backend.activeChildId = sample.children.lia;
+    const occurrence = [...sample.backend.occurrences.values()].find(
+      (entry) => entry.taskId === sample.tasks.brushTeeth && entry.childId === sample.children.lia,
+    );
+    const opened = await useCases.help.requestHelp.execute({ occurrenceId: occurrence?.id ?? '' });
+    const helpRequestId = opened.success ? opened.data.helpRequestId : '';
+
+    const sentKeys: string[] = [];
+    const answer = sample.backend.help.answer;
+    sample.backend.help.answer = (id, value, key) => {
+      sentKeys.push(key);
+      return answer(id, value, key);
+    };
+    await useCases.help.answerHelpRequest.execute({
+      helpRequestId,
+      answer: 'ON_THE_WAY',
+      idempotencyKey: 'answer-once',
+    });
+    await useCases.help.answerHelpRequest.execute({
+      helpRequestId,
+      answer: 'ON_THE_WAY',
+      idempotencyKey: 'answer-once',
+    });
+
+    expect(sentKeys).toEqual(['answer-once', 'answer-once']);
+  });
+
   it('does not allow help on finished occurrences', async () => {
     const sample = createSampleFamily({ clock });
     const useCases = createUseCases(sample.backend);

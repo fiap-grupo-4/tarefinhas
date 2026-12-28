@@ -1,3 +1,4 @@
+import { t } from '@app/i18n';
 import type { MyDayEntry } from '@app/application';
 import { addDays, groupByPeriod, type Period, type SchoolEventType } from '@app/domain';
 
@@ -44,4 +45,22 @@ export function countDayStates(occurrences: DayOccurrence[]) {
     pending: countOf(['PENDING', 'IN_PROGRESS', 'RETURNED']),
     notDone: countOf(['NOT_DONE']),
   };
+}
+
+/** The day's states in words, with the singular and the plural where they differ. */
+export function dayStateLine(states: ReturnType<typeof countDayStates>): string {
+  return [
+    states.approved === 1
+      ? t('parents.day.approvedOne')
+      : t('parents.day.approvedMany', { count: states.approved }),
+    states.waiting === 1
+      ? t('parents.day.waitingOne')
+      : t('parents.day.waitingMany', { count: states.waiting }),
+    states.pending === 1
+      ? t('parents.day.pendingOne')
+      : t('parents.day.pendingMany', { count: states.pending }),
+    states.notDone === 1
+      ? t('parents.day.notDoneOne')
+      : t('parents.day.notDoneMany', { count: states.notDone }),
+  ].join(' · ');
 }

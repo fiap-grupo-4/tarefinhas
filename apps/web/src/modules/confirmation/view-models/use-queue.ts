@@ -1,11 +1,39 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { queryKeys, useAppMutation, useAppQuery, useCommandKeys, useUseCases } from '@/shared';
+import {
+  failureCode,
+  queryKeys,
+  useAppMutation,
+  useAppQuery,
+  useCommandKeys,
+  useUseCases,
+} from '@/shared';
 
 export function useConfirmationQueue() {
   const useCases = useUseCases();
   return useAppQuery(queryKeys.queue, () => useCases.confirmation.getConfirmationQueue.execute({}));
+}
+
+/** An item as the queue showed it. A resubmitted task has a new submission time, so a new action. */
+export interface QueueRef {
+  occurrenceId: string;
+  submittedAt?: string | undefined;
+}
+
+/** Identifies one submission: the same task sent again after a return is a different key. */
+export const queueRefKey = (ref: QueueRef) => `${ref.occurrenceId}@${ref.submittedAt ?? ''}`;
+
+export function approveActionOf(refs: QueueRef[]): string {
+  return `approve:${refs.map(queueRefKey).sort().join(',')}`;
+}
+
+export interface ReturnInput extends QueueRef {
+  message: string;
+}
+
+export function returnActionOf(input: ReturnInput): string {
+  return `return:${queueRefKey(input)}:${input.message}`;
 }
 
 /** Points and the day change with every decision, so those screens are refreshed too. */
@@ -19,48 +47,47 @@ function useRefreshAfterDecision() {
     );
 }
 
+/** A connection error may be retried with the same key; any other refusal ends the action. */
+const isTransportError = (cause: unknown) => failureCode(cause) === 'NETWORK_ERROR';
+
 /** Approves one occurrence or a batch. A retry of the same selection reuses its key. */
 export function useApproveOccurrences() {
   const useCases = useUseCases();
   const keys = useCommandKeys();
   const refresh = useRefreshAfterDecision();
-  const actionOf = (occurrenceIds: string[]) => `approve:${[...occurrenceIds].sort().join(',')}`;
   return useAppMutation(
-    (occurrenceIds: string[]) =>
+    (refs: QueueRef[]) =>
       useCases.confirmation.approveOccurrences.execute({
-        occurrenceIds,
-        idempotencyKey: keys.keyFor(actionOf(occurrenceIds)),
+        occurrenceIds: refs.map((ref) => ref.occurrenceId),
+        idempotencyKey: keys.keyFor(approveActionOf(refs)),
       }),
     {
-      onSuccess: async (_, occurrenceIds) => {
-        keys.settle(actionOf(occurrenceIds));
-        await refresh();
+      onSuccess: (_, refs) => keys.settle(approveActionOf(refs)),
+      onError: (cause, refs) => {
+        if (!isTransportError(cause)) keys.settle(approveActionOf(refs));
       },
+      onSettled: () => refresh(),
     },
   );
-}
-
-export interface ReturnInput {
-  occurrenceId: string;
-  message: string;
 }
 
 export function useReturnOccurrence() {
   const useCases = useUseCases();
   const keys = useCommandKeys();
   const refresh = useRefreshAfterDecision();
-  const actionOf = ({ occurrenceId, message }: ReturnInput) => `return:${occurrenceId}:${message}`;
   return useAppMutation(
     (input: ReturnInput) =>
       useCases.confirmation.returnOccurrence.execute({
-        ...input,
-        idempotencyKey: keys.keyFor(actionOf(input)),
+        occurrenceId: input.occurrenceId,
+        message: input.message,
+        idempotencyKey: keys.keyFor(returnActionOf(input)),
       }),
     {
-      onSuccess: async (_, input) => {
-        keys.settle(actionOf(input));
-        await refresh();
+      onSuccess: (_, input) => keys.settle(returnActionOf(input)),
+      onError: (cause, input) => {
+        if (!isTransportError(cause)) keys.settle(returnActionOf(input));
       },
+      onSettled: () => refresh(),
     },
   );
 }

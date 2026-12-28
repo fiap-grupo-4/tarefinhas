@@ -1,11 +1,18 @@
 'use client';
 
+import { businessRules } from '@app/domain';
 import { t } from '@app/i18n';
 import { Button, TextField } from '@app/ui-web';
 import { useState } from 'react';
 import { Form } from '@/shared';
-import { validateReturnDraft } from '../view-models/return';
+import { validateReturnDraft, type ReturnRefusal } from '../view-models/return';
 import styles from '../confirmation.module.css';
+
+function refusalText(refusal: ReturnRefusal): string {
+  return refusal === 'required'
+    ? t('parents.queue.returnRequired')
+    : t('parents.queue.returnTooLong', { max: businessRules.returnMessage.maxLength });
+}
 
 export function ReturnForm({
   pending,
@@ -17,13 +24,13 @@ export function ReturnForm({
   onCancel: () => void;
 }) {
   const [message, setMessage] = useState('');
-  const [invalid, setInvalid] = useState(false);
+  const [refusal, setRefusal] = useState<ReturnRefusal>();
 
   return (
     <Form
       onSubmit={() => {
         const draft = validateReturnDraft(message);
-        setInvalid(!draft.valid);
+        setRefusal(draft.valid ? undefined : draft.reason);
         if (draft.valid && !pending) return onSubmit(draft.message);
       }}
     >
@@ -34,7 +41,7 @@ export function ReturnForm({
           onChangeText={setMessage}
           placeholder={t('parents.queue.returnPlaceholder')}
           helperText={t('parents.queue.returnHint')}
-          {...(invalid ? { error: t('parents.queue.returnRequired') } : {})}
+          {...(refusal ? { error: refusalText(refusal) } : {})}
         />
         <div className={styles.actions}>
           <Button

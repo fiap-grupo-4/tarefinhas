@@ -21,8 +21,16 @@ import { batchSummary } from '../view-models/queue';
 import {
   useApproveOccurrences,
   useConfirmationQueue,
+  queueRefKey,
   useReturnOccurrence,
+  type QueueRef,
 } from '../view-models/use-queue';
+
+/** A notice is announced and focused each time it is set, even when its text repeats. */
+interface Notice {
+  text: string;
+  warning: boolean;
+}
 
 export function QueueScreen() {
   const queue = useConfirmationQueue();
@@ -31,9 +39,10 @@ export function QueueScreen() {
   const simple = useSimpleMode();
   const [selected, setSelected] = useState<string[]>([]);
   const [returning, setReturning] = useState<string>();
-  const [photo, setPhoto] = useState<ConfirmationQueueItem>();
+  const [photoId, setPhotoId] = useState<string>();
   const [outcomes, setOutcomes] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState<string>();
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<Notice>();
   const [index, setIndex] = useState(0);
   const noticeRef = useRef<HTMLDivElement>(null);
 
@@ -42,49 +51,83 @@ export function QueueScreen() {
   }, [notice]);
 
   const items = queue.data ?? [];
-  const shown = simple ? items.slice(index, index + 1) : items;
-  const busy = approve.isPending || returnTask.isPending;
+  // Selection is keyed by submission: an item that left and came back is not selected again.
+  const selectedItems = items.filter((item) => selected.includes(queueRefKey(refOf(item))));
 
-  function approveIds(ids: string[]) {
+  const current = Math.min(index, Math.max(items.length - 1, 0));
+  const shown = simple ? items.slice(current, current + 1) : items;
+  const busy = approve.isPending || returnTask.isPending;
+  const photo = items.find((item) => item.occurrenceId === photoId);
+  const approvingIds = new Set(
+    approve.isPending ? (approve.variables ?? []).map((ref) => ref.occurrenceId) : [],
+  );
+
+  function approveRefs(refs: QueueRef[]) {
     setNotice(undefined);
-    approve.mutate(ids, {
+    approve.mutate(refs, {
       onSuccess: (results) => {
         const summary = batchSummary(results);
+        // An item the server did not answer for failed too: it must not vanish without a word.
+        const answered = new Set(results.map((result) => result.occurrenceId));
+        const failed = [
+          ...summary.failed,
+          ...refs.map((ref) => ref.occurrenceId).filter((id) => !answered.has(id)),
+        ];
         const done = [...summary.approved, ...summary.alreadyHandled];
-        setSelected((current) => current.filter((id) => !done.includes(id)));
-        setOutcomes(
-          Object.fromEntries(
-            results
-              .filter((result) => result.outcome === 'FAILED')
-              .map((result) => [result.occurrenceId, t('parents.queue.itemFailed')]),
+        setSelected((list) =>
+          list.filter(
+            (key) =>
+              !refs.some((ref) => queueRefKey(ref) === key && done.includes(ref.occurrenceId)),
           ),
         );
-        setNotice(noticeFor(ids, items, summary));
+        setOutcomes(Object.fromEntries(failed.map((id) => [id, t('parents.queue.itemFailed')])));
+        if (refs.length === 1 && failed.length === 1) {
+          setRowErrors({ [refs[0]!.occurrenceId]: t('parents.queue.itemFailed') });
+          return;
+        }
+        setRowErrors({});
+        setNotice(singleNoticeFor(refs, items, summary) ?? noticeFor(results, items, failed));
+      },
+      onError: (cause) => {
+        if (refs.length === 1) {
+          setRowErrors({ [refs[0]!.occurrenceId]: errorMessage(cause) });
+        } else {
+          setNotice({ text: errorMessage(cause), warning: true });
+        }
       },
     });
   }
 
   function returnItem(item: ConfirmationQueueItem, message: string) {
+    setRowErrors({});
     returnTask.mutate(
-      { occurrenceId: item.occurrenceId, message },
+      { occurrenceId: item.occurrenceId, submittedAt: item.submittedAt, message },
       {
         onSuccess: () => {
           setReturning(undefined);
-          setNotice(t('parents.queue.returnedToast', { name: item.childNickname }));
+          setSelected((list) => list.filter((key) => key !== queueRefKey(refOf(item))));
+          setNotice({
+            text: t('parents.queue.returnedToast', { name: item.childNickname }),
+            warning: false,
+          });
         },
+        onError: (cause) => setRowErrors({ [item.occurrenceId]: errorMessage(cause) }),
       },
     );
   }
 
-  const toggle = (id: string) =>
-    setSelected((current) =>
-      current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id],
+  const toggle = (item: ConfirmationQueueItem) => {
+    const key = queueRefKey(refOf(item));
+    setSelected((list) =>
+      list.includes(key) ? list.filter((entry) => entry !== key) : [...list, key],
     );
+  };
+  const selectedRefs = selectedItems.map(refOf);
 
   return (
     <Page title={t('parents.titles.queue')}>
       <div className={sharedStyles.stack}>
-        <div className={sharedStyles.actions}>
+        <div className={styles.header}>
           <p className={sharedStyles.muted}>
             {queue.data ? countNote(items.length) : t('parents.queue.loading')}
           </p>
@@ -94,12 +137,12 @@ export function QueueScreen() {
                 variant="secondary"
                 label={t('parents.queue.selectAll')}
                 disabled={busy}
-                onPress={() => setSelected(items.map((item) => item.occurrenceId))}
+                onPress={() => setSelected(items.map((item) => queueRefKey(refOf(item))))}
               />
               <Button
-                label={t('parents.queue.approveSelected', { count: selected.length })}
-                disabled={busy || selected.length === 0}
-                onPress={() => approveIds(selected)}
+                label={t('parents.queue.approveSelected', { count: selectedRefs.length })}
+                disabled={busy || selectedRefs.length === 0}
+                onPress={() => approveRefs(selectedRefs)}
               />
             </div>
           )}
@@ -110,11 +153,10 @@ export function QueueScreen() {
           tabIndex={-1}
           role="status"
           aria-live="polite"
-          className={styles.notice}
+          className={notice ? (notice.warning ? styles.noticeWarning : styles.notice) : undefined}
         >
-          {notice ?? null}
+          {notice?.text ?? null}
         </div>
-        {approve.isError ? <p role="alert">{errorMessage(approve.error)}</p> : null}
 
         {queue.isPending ? <Loading /> : null}
         {queue.isError ? <Failure cause={queue.error} onRetry={queue.refetch} /> : null}
@@ -136,19 +178,19 @@ export function QueueScreen() {
               key={item.occurrenceId}
               item={item}
               full={!simple}
-              selected={selected.includes(item.occurrenceId)}
+              selected={selected.includes(queueRefKey(refOf(item)))}
               returning={returning === item.occurrenceId}
+              approving={approvingIds.has(item.occurrenceId)}
               outcome={outcomes[item.occurrenceId]}
+              error={rowErrors[item.occurrenceId]}
               pending={busy}
-              onToggle={() => toggle(item.occurrenceId)}
-              onApprove={() => approveIds([item.occurrenceId])}
+              onToggle={() => toggle(item)}
+              onApprove={() => approveRefs([refOf(item)])}
               onToggleReturn={() =>
-                setReturning((current) =>
-                  current === item.occurrenceId ? undefined : item.occurrenceId,
-                )
+                setReturning((list) => (list === item.occurrenceId ? undefined : item.occurrenceId))
               }
               onReturn={(message) => returnItem(item, message)}
-              onSeePhoto={() => setPhoto(item)}
+              onSeePhoto={() => setPhotoId(item.occurrenceId)}
               onRetryPhoto={() => void queue.refetch()}
             />
           ))}
@@ -156,14 +198,20 @@ export function QueueScreen() {
 
         {simple && items.length > 0 ? (
           <div className={sharedStyles.actions}>
+            <Button
+              variant="secondary"
+              label={t('parents.queue.previous')}
+              disabled={current === 0}
+              onPress={() => setIndex(current - 1)}
+            />
             <p role="status" className={sharedStyles.muted}>
-              {t('parents.queue.showingOne', { current: index + 1, total: items.length })}
+              {t('parents.queue.showingOne', { current: current + 1, total: items.length })}
             </p>
             <Button
               variant="secondary"
               label={t('parents.queue.next')}
-              disabled={index >= items.length - 1}
-              onPress={() => setIndex((current) => current + 1)}
+              disabled={current >= items.length - 1}
+              onPress={() => setIndex(current + 1)}
             />
           </div>
         ) : null}
@@ -172,38 +220,74 @@ export function QueueScreen() {
         <PhotoDialog
           title={photo.title}
           url={photo.evidenceUrl}
-          onClose={() => setPhoto(undefined)}
+          onClose={() => setPhotoId(undefined)}
+          onExpired={() => void queue.refetch()}
         />
       ) : null}
     </Page>
   );
 }
 
-function countNote(count: number) {
-  return t('parents.queue.countNote', { count });
+function refOf(item: ConfirmationQueueItem): QueueRef {
+  return { occurrenceId: item.occurrenceId, submittedAt: item.submittedAt };
 }
 
-function noticeFor(
-  ids: string[],
+function countNote(count: number) {
+  return count === 1 ? t('parents.queue.countNoteOne') : t('parents.queue.countNote', { count });
+}
+
+/** One item gets its own sentence: the task, the child and the points it earned. */
+function singleNoticeFor(
+  refs: QueueRef[],
   items: ConfirmationQueueItem[],
   summary: ReturnType<typeof batchSummary>,
-): string {
-  if (ids.length === 1) {
-    const item = items.find((entry) => entry.occurrenceId === ids[0]);
-    if (summary.alreadyHandled.length === 1) return t('parents.queue.alreadyHandled');
-    if (summary.approved.length === 1 && item)
-      return t('parents.queue.approvedToast', {
+): Notice | undefined {
+  if (refs.length !== 1) return undefined;
+  const item = items.find((entry) => entry.occurrenceId === refs[0]!.occurrenceId);
+  if (summary.alreadyHandled.length === 1)
+    return { text: t('parents.queue.alreadyHandled'), warning: false };
+  if (summary.approved.length === 1 && item) {
+    return {
+      text: t('parents.queue.approvedToast', {
         task: item.title,
         name: item.childNickname,
         points: item.points,
-      });
-    return t('parents.queue.itemFailed');
+      }),
+      warning: false,
+    };
   }
-  if (summary.failed.length === 0 && summary.alreadyHandled.length === 0) {
-    return t('parents.queue.approveSuccessAll');
+  return undefined;
+}
+
+/** The result of a batch in words: what went through, what was already done, and which tasks failed. */
+function noticeFor(
+  results: Parameters<typeof batchSummary>[0],
+  items: ConfirmationQueueItem[],
+  failedIds: string[],
+): Notice {
+  const summary = batchSummary(results);
+  const parts: string[] = [];
+  if (summary.approved.length > 0) {
+    parts.push(
+      summary.approved.length === 1
+        ? t('parents.queue.approvedOne')
+        : t('parents.queue.approvedMany', { count: summary.approved.length }),
+    );
   }
-  return t('parents.queue.batchSummary', {
-    approved: summary.approved.length,
-    already: summary.alreadyHandled.length,
+  if (summary.alreadyHandled.length > 0) {
+    parts.push(
+      summary.alreadyHandled.length === 1
+        ? t('parents.queue.alreadyOne')
+        : t('parents.queue.alreadyMany', { count: summary.alreadyHandled.length }),
+    );
+  }
+  // The refetch removes a failed item only if the server approved it, so the names come from the list shown before.
+  const failedNames = failedIds.map((id) => {
+    const item = items.find((entry) => entry.occurrenceId === id);
+    return item ? `${item.title} (${item.childNickname})` : id;
   });
+  if (failedNames.length > 0) {
+    parts.push(t('parents.queue.batchFailed', { tasks: failedNames.join(', ') }));
+  }
+  return { text: parts.join(' '), warning: failedNames.length > 0 };
 }

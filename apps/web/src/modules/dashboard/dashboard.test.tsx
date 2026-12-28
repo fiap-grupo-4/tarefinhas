@@ -3,12 +3,12 @@ import { createUseCases, type InMemoryBackend, type SampleFamily } from '@app/ap
 import { appError } from '@app/application';
 import { fail } from '@app/domain';
 import { t } from '@app/i18n';
-import { screen, waitFor, within } from '@testing-library/react';
+import { renderHook, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
 import { useFamilyRealtime } from '@/shared';
 import { DayScreen, PanelScreen } from '.';
-import { localDay } from './view-models/calendar';
+import { localDay, timeOf } from './view-models/calendar';
 
 const today = localDay(new Date());
 
@@ -39,6 +39,11 @@ function familyWithProgress(): SampleFamily {
   return family;
 }
 
+/** The card of one total, found by its label. */
+const totalOf = (label: string) => screen.getByText(label).closest('div') as HTMLElement;
+const findTotal = async (label: string) =>
+  (await screen.findByText(label)).closest('div') as HTMLElement;
+
 const weekRegion = (name: string) => screen.getByRole('region', { name: `Semana de ${name}` });
 
 describe('panel of the week', () => {
@@ -64,13 +69,23 @@ describe('panel of the week', () => {
     expect(opened.success).toBe(true);
     const view = renderApp(<PanelScreen />, { backend, path: '/painel' });
 
-    const onMyWay = await screen.findByRole('button', { name: t('parents.panel.onMyWay') });
+    const onMyWay = await screen.findByRole('button', {
+      name: t('parents.panel.onMyWayFor', { task: 'Lição de casa', name: 'Theo' }),
+    });
     await view.user.click(onMyWay);
     expect(await screen.findByText(t('parents.panel.helpAnswered', { name: 'Theo' }))).toBeTruthy();
 
-    await view.user.click(screen.getByRole('button', { name: t('parents.panel.resolved') }));
+    await view.user.click(
+      screen.getByRole('button', {
+        name: t('parents.panel.resolvedFor', { task: 'Lição de casa', name: 'Theo' }),
+      }),
+    );
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: t('parents.panel.resolved') })).toBeNull(),
+      expect(
+        screen.queryByRole('button', {
+          name: t('parents.panel.resolvedFor', { task: 'Lição de casa', name: 'Theo' }),
+        }),
+      ).toBeNull(),
     );
   });
 
@@ -87,7 +102,7 @@ describe('panel of the week', () => {
       </>,
       { backend, path: '/painel' },
     );
-    expect(await screen.findByRole('link', { name: /as 1 confirmações/ })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: /a confirmação/ })).toBeTruthy();
 
     setStatus(backend, tasks.tidyRoom, children.lia, 'SUBMITTED');
     backend.emit({ topic: 'occurrence', type: 'UPDATE' });
@@ -119,6 +134,67 @@ describe('panel of the week', () => {
     backend.childRepository.list = list;
     await view.user.click(screen.getByRole('button', { name: t('common.actions.tryAgain') }));
     expect(await screen.findByRole('region', { name: 'Semana de Lia' })).toBeTruthy();
+  });
+
+  it('shows dashes, not zeros, while the totals are loading', async () => {
+    const { backend } = familyWithProgress();
+    const occurrences = backend.weeklyPanel.occurrences;
+    backend.weeklyPanel.occurrences = () => new Promise(() => undefined);
+    renderApp(<PanelScreen />, { backend, path: '/painel' });
+    const done = await findTotal(t('parents.panel.totalDoneThisWeek'));
+    expect(within(done).getByText('–')).toBeTruthy();
+    backend.weeklyPanel.occurrences = occurrences;
+  });
+
+  it('retries the weeks that could not be loaded, and does not show zero for them', async () => {
+    const { backend } = familyWithProgress();
+    const occurrences = backend.weeklyPanel.occurrences;
+    backend.weeklyPanel.occurrences = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    const view = renderApp(<PanelScreen />, { backend, path: '/painel' });
+    expect((await screen.findAllByText(t('errors.NETWORK_ERROR'))).length).toBeGreaterThan(0);
+    const done = totalOf(t('parents.panel.totalDoneThisWeek'));
+    expect(within(done).getByText('–')).toBeTruthy();
+    backend.weeklyPanel.occurrences = occurrences;
+    const [retry] = await screen.findAllByRole('button', { name: t('common.actions.tryAgain') });
+    await view.user.click(retry!);
+    expect(await screen.findByRole('region', { name: 'Semana de Lia' })).toBeTruthy();
+  });
+
+  it('labels the totals for the week in view, not for today', async () => {
+    const { backend } = familyWithProgress();
+    const view = renderApp(<PanelScreen />, { backend, path: '/painel' });
+    await screen.findByRole('region', { name: 'Semana de Lia' });
+    await view.user.click(screen.getByRole('button', { name: t('parents.panel.previousWeek') }));
+    expect(await screen.findByText(/Feitas: na semana de/)).toBeTruthy();
+    expect(screen.queryByText(t('parents.panel.totalPendingToday'))).toBeNull();
+  });
+
+  it('says how many tasks are done in the singular when there is one', async () => {
+    const { backend } = familyWithProgress();
+    renderApp(<PanelScreen />, { backend, path: '/painel' });
+    expect(await screen.findByText(/1 feita · 1 aguardando/)).toBeTruthy();
+  });
+
+  it('names the task and the child in the help buttons, and keeps the focus on the answer', async () => {
+    const { backend, tasks, children } = familyWithProgress();
+    const useCases = createUseCases(backend);
+    backend.activeChildId = children.theo;
+    setStatus(backend, tasks.homework, children.theo, 'PENDING');
+    await useCases.help.requestHelp.execute({
+      occurrenceId: occurrenceOf(backend, tasks.homework, children.theo).id,
+    });
+    const view = renderApp(<PanelScreen />, { backend, path: '/painel' });
+    const onMyWay = await screen.findByRole('button', {
+      name: t('parents.panel.onMyWayFor', { task: 'Lição de casa', name: 'Theo' }),
+    });
+    expect(onMyWay).toBeTruthy();
+    await view.user.click(
+      screen.getByRole('button', {
+        name: t('parents.panel.resolvedFor', { task: 'Lição de casa', name: 'Theo' }),
+      }),
+    );
+    const answer = await screen.findByText(t('parents.panel.helpResolved'));
+    expect(document.activeElement).toBe(answer);
   });
 
   it('invites to add a child when the family has none', async () => {
@@ -165,6 +241,32 @@ describe('day detail', () => {
   });
 
   it('shows the school events and the help requests of the day', async () => {
+    const { backend, tasks, children } = familyWithProgress();
+    const useCases = createUseCases(backend);
+    backend.activeChildId = children.theo;
+    setStatus(backend, tasks.homework, children.theo, 'PENDING');
+    await useCases.help.requestHelp.execute({
+      occurrenceId: occurrenceOf(backend, tasks.homework, children.theo).id,
+    });
+    const listed = await useCases.help.listHelpRequestsByDay.execute({
+      childId: children.theo,
+      from: today,
+      to: today,
+    });
+    if (!listed.success) throw new Error('the day has no help requests to read');
+    const [request] = listed.data;
+    renderApp(<DayScreen day={today} childId={children.theo} />, { backend, path: '/painel' });
+
+    expect(
+      await screen.findByText(
+        t('parents.day.helpAt', { name: 'Theo', time: timeOf(request!.createdAt) }),
+        { exact: false },
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(new RegExp(t('parents.day.helpStatus.OPEN')))).toBeTruthy();
+  });
+
+  it('shows the school events of the day', async () => {
     const { backend } = familyWithProgress();
     renderApp(<DayScreen day={backend.dayAfter(2)} childId={[...backend.children.keys()][0]} />, {
       backend,

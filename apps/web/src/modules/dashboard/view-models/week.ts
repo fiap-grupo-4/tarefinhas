@@ -1,4 +1,5 @@
 import type { DaySummary } from '@app/domain';
+import { t } from '@app/i18n';
 import { parseDay, weekdayLabel } from './calendar';
 
 export interface WeekCell {
@@ -26,13 +27,21 @@ export function weekCells(days: DaySummary[], today: string): WeekCell[] {
   }));
 }
 
-export function weekTotals(childrenDays: DaySummary[][], today: string) {
+export interface WeekTotals {
+  done: number;
+  pending: number;
+  /** Pending counts for today when the week holds today; the whole week otherwise. */
+  pendingScope: 'today' | 'week';
+}
+
+export function weekTotals(childrenDays: DaySummary[][], today: string): WeekTotals {
   const all = childrenDays.flat();
+  const holdsToday = all.some((summary) => summary.day === today);
+  const counted = holdsToday ? all.filter((summary) => summary.day === today) : all;
   return {
     done: sum(all.map((summary) => summary.done)),
-    pendingToday: sum(
-      all.filter((summary) => summary.day === today).map((summary) => summary.pending),
-    ),
+    pending: sum(counted.map((summary) => summary.pending)),
+    pendingScope: holdsToday ? 'today' : 'week',
   };
 }
 
@@ -40,10 +49,20 @@ function sum(values: number[]) {
   return values.reduce((total, value) => total + value, 0);
 }
 
-export function childSummary(days: DaySummary[]) {
-  return {
-    done: sum(days.map((summary) => summary.done)),
-    waiting: sum(days.map((summary) => summary.awaitingConfirmation)),
-    notDone: sum(days.map((summary) => summary.notDone)),
-  };
+/** One child's week in words, with the singular and the plural where they differ. */
+export function weekSummaryLine(days: DaySummary[]): string {
+  const done = sum(days.map((summary) => summary.done));
+  const waiting = sum(days.map((summary) => summary.awaitingConfirmation));
+  const notDone = sum(days.map((summary) => summary.notDone));
+  return [
+    done === 1
+      ? t('parents.panel.childDoneOne')
+      : t('parents.panel.childDoneMany', { count: done }),
+    waiting === 1
+      ? t('parents.panel.childWaitingOne')
+      : t('parents.panel.childWaitingMany', { count: waiting }),
+    notDone === 1
+      ? t('parents.panel.childNotDoneOne')
+      : t('parents.panel.childNotDoneMany', { count: notDone }),
+  ].join(' · ');
 }

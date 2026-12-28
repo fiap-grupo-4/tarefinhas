@@ -5,7 +5,7 @@ import { t } from '@app/i18n';
 import { Avatar, Surface } from '@app/ui-web';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { QueryState, sharedStyles } from '@/shared';
-import { childSummary } from '../view-models/week';
+import { weekSummaryLine } from '../view-models/week';
 import { WeekTable } from './week-table';
 import styles from '../dashboard.module.css';
 
@@ -26,9 +26,7 @@ export function ChildWeekCard({
           <h2>{child.nickname}</h2>
         </div>
         {week.data ? (
-          <span className={sharedStyles.muted}>
-            {t('parents.panel.childSummary', childSummary(week.data.days))}
-          </span>
+          <span className={sharedStyles.muted}>{weekSummaryLine(week.data.days)}</span>
         ) : null}
       </div>
       <QueryState query={week}>

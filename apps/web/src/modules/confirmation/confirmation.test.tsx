@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { appError } from '@app/application';
 import type { InMemoryBackend, SampleFamily } from '@app/application/testing';
-import { fail } from '@app/domain';
+import { businessRules, fail } from '@app/domain';
 import { t } from '@app/i18n';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { expectNoAxeViolations, guardianBackend, renderApp } from '@/testing/render';
+import { useFamilyRealtime } from '@/shared';
 import { QueueScreen } from '.';
 
 /** Puts today's occurrence of a task in the queue, as if the child had sent it. */
@@ -40,7 +41,7 @@ describe('confirmation queue', () => {
     expect(backend.balance(children.lia)).toBe(15);
   });
 
-  it('approves a selected batch, showing the result of each item', async () => {
+  it('names the failed tasks in the batch notice, even when their rows leave the queue', async () => {
     const { backend, children, tasks, theoId } = familyWithSubmissions();
     const extraId = submit(backend, tasks.tidyRoom, children.lia);
     const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
@@ -50,20 +51,18 @@ describe('confirmation queue', () => {
 
     // Another guardian approves one of them after the queue was shown.
     backend.occurrences.set(extraId, { ...backend.occurrences.get(extraId)!, status: 'APPROVED' });
-    // The API fails one item of the batch.
+    // The batch reports one item as failed, although the server did approve it: its row leaves on refetch.
     const approveBatch = backend.confirmations.approveBatch;
     backend.confirmations.approveBatch = async (ids, key) => {
-      const result = await approveBatch(
-        ids.filter((id) => id !== theoId),
-        key,
-      );
+      const result = await approveBatch(ids, key);
       if (!result.success) return result;
       return {
         ...result,
-        data: [
-          ...result.data,
-          { occurrenceId: theoId, outcome: 'FAILED' as const, errorCode: 'INTERNAL_ERROR' },
-        ],
+        data: result.data.map((item) =>
+          item.occurrenceId === theoId
+            ? { ...item, outcome: 'FAILED' as const, errorCode: 'INTERNAL_ERROR' }
+            : item,
+        ),
       };
     };
 
@@ -72,10 +71,10 @@ describe('confirmation queue', () => {
       screen.getByRole('button', { name: t('parents.queue.approveSelected', { count: 3 }) }),
     );
 
-    expect(await screen.findByText(/1 aprovadas agora/)).toBeTruthy();
-    expect(screen.getByText(/já estavam aprovadas por outro responsável/)).toBeTruthy();
-    const failed = await waitFor(() => rowOf('Desenhar'));
-    expect(within(failed).getByText(t('parents.queue.itemFailed'))).toBeTruthy();
+    expect(await screen.findByText(/1 aprovada agora\./)).toBeTruthy();
+    expect(screen.getByText(/1 já estava aprovada por outro responsável\./)).toBeTruthy();
+    expect(screen.getByText(/Não foi possível aprovar: Desenhar \(Theo\)\./)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Desenhar')).toBeNull());
   });
 
   it('returns an item only with a message, refusing an empty one beside the field', async () => {
@@ -102,6 +101,66 @@ describe('confirmation queue', () => {
       ).toBeNull(),
     );
     expect(backend.balance(children.lia)).toBe(0);
+  });
+
+  it('keeps a failed return in its row, with the error beside it and focused', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    const decide = backend.confirmations.decide;
+    backend.confirmations.decide = (input, key) =>
+      input.decision === 'RETURN'
+        ? Promise.resolve(fail(appError('NETWORK_ERROR', 'offline')))
+        : decide(input, key);
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.returnItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    await view.user.type(screen.getByLabelText(t('parents.queue.returnLabel')), 'Guarde o lápis');
+    await view.user.click(screen.getByRole('button', { name: t('parents.queue.returnSend') }));
+    const error = await within(rowOf('Lição de casa')).findByRole('alert');
+    expect(error.textContent).toContain(t('errors.NETWORK_ERROR'));
+    expect(document.activeElement).toBe(error);
+  });
+
+  it('refuses a return longer than the limit beside the field', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.returnItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    const field = screen.getByLabelText(t('parents.queue.returnLabel'));
+    await view.user.type(field, 'a'.repeat(businessRules.returnMessage.maxLength + 1));
+    await view.user.click(screen.getByRole('button', { name: t('parents.queue.returnSend') }));
+    expect(
+      await screen.findByText(
+        t('parents.queue.returnTooLong', { max: businessRules.returnMessage.maxLength }),
+      ),
+    ).toBeTruthy();
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('keeps a valid item on screen in simple mode when the last one leaves', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, {
+      backend,
+      path: '/confirmacoes',
+      complexity: 'simple',
+    });
+    await view.user.click(await screen.findByRole('button', { name: t('parents.queue.next') }));
+    await view.user.click(
+      await screen.findByRole('button', {
+        name: t('parents.queue.approveItem', { task: 'Desenhar', kid: 'Theo' }),
+      }),
+    );
+    expect(
+      await screen.findByText(t('parents.queue.showingOne', { current: 1, total: 1 })),
+    ).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: t('parents.queue.previous') })).toBeTruthy();
   });
 
   it('opens the evidence photo by its signed link and returns the focus when closed', async () => {
@@ -148,6 +207,98 @@ describe('confirmation queue', () => {
     );
     await waitFor(() => expect(keys).toHaveLength(3));
     expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it('reads the queue again after a failed approval, so the row shows its real state', async () => {
+    const { backend } = familyWithSubmissions();
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    await screen.findByText('Lição de casa');
+    let reads = 0;
+    const queue = backend.confirmations.queue;
+    backend.confirmations.queue = (options) => {
+      reads += 1;
+      return queue(options);
+    };
+    const decide = backend.confirmations.decide;
+    backend.confirmations.decide = () =>
+      Promise.resolve(fail(appError('NETWORK_ERROR', 'offline')));
+    await view.user.click(
+      screen.getByRole('button', {
+        name: t('parents.queue.approveItem', { task: 'Lição de casa', kid: 'Lia' }),
+      }),
+    );
+    await waitFor(() => expect(reads).toBeGreaterThan(0));
+    backend.confirmations.decide = decide;
+  });
+
+  it('asks for a fresh photo link when the signed one has expired', async () => {
+    const { backend, tasks, children } = familyWithSubmissions();
+    submit(backend, tasks.tidyRoom, children.lia, { evidencePath: 'lia/room.jpg' });
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    await view.user.click(
+      await screen.findByRole('button', { name: new RegExp(t('parents.queue.seePhoto')) }),
+    );
+    let reads = 0;
+    const queue = backend.confirmations.queue;
+    backend.confirmations.queue = (options) => {
+      reads += 1;
+      return queue(options);
+    };
+    const image = within(screen.getByRole('dialog')).getByRole('img');
+    expect(image.getAttribute('referrerpolicy')).toBe('no-referrer');
+    fireEvent.error(image);
+    await waitFor(() => expect(reads).toBeGreaterThan(0));
+  });
+
+  it('names an item of the batch that the server gave no answer for', async () => {
+    const { backend, children, tasks, theoId } = familyWithSubmissions();
+    submit(backend, tasks.tidyRoom, children.lia);
+    const view = renderApp(<QueueScreen />, { backend, path: '/confirmacoes' });
+    await screen.findByText('Desenhar');
+    const approveBatch = backend.confirmations.approveBatch;
+    backend.confirmations.approveBatch = async (ids, key) => {
+      const result = await approveBatch(ids, key);
+      if (!result.success) return result;
+      return { ...result, data: result.data.filter((item) => item.occurrenceId !== theoId) };
+    };
+    await view.user.click(screen.getByRole('button', { name: t('parents.queue.selectAll') }));
+    await view.user.click(
+      screen.getByRole('button', { name: t('parents.queue.approveSelected', { count: 3 }) }),
+    );
+    expect(await screen.findByText(/Não foi possível aprovar: Desenhar \(Theo\)\./)).toBeTruthy();
+  });
+
+  it('does not select again a task that left the queue and came back resubmitted', async () => {
+    const { backend, tasks, children, liaId } = familyWithSubmissions();
+    function Realtime() {
+      useFamilyRealtime(backend.familyId);
+      return null;
+    }
+    const view = renderApp(
+      <>
+        <Realtime />
+        <QueueScreen />
+      </>,
+      { backend, path: '/confirmacoes' },
+    );
+    const box = await screen.findByRole('checkbox', {
+      name: t('parents.queue.selectItem', { task: 'Lição de casa', kid: 'Lia' }),
+    });
+    await view.user.click(box);
+    expect((box as HTMLInputElement).checked).toBe(true);
+
+    // The task leaves the queue, then comes back with a new submission.
+    backend.occurrences.set(liaId, { ...backend.occurrences.get(liaId)!, status: 'PENDING' });
+    backend.emit({ topic: 'occurrence', type: 'UPDATE' });
+    await waitFor(() => expect(screen.queryByText('Lição de casa')).toBeNull());
+    submit(backend, tasks.homework, children.lia);
+    backend.submittedAtOf.set(liaId, '2030-01-07T09:00:00.000Z');
+    backend.emit({ topic: 'occurrence', type: 'UPDATE' });
+
+    const again = await screen.findByRole('checkbox', {
+      name: t('parents.queue.selectItem', { task: 'Lição de casa', kid: 'Lia' }),
+    });
+    expect((again as HTMLInputElement).checked).toBe(false);
   });
 
   it('shows the empty state when nothing waits', async () => {

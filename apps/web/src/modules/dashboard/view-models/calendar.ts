@@ -1,3 +1,5 @@
+import { t } from '@app/i18n';
+
 const pad = (value: number) => String(value).padStart(2, '0');
 
 const weekdayAndDate = new Intl.DateTimeFormat('pt-BR', {
@@ -35,7 +37,7 @@ function shortDate(day: string): string {
 }
 
 export function weekRangeLabel(from: string, to: string): string {
-  return `${shortDate(from)} a ${shortDate(to)}`;
+  return t('parents.panel.weekRange', { from: shortDate(from), to: shortDate(to) });
 }
 
 export function minutesSince(instant: string, now: Date): number {

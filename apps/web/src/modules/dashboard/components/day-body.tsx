@@ -2,7 +2,7 @@
 
 import type { Child } from '@app/domain';
 import { t } from '@app/i18n';
-import { Button } from '@app/ui-web';
+import { Button, Surface } from '@app/ui-web';
 import { useState } from 'react';
 import { QueryState, sharedStyles } from '@/shared';
 import {
@@ -10,6 +10,7 @@ import {
   countDayStates,
   dayEvents,
   dayOccurrences,
+  dayStateLine,
   schoolEventKindKeys,
   type DayOccurrence,
 } from '../view-models/day';
@@ -46,14 +47,7 @@ export function DayBody({
           const states = countDayStates(Object.values(groups).flat());
           return (
             <>
-              <p className={sharedStyles.muted}>
-                {t('parents.day.summary', {
-                  approved: states.approved,
-                  waiting: states.waiting,
-                  pending: states.pending,
-                  notDone: states.notDone,
-                })}
-              </p>
+              <p className={sharedStyles.muted}>{dayStateLine(states)}</p>
               <DayPeriods groups={groups} simple={simple} />
               <section aria-labelledby="day-events-title" className={sharedStyles.stack}>
                 <h2 id="day-events-title">{t('parents.day.schoolEvents')}</h2>
@@ -63,10 +57,15 @@ export function DayBody({
                   <ul className={styles.eventList}>
                     {dayEvents(list).map((event) => (
                       <li key={event.id}>
-                        {event.title}
-                        {event.schoolEventType
-                          ? ` · ${t(schoolEventKindKeys[event.schoolEventType])}`
-                          : ''}
+                        <Surface padding={3}>
+                          <strong>{event.title}</strong>
+                          {event.schoolEventType ? (
+                            <span className={sharedStyles.muted}>
+                              {' · '}
+                              {t(schoolEventKindKeys[event.schoolEventType])}
+                            </span>
+                          ) : null}
+                        </Surface>
                       </li>
                     ))}
                   </ul>
@@ -115,11 +114,15 @@ function DayPeriods({
       {shown.map((period) => (
         <section key={period} aria-labelledby={`day-period-${period}`} className={styles.period}>
           <h2 id={`day-period-${period}`}>{t(`parents.day.periodName.${period}`)}</h2>
-          <ul className={styles.occurrenceList}>
-            {groups[period].map((item) => (
-              <DayOccurrenceRow key={item.id} item={item} />
-            ))}
-          </ul>
+          {groups[period].length === 0 ? (
+            <p className={sharedStyles.muted}>{t('parents.day.emptyPeriod')}</p>
+          ) : (
+            <ul className={styles.occurrenceList}>
+              {groups[period].map((item) => (
+                <DayOccurrenceRow key={item.id} item={item} />
+              ))}
+            </ul>
+          )}
         </section>
       ))}
     </>
@@ -148,9 +151,11 @@ function DayHelps({
           <ul className={styles.helpList}>
             {list.map((request) => (
               <li key={request.id}>
-                {t('parents.day.helpAt', { name: childName, time: timeOf(request.createdAt) })}
-                {' · '}
-                {t(`parents.day.helpStatus.${request.status}`)}
+                <Surface tone="sky" padding={3}>
+                  {t('parents.day.helpAt', { name: childName, time: timeOf(request.createdAt) })}
+                  {' · '}
+                  {t(`parents.day.helpStatus.${request.status}`)}
+                </Surface>
               </li>
             ))}
           </ul>

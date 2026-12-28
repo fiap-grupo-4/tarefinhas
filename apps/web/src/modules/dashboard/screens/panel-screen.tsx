@@ -2,26 +2,30 @@
 
 import { addDays, startOfWeek } from '@app/domain';
 import { t } from '@app/i18n';
-import { Button, EmptyState, Stat, Surface } from '@app/ui-web';
+import { Button, EmptyState, Icon } from '@app/ui-web';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Page, QueryState, sharedStyles, useSimpleMode } from '@/shared';
 import { ChildWeekCard } from '../components/child-week-card';
 import { HelpRequests } from '../components/help-requests';
 import { SchoolEvents } from '../components/school-events';
+import { TotalCard } from '../components/total-card';
 import { WeekNav } from '../components/week-nav';
 import styles from '../dashboard.module.css';
-import { localDay } from '../view-models/calendar';
+import { localDay, weekRangeLabel } from '../view-models/calendar';
 import { useConfirmationCount, useFamilyChildren } from '../view-models/use-family-data';
 import { useOpenHelpRequests } from '../view-models/use-help';
+import { useNow } from '../view-models/use-now';
 import { useChildrenWeeks } from '../view-models/use-week';
 import { weekTotals } from '../view-models/week';
 
+const UNKNOWN = '–';
+
 export function PanelScreen() {
-  const [today] = useState(() => localDay(new Date()));
+  const now = useNow();
+  const today = localDay(now);
   const [weekOf, setWeekOf] = useState(() => startOfWeek(today));
   const [shownIndex, setShownIndex] = useState(0);
-  const [now] = useState(() => new Date());
   const simple = useSimpleMode();
   const children = useFamilyChildren();
   const family = children.data ?? [];
@@ -31,13 +35,28 @@ export function PanelScreen() {
   );
   const queue = useConfirmationCount();
   const help = useOpenHelpRequests();
+  const weekEnd = addDays(weekOf, 6);
+  const isCurrentWeek = weekOf === startOfWeek(today);
+  const weeksReady = weeks.length > 0 && weeks.every((week) => week.isSuccess);
   const totals = weekTotals(
     weeks.map((week) => week.data?.days ?? []),
     today,
   );
   const shownChild = family.length > 0 ? family[shownIndex % family.length] : undefined;
-  const waiting = queue.data?.length ?? 0;
   const childNames = new Map(family.map((child) => [child.id, child.nickname]));
+  const range = weekRangeLabel(weekOf, weekEnd);
+  const waitingCount = queue.data?.length ?? 0;
+  const reviewLabel =
+    waitingCount === 1
+      ? t('parents.panel.reviewOne')
+      : t('parents.panel.reviewMany', { count: waitingCount });
+  const doneLabel = isCurrentWeek
+    ? t('parents.panel.totalDoneThisWeek')
+    : t('parents.panel.totalDoneWeek', { range });
+  const pendingLabel =
+    totals.pendingScope === 'today'
+      ? t('parents.panel.totalPendingToday')
+      : t('parents.panel.totalPendingWeek', { range });
 
   return (
     <Page title={t('parents.titles.panel')}>
@@ -45,12 +64,13 @@ export function PanelScreen() {
         <div className={sharedStyles.actions}>
           <WeekNav
             weekOf={weekOf}
-            weekEnd={addDays(weekOf, 6)}
-            isCurrentWeek={weekOf === startOfWeek(today)}
+            weekEnd={weekEnd}
+            isCurrentWeek={isCurrentWeek}
             onChange={(days) => setWeekOf((current) => addDays(current, days))}
             onCurrent={() => setWeekOf(startOfWeek(today))}
           />
-          <Link className={sharedStyles.link} href="/tarefas/nova">
+          <Link className={styles.primaryLink} href="/tarefas/nova">
+            <Icon name="plus" size={20} />
             {t('parents.panel.newTask')}
           </Link>
         </div>
@@ -71,40 +91,32 @@ export function PanelScreen() {
             <div className={styles.columns}>
               <div className={sharedStyles.stack}>
                 <div className={styles.stats}>
-                  <Surface tone="vanilla" padding={4}>
-                    <div className={styles.hero}>
-                      <span>
-                        <strong>{t('parents.panel.waiting')}</strong>
-                      </span>
-                      <span className={styles.heroNumber}>{waiting}</span>
+                  <TotalCard
+                    tone="vanilla"
+                    value={queue.isSuccess ? queue.data.length : UNKNOWN}
+                    label={t('parents.panel.totalWaiting')}
+                    action={
                       <Link className={sharedStyles.link} href="/confirmacoes">
                         {t('parents.panel.review')}
-                        <span className={sharedStyles.srOnly}>
-                          {' '}
-                          {t('parents.panel.reviewLabel', { count: waiting })}
-                        </span>
+                        <span className={sharedStyles.srOnly}> {reviewLabel}</span>
                       </Link>
-                    </div>
-                  </Surface>
-                  {simple ? null : (
-                    <>
-                      <Stat
-                        value={totals.done}
-                        label={`${t('parents.panel.done')}: ${t('parents.panel.doneThisWeek')}`}
-                        tone="mint"
-                      />
-                      <Stat
-                        value={totals.pendingToday}
-                        label={`${t('parents.panel.pendingLabel')}: ${t('parents.panel.pendingHint')}`}
-                        tone="lavender"
-                      />
-                      <Stat
-                        value={help.data?.length ?? 0}
-                        label={t('parents.panel.askedHelp')}
-                        tone="sky"
-                      />
-                    </>
-                  )}
+                    }
+                  />
+                  <TotalCard
+                    tone="mint"
+                    value={weeksReady ? totals.done : UNKNOWN}
+                    label={doneLabel}
+                  />
+                  <TotalCard
+                    tone="lavender"
+                    value={weeksReady ? totals.pending : UNKNOWN}
+                    label={pendingLabel}
+                  />
+                  <TotalCard
+                    tone="sky"
+                    value={help.isSuccess ? help.data.length : UNKNOWN}
+                    label={t('parents.panel.totalHelp')}
+                  />
                 </div>
 
                 {simple && shownChild ? (

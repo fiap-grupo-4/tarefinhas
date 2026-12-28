@@ -42,7 +42,11 @@ export function DeleteFamilyPrompt({ onClose }: { onClose: () => void }) {
       description={t('parents.settings.deleteWarning')}
       onClose={onClose}
       closeLabel={t('common.actions.close')}
-      secondaryAction={{ label: t('common.actions.cancel'), variant: 'secondary', onPress: onClose }}
+      secondaryAction={{
+        label: t('common.actions.cancel'),
+        variant: 'secondary',
+        onPress: onClose,
+      }}
       primaryAction={{
         label: t('parents.settings.deleteAction'),
         disabled: !confirmed || remove.isPending,

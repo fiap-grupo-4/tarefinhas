@@ -5,6 +5,7 @@ import { t, type MessageKey } from '@app/i18n';
 import type { FontLevel } from '@app/tokens';
 import { Select, SegmentedControl, Surface, Switch, TimeField } from '@app/ui-web';
 import { sharedStyles } from '@/shared';
+import styles from './preference-fields.module.css';
 import { QUIET_HOURS_DEFAULT, supportOptions, withQuietHours } from '../view-models/draft';
 
 type Option<T extends string> = { value: T; label: string };
@@ -42,10 +43,13 @@ const complexityOptions = optionsOf(['standard', 'simple'] as const, {
 export function PreferenceFields({
   draft,
   quietError,
+  isChild,
   onChange,
 }: {
   draft: Preferences;
   quietError?: string | undefined;
+  /** Default task support only means something for a child, who has tasks. */
+  isChild: boolean;
   onChange: (patch: Partial<Preferences>) => void;
 }) {
   const quiet = draft.quietHours;
@@ -87,45 +91,57 @@ export function PreferenceFields({
       </Surface>
       <Surface padding={4}>
         <div className={sharedStyles.stack}>
-          <Switch
-            label={t('parents.settings.motion')}
-            value={draft.reducedMotion}
-            onValueChange={(reducedMotion) => onChange({ reducedMotion })}
-          />
-          <Switch
-            label={t('parents.settings.sounds')}
-            value={draft.sounds}
-            onValueChange={(sounds) => onChange({ sounds })}
-          />
-          <Switch
-            label={t('parents.settings.readAloud')}
-            helperText={t('parents.settings.readAloudHint')}
-            value={draft.readAloud}
-            onValueChange={(readAloud) => onChange({ readAloud })}
-          />
-          <Switch
-            label={t('parents.settings.hideClock')}
-            helperText={t('parents.settings.hideClockHint')}
-            value={draft.hideClock}
-            onValueChange={(hideClock) => onChange({ hideClock })}
-          />
+          <div className={styles.switchRow}>
+            <Switch
+              label={t('parents.settings.motion')}
+              value={draft.reducedMotion}
+              onValueChange={(reducedMotion) => onChange({ reducedMotion })}
+            />
+          </div>
+          <div className={styles.switchRow}>
+            <Switch
+              label={t('parents.settings.sounds')}
+              value={draft.sounds}
+              onValueChange={(sounds) => onChange({ sounds })}
+            />
+          </div>
+          <div className={styles.switchRow}>
+            <Switch
+              label={t('parents.settings.readAloud')}
+              helperText={t('parents.settings.readAloudHint')}
+              value={draft.readAloud}
+              onValueChange={(readAloud) => onChange({ readAloud })}
+            />
+          </div>
+          <div className={styles.switchRow}>
+            <Switch
+              label={t('parents.settings.hideClock')}
+              helperText={t('parents.settings.hideClockHint')}
+              value={draft.hideClock}
+              onValueChange={(hideClock) => onChange({ hideClock })}
+            />
+          </div>
         </div>
       </Surface>
       <Surface padding={4}>
         <div className={sharedStyles.stack}>
-          <Select
-            label={t('parents.settings.support')}
-            helperText={t('parents.settings.supportHint')}
-            options={supportOptions()}
-            value={draft.defaultSupport}
-            onValueChange={(defaultSupport) => onChange({ defaultSupport })}
-          />
-          <Switch
-            label={t('parents.settings.quietHours')}
-            helperText={t('parents.settings.quietHoursHint')}
-            value={quiet !== null}
-            onValueChange={(on) => onChange({ quietHours: on ? QUIET_HOURS_DEFAULT : null })}
-          />
+          {isChild ? (
+            <Select
+              label={t('parents.settings.support')}
+              helperText={t('parents.settings.supportHint')}
+              options={supportOptions()}
+              value={draft.defaultSupport}
+              onValueChange={(defaultSupport) => onChange({ defaultSupport })}
+            />
+          ) : null}
+          <div className={styles.switchRow}>
+            <Switch
+              label={t('parents.settings.quietHours')}
+              helperText={t('parents.settings.quietHoursHint')}
+              value={quiet !== null}
+              onValueChange={(on) => onChange({ quietHours: on ? QUIET_HOURS_DEFAULT : null })}
+            />
+          </div>
           {quiet ? (
             <div className={sharedStyles.stack}>
               <TimeField

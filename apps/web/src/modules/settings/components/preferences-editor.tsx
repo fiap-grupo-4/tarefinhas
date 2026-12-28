@@ -48,10 +48,18 @@ export function PreferencesEditor({
 
   return (
     <div className={styles.editor}>
+      <div className={styles.preview}>
+        <PreferencesPreview name={name} area={area} preferences={draft} />
+      </div>
       <div className={styles.form}>
         <Form onSubmit={submit}>
           <div ref={fields}>
-            <PreferenceFields draft={draft} quietError={quietError} onChange={change} />
+            <PreferenceFields
+              draft={draft}
+              quietError={quietError}
+              isChild={area === 'child'}
+              onChange={change}
+            />
           </div>
           {save.error ? <Banner tone="danger" message={errorMessage(save.error)} /> : null}
           <div className={sharedStyles.actions}>
@@ -69,9 +77,6 @@ export function PreferencesEditor({
             />
           </div>
         </Form>
-      </div>
-      <div className={styles.preview}>
-        <PreferencesPreview name={name} area={area} preferences={draft} />
       </div>
     </div>
   );

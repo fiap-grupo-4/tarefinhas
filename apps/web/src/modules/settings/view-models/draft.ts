@@ -33,6 +33,8 @@ export function changedFields(
   saved: Preferences,
 ): Partial<Preferences> {
   return Object.fromEntries(
-    Object.entries(changes).filter(([field, value]) => !sameValue(value, saved[field as keyof Preferences])),
+    Object.entries(changes).filter(
+      ([field, value]) => !sameValue(value, saved[field as keyof Preferences]),
+    ),
   ) as Partial<Preferences>;
 }

@@ -1,10 +1,10 @@
 'use client';
 
 import { t } from '@app/i18n';
-import { Heading, SegmentedControl, Surface } from '@app/ui-web';
 import { Loading, Page, QueryState, sharedStyles, useLeaveGuard, useSession } from '@/shared';
 import { useState } from 'react';
 import { AccountSection } from '../components/account-section';
+import { ProfilePills } from '../components/profile-pills';
 import { PreferencesEditor } from '../components/preferences-editor';
 import { profileOptions } from '../view-models/profiles';
 import { useChildNames, usePreferences } from '../view-models/use-preferences';
@@ -28,23 +28,18 @@ export function SettingsScreen() {
 
   return (
     <Page title={t('parents.titles.settings')}>
-      <Surface padding={5}>
-        <div className={sharedStyles.stack}>
-          <Heading level={2}>{t('parents.settings.profilePrefs')}</Heading>
-          <p className={sharedStyles.muted}>{t('parents.settings.prefsDesc')}</p>
-          <SegmentedControl
-            label={t('parents.settings.profile')}
-            options={options.map((option) => ({ value: option.key, label: option.label }))}
-            value={current.key}
-            onValueChange={(key) => guard.request(() => setSelectedKey(key))}
-          />
-        </div>
-      </Surface>
+      <p className={sharedStyles.muted}>{t('parents.settings.prefsDesc')}</p>
+      <ProfilePills
+        label={t('parents.settings.profile')}
+        options={options.map((option) => ({ key: option.key, label: option.label }))}
+        value={current.key}
+        onChoose={(key) => guard.request(() => setSelectedKey(key))}
+      />
       <SelectedPreferences
+        key={current.key}
         profile={current.profile}
         name={current.name}
         area={current.profile.profileType === 'CHILD' ? 'child' : 'guardian'}
-        key={current.key}
       />
       <AccountSection />
     </Page>

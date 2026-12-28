@@ -202,36 +202,65 @@ it('passes axe on the screen', async () => {
 describe('deleting the family, again', () => {
   it('forgets the PIN and the word on cancel: reopening shows an empty, disabled form', async () => {
     const { user } = setup();
-    await user.click(await screen.findByRole('button', { name: t('parents.settings.deleteFamily') }));
+    await user.click(
+      await screen.findByRole('button', { name: t('parents.settings.deleteFamily') }),
+    );
     let dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText(t('parents.settings.deletePin')), '1234');
-    await user.type(within(dialog).getByLabelText(t('parents.settings.deleteConfirmLabel')), 'EXCLUIR');
+    await user.type(
+      within(dialog).getByLabelText(t('parents.settings.deleteConfirmLabel')),
+      'EXCLUIR',
+    );
     await user.click(within(dialog).getByRole('button', { name: t('common.actions.cancel') }));
     expect(screen.queryByRole('dialog')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: t('parents.settings.deleteFamily') }));
     dialog = await screen.findByRole('dialog');
-    expect((within(dialog).getByLabelText(t('parents.settings.deletePin')) as HTMLInputElement).value).toBe('');
-    expect((within(dialog).getByLabelText(t('parents.settings.deleteConfirmLabel')) as HTMLInputElement).value).toBe('');
-    expect((within(dialog).getByRole('button', { name: t('parents.settings.deleteAction') }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (within(dialog).getByLabelText(t('parents.settings.deletePin')) as HTMLInputElement).value,
+    ).toBe('');
+    expect(
+      (within(dialog).getByLabelText(t('parents.settings.deleteConfirmLabel')) as HTMLInputElement)
+        .value,
+    ).toBe('');
+    expect(
+      (
+        within(dialog).getByRole('button', {
+          name: t('parents.settings.deleteAction'),
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
   });
 
   it('hides the PIN as it is typed', async () => {
     const { user } = setup();
-    await user.click(await screen.findByRole('button', { name: t('parents.settings.deleteFamily') }));
+    await user.click(
+      await screen.findByRole('button', { name: t('parents.settings.deleteFamily') }),
+    );
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByLabelText(t('parents.settings.deletePin')).getAttribute('type')).toBe('password');
+    expect(
+      within(dialog).getByLabelText(t('parents.settings.deletePin')).getAttribute('type'),
+    ).toBe('password');
   });
 
   it('moves the focus to the PIN field when the PIN is refused', async () => {
     const { user } = setup();
-    await user.click(await screen.findByRole('button', { name: t('parents.settings.deleteFamily') }));
+    await user.click(
+      await screen.findByRole('button', { name: t('parents.settings.deleteFamily') }),
+    );
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText(t('parents.settings.deletePin')), '0000');
-    await user.type(within(dialog).getByLabelText(t('parents.settings.deleteConfirmLabel')), 'EXCLUIR');
-    await user.click(within(dialog).getByRole('button', { name: t('parents.settings.deleteAction') }));
+    await user.type(
+      within(dialog).getByLabelText(t('parents.settings.deleteConfirmLabel')),
+      'EXCLUIR',
+    );
+    await user.click(
+      within(dialog).getByRole('button', { name: t('parents.settings.deleteAction') }),
+    );
     await within(dialog).findByText(t('parents.settings.deleteWrongPin'));
-    expect(document.activeElement).toBe(within(dialog).getByLabelText(t('parents.settings.deletePin')));
+    expect(document.activeElement).toBe(
+      within(dialog).getByLabelText(t('parents.settings.deletePin')),
+    );
   });
 });
 
@@ -257,7 +286,9 @@ describe('the look follows the signed-in guardian', () => {
       const [guardianId, setGuardianId] = useState(backend.guardianId);
       return (
         <>
-          <button onClick={() => setGuardianId('00000000-0000-4000-8000-0000000000ff')}>trocar</button>
+          <button onClick={() => setGuardianId('00000000-0000-4000-8000-0000000000ff')}>
+            trocar
+          </button>
           <OwnPreferencesSync guardianId={guardianId} />
         </>
       );
@@ -313,7 +344,10 @@ describe('a change from another device', () => {
     backend.preferences.set(`GUARDIAN:${backend.guardianId}`, { ...darkSaved, fontLevel: 3 });
     emitFamilyEvent(backend, 'preferences');
     expect(await screen.findByRole('radio', { name: '130%', checked: true })).toBeTruthy();
-    expect((screen.getByRole('button', { name: t('parents.settings.save') }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: t('parents.settings.save') }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
   });
 
   it('keeps the guardian edits and saves them on top of the new values', async () => {
@@ -329,7 +363,9 @@ describe('a change from another device', () => {
     await view.user.click(await screen.findByRole('radio', { name: '150%' }));
     backend.preferences.set(`GUARDIAN:${backend.guardianId}`, { ...darkSaved, sounds: false });
     emitFamilyEvent(backend, 'preferences');
-    await waitFor(() => expect(screen.getByRole('radio', { name: 'Escuro', checked: true })).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'Escuro', checked: true })).toBeTruthy(),
+    );
     expect(screen.getByRole('radio', { name: '150%', checked: true })).toBeTruthy();
 
     await view.user.click(screen.getByRole('button', { name: t('parents.settings.save') }));
@@ -349,5 +385,18 @@ describe('the preview', () => {
     await user.click(await screen.findByRole('radio', { name: '130%' }));
     expect(screen.getByTestId('settings-preview').getAttribute('style')).toContain('zoom: 1.3');
     expect(screen.getByTestId('settings-preview').getAttribute('data-font-level')).toBeNull();
+  });
+});
+
+describe('what the guardian can change', () => {
+  it('hides the default task support from the guardian own profile, which has no tasks', async () => {
+    const { user, sample } = setup();
+    await screen.findByRole('radio', { name: '100%' });
+    expect(screen.queryByRole('combobox', { name: t('parents.settings.support') })).toBeNull();
+    await chooseProfile(user, 'Lia');
+    expect(
+      await screen.findByRole('combobox', { name: t('parents.settings.support') }),
+    ).toBeTruthy();
+    expect(sample.children.lia).toBeTruthy();
   });
 });

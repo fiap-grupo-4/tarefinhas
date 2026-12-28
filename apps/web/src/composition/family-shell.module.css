@@ -16,9 +16,15 @@
 }
 
 .tabs {
-  position: sticky;
-  bottom: 0;
   padding: var(--space-2);
+}
+
+/* Fixed to the bottom only where it leaves room to read: not on short screens or with large text. */
+@media (min-height: 44rem) {
+  :global(:root:not([data-font-level='3'], [data-font-level='4'])) .tabs {
+    position: sticky;
+    bottom: 0;
+  }
 }
 
 /* Matches the large breakpoint of the tokens: media queries cannot read CSS variables. */

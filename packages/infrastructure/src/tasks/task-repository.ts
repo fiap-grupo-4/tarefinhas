@@ -75,10 +75,12 @@ export class SupabaseTaskRepository implements TaskRepository {
   }
 
   async get(id: string) {
+    // A command reads before it writes: a lost read is reported at once, not repeated for seconds.
     const { data, error } = await this.supabase
       .from('task')
       .select(TASK_SELECT)
       .eq('id', id)
+      .retry(false)
       .maybeSingle();
     if (error) return fail(remoteError(error));
     return ok(data ? toTask(data as TaskRow) : undefined);

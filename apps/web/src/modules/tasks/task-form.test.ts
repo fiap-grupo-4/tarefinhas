@@ -161,10 +161,10 @@ describe('task form to task input', () => {
     ]);
   });
 
-  it('turns the free order and group choices into the domain flags', () => {
-    expect(toTaskInput(filled({ choice: 'FREE_ORDER' })).input.freeOrder).toBe(true);
-    expect(toTaskInput(filled({ choice: 'GROUP' })).input.freeOrder).toBe(false);
-    expect(toTaskInput(filled({ choice: 'NONE' })).input.freeOrder).toBe(false);
+  it('sends the stored free order flag, whatever the group choice says', () => {
+    expect(toTaskInput(filled({ choice: 'FREE_ORDER', freeOrder: true })).input.freeOrder).toBe(true);
+    expect(toTaskInput(filled({ choice: 'GROUP', freeOrder: false })).input.freeOrder).toBe(false);
+    expect(toTaskInput(filled({ choice: 'GROUP', freeOrder: true })).input.freeOrder).toBe(true);
   });
 
   it('asks for a group only when the choice is a group that is not locked', () => {
@@ -198,5 +198,62 @@ describe('task form from a saved task', () => {
       childIds: [LIA],
     });
     expect(form.steps).toEqual([{ id: '00000000-0000-4000-8000-000000000011', text: 'Escovar' }]);
+  });
+});
+
+describe('editing keeps what the form does not show', () => {
+  const task: Task = {
+    id: '6f1c1a52-0c7e-4a4e-9a7e-000000000001',
+    familyId: '6f1c1a52-0c7e-4a4e-9a7e-000000000002',
+    categoryId: '6f1c1a52-0c7e-4a4e-9a7e-000000000003',
+    choiceGroupId: '6f1c1a52-0c7e-4a4e-9a7e-000000000004',
+    title: 'Guardar o caderno',
+    icon: 'notebook-pen',
+    steps: [
+      {
+        id: '6f1c1a52-0c7e-4a4e-9a7e-000000000005',
+        position: 1,
+        text: 'Abrir a mochila',
+        image: 'steps/abrir.png',
+      },
+    ],
+    recurrence: { type: 'WEEKDAYS', days: [1, 3] },
+    scheduledTime: '17:45',
+    period: 'AFTERNOON',
+    timerMinutes: 20,
+    confirmationLevel: 'GUARDIAN',
+    points: 10 as Task['points'],
+    freeOrder: true,
+    archived: false,
+    supportLevel: 'MILESTONES',
+  };
+
+  it('round-trips every stored field of a task that is in a group and free order', () => {
+    const { input, childIds } = toTaskInput(taskFormFromTask(task, ['child-1']));
+    expect(childIds).toEqual(['child-1']);
+    expect(input).toEqual({
+      categoryId: task.categoryId,
+      title: task.title,
+      icon: task.icon,
+      recurrence: task.recurrence,
+      period: 'AFTERNOON',
+      scheduledTime: '17:45',
+      timerMinutes: 20,
+      confirmationLevel: 'GUARDIAN',
+      points: task.points,
+      freeOrder: true,
+      steps: [{ id: task.steps?.[0]?.id, position: 1, text: 'Abrir a mochila', image: 'steps/abrir.png' }],
+      supportLevel: 'MILESTONES',
+    });
+  });
+
+  it('keeps free order when the guardian leaves the group choice alone', () => {
+    const form = taskFormFromTask(task, ['child-1']);
+    expect(toTaskInput({ ...form, title: 'Outro título' }).input.freeOrder).toBe(true);
+  });
+
+  it('drops free order only when the guardian picks another choice', () => {
+    const form = taskFormFromTask(task, ['child-1']);
+    expect(toTaskInput({ ...form, choice: 'NONE', freeOrder: false }).input.freeOrder).toBe(false);
   });
 });

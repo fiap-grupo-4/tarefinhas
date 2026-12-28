@@ -63,6 +63,8 @@ interface TaskFormProps {
   pending: boolean;
   failure: unknown;
   onSubmit: (values: TaskFormValues) => Promise<unknown>;
+  /** Replaces the draft with the current saved values, after a conflict. */
+  onReload?: () => void;
 }
 
 function previewHeading(values: TaskFormValues, familyChildren: Child[]) {
@@ -94,6 +96,7 @@ export function TaskForm({
   pending,
   failure,
   onSubmit,
+  onReload,
 }: TaskFormProps) {
   const simple = useSimpleMode();
   const [values, setValues] = useState(initial);
@@ -139,6 +142,9 @@ export function TaskForm({
               ? t('parents.tasks.conflictHint')
               : errorMessage(failure)
           }
+          {...(failureCode(failure) === 'CONFLICT' && onReload
+            ? { actionLabel: t('parents.tasks.reloadCurrent'), onAction: onReload }
+            : {})}
         />
       ) : null}
       {simple ? (

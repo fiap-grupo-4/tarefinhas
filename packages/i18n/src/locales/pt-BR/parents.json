@@ -398,7 +398,7 @@
     "pendingSyncArchive": "A tarefa foi arquivada, mas as próximas ocorrências ainda não foram removidas. Tente de novo.",
     "pendingGroup": "A tarefa foi salva, mas o grupo de escolha ainda não foi criado. Escolha as outras tarefas do grupo e salve de novo.",
     "retrySync": "Gerar ocorrências de novo",
-    "conflictHint": "Outra pessoa alterou esta tarefa. Confira os campos e salve de novo: o que você digitou continua aqui.",
+    "conflictHint": "Outra pessoa alterou esta tarefa. O que você digitou continua aqui; salve de novo ou recarregue a versão atual.",
     "wizardSteps": "Passos e apoio",
     "stepsCount": "{{count}} etapas",
     "periods": {
@@ -429,7 +429,8 @@
     "editLink": "Editar",
     "previewStatus": "Para fazer",
     "previewFallback": "Prévia da tarefa",
-    "newTaskAction": "Nova tarefa"
+    "newTaskAction": "Nova tarefa",
+    "reloadCurrent": "Recarregar a versão atual"
   },
   "rewards": {
     "title": "Loja da família",

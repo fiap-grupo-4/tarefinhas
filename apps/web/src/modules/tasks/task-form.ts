@@ -17,6 +17,8 @@ export type ChoiceKind = 'NONE' | 'FREE_ORDER' | 'GROUP';
 export interface StepDraft {
   id: string;
   text: string;
+  /** Kept as stored: the form does not edit images. */
+  image?: string;
 }
 
 export interface TaskFormValues {
@@ -39,6 +41,8 @@ export interface TaskFormValues {
   confirmationLevel: ConfirmationLevel;
   points: number;
   choice: ChoiceKind;
+  /** Stored separately from `choice`: a task in a group can also be free order. */
+  freeOrder: boolean;
   groupTitle: string;
   groupMemberIds: string[];
 }
@@ -102,6 +106,7 @@ export function emptyTaskForm({ categoryId }: { categoryId: string }): TaskFormV
     confirmationLevel: 'TRUST',
     points: 5,
     choice: 'NONE',
+    freeOrder: false,
     groupTitle: '',
     groupMemberIds: [],
   };
@@ -121,11 +126,16 @@ export function taskFormFromTask(task: Task, childIds: string[]): TaskFormValues
     timing: task.scheduledTime ? 'EXACT' : (task.period ?? 'MORNING'),
     time: task.scheduledTime ?? '',
     timerMinutes: task.timerMinutes?.toString() ?? '',
-    steps: (task.steps ?? []).map((step) => ({ id: step.id, text: step.text })),
+    steps: (task.steps ?? []).map((step) => ({
+      id: step.id,
+      text: step.text,
+      ...(step.image === undefined ? {} : { image: step.image }),
+    })),
     supportLevel: task.supportLevel,
     confirmationLevel: task.confirmationLevel,
     points: task.points,
     choice: task.choiceGroupId ? 'GROUP' : task.freeOrder ? 'FREE_ORDER' : 'NONE',
+    freeOrder: task.freeOrder,
     groupTitle: '',
     groupMemberIds: [],
   };
@@ -185,11 +195,12 @@ export function toTaskInput(form: TaskFormValues): { input: TaskInput; childIds:
     timerMinutes: form.timerMinutes ? Number(form.timerMinutes) : undefined,
     confirmationLevel: form.confirmationLevel,
     points: pointsFrom(form.points),
-    freeOrder: form.choice === 'FREE_ORDER',
+    freeOrder: form.freeOrder,
     steps: form.steps.map((step, index) => ({
       id: step.id,
       position: index + 1,
       text: step.text.trim(),
+      ...(step.image === undefined ? {} : { image: step.image }),
     })),
     supportLevel: form.supportLevel,
   };

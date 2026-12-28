@@ -3,6 +3,7 @@
 import { t } from '@app/i18n';
 import { Banner } from '@app/ui-web';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { errorMessage, Failure, Loading, Page, useToast } from '@/shared';
 import { emptyTaskForm, taskFormFromTask, type TaskFormValues } from '../task-form';
 import {
@@ -17,6 +18,8 @@ import {
   useTaskList,
 } from '../view-models/use-task-queries';
 import { TaskForm } from './task-form';
+
+type SavedTask = NonNullable<ReturnType<typeof useTaskDetail>['data']>;
 
 const PENDING_KINDS: TaskPending[] = ['group', 'occurrences'];
 
@@ -43,9 +46,18 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   const tasks = useTaskList();
   const detail = useTaskDetail(taskId);
   const actions = useTaskActions();
+  // The version the draft was written against. A refetch must not move it, or a stale draft
+  // would be saved over an edit the guardian has not seen.
+  const [baseline, setBaseline] = useState<SavedTask>();
+  // Remounts the form with fresh values after the guardian asks to reload.
+  const [revision, setRevision] = useState(0);
+  if (taskId !== undefined && baseline === undefined && detail.data !== undefined) {
+    setBaseline(detail.data);
+  }
 
   const queries = [categories, familyChildren, tasks, ...(taskId ? [detail] : [])];
-  const failed = queries.find((query) => query.isError);
+  // A failed refetch keeps the data it had, so only a failure with nothing to show blocks the form.
+  const failed = queries.find((query) => query.isError && query.data === undefined);
   if (failed) {
     return (
       <Page title={title} backTo={backTo}>
@@ -53,7 +65,8 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
       </Page>
     );
   }
-  if (queries.some((query) => query.data === undefined)) {
+  const waitingForDetail = taskId !== undefined && baseline === undefined;
+  if (waitingForDetail || queries.some((query) => query.data === undefined)) {
     return (
       <Page title={title} backTo={backTo}>
         <Loading />
@@ -61,11 +74,19 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
     );
   }
 
-  const savedTask = detail.data;
+  const savedTask = taskId === undefined ? undefined : baseline;
   const groupLocked = Boolean(savedTask?.task.choiceGroupId);
   const initial = savedTask
     ? taskFormFromTask(savedTask.task, savedTask.childIds)
     : emptyTaskForm({ categoryId: categories.data?.[0]?.id ?? '' });
+
+  async function reloadCurrent() {
+    const fresh = await detail.refetch();
+    if (fresh.data === undefined) return;
+    actions.save.reset();
+    setBaseline(fresh.data);
+    setRevision((current) => current + 1);
+  }
 
   function finish(outcome: SaveTaskOutcome) {
     if (outcome.pending.length === 0) {
@@ -116,6 +137,7 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
         <Banner tone="warning" message={t('parents.tasks.pendingGroup')} />
       ) : null}
       <TaskForm
+        key={revision}
         initial={initial}
         options={{
           categories: categories.data ?? [],
@@ -129,6 +151,7 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
         pending={actions.save.isPending}
         failure={actions.save.error}
         onSubmit={submit}
+        onReload={reloadCurrent}
       />
     </Page>
   );

@@ -256,6 +256,97 @@ describe('edit task', () => {
     expect(((await nameField()) as HTMLInputElement).value).toBe('Lição de casa de hoje');
   });
 
+  it('keeps refusing a second save of a stale draft instead of overwriting the other edit', async () => {
+    const { backend, tasks } = guardianBackend();
+    const entry = backend.tasks.get(tasks.homework);
+    if (!entry) throw new Error('The sample task is missing');
+    const view = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    const title = await nameField();
+    await view.user.clear(title);
+    await view.user.type(title, 'Minha versão');
+    await backend.taskRepository.save(
+      { ...entry.task, title: 'Versão da outra pessoa' },
+      entry.childIds,
+      backend.taskVersion(tasks.homework),
+    );
+
+    await view.user.click(await saveButton());
+    expect(await screen.findByText(t('parents.tasks.conflictHint'))).toBeTruthy();
+    await view.user.click(await saveButton());
+
+    await screen.findByText(t('parents.tasks.conflictHint'));
+    expect(backend.tasks.get(tasks.homework)?.task.title).toBe('Versão da outra pessoa');
+  });
+
+  it('keeps the draft pinned to the version it loaded when a refetch sees the other edit', async () => {
+    const { backend, tasks } = guardianBackend();
+    const entry = backend.tasks.get(tasks.homework);
+    if (!entry) throw new Error('The sample task is missing');
+    const view = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    const title = await nameField();
+    await view.user.clear(title);
+    await view.user.type(title, 'Minha versão');
+    await backend.taskRepository.save(
+      { ...entry.task, title: 'Versão da outra pessoa' },
+      entry.childIds,
+      backend.taskVersion(tasks.homework),
+    );
+    await view.queryClient.refetchQueries();
+
+    await view.user.click(await saveButton());
+
+    expect(await screen.findByText(t('parents.tasks.conflictHint'))).toBeTruthy();
+    expect(((await nameField()) as HTMLInputElement).value).toBe('Minha versão');
+    expect(backend.tasks.get(tasks.homework)?.task.title).toBe('Versão da outra pessoa');
+  });
+
+  it('keeps the typed values when a background refetch fails', async () => {
+    const { backend, tasks } = guardianBackend();
+    const view = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    const title = await nameField();
+    await view.user.clear(title);
+    await view.user.type(title, 'Ainda digitando');
+
+    backend.taskRepository.get = async () => fail(appError('NETWORK_ERROR', 'offline'));
+    await view.queryClient.refetchQueries();
+
+    await waitFor(() => expect(view.queryClient.isFetching()).toBe(0));
+    expect(((await nameField()) as HTMLInputElement).value).toBe('Ainda digitando');
+  });
+
+  it('reloads the current values on demand and discards the draft', async () => {
+    const { backend, tasks } = guardianBackend();
+    const entry = backend.tasks.get(tasks.homework);
+    if (!entry) throw new Error('The sample task is missing');
+    const view = renderApp(<EditTaskScreen taskId={tasks.homework} />, {
+      backend,
+      path: `/tarefas/${tasks.homework}`,
+    });
+    const title = await nameField();
+    await view.user.clear(title);
+    await view.user.type(title, 'Minha versão');
+    await backend.taskRepository.save(
+      { ...entry.task, title: 'Versão da outra pessoa' },
+      entry.childIds,
+      backend.taskVersion(tasks.homework),
+    );
+    await view.user.click(await saveButton());
+    await view.user.click(await screen.findByRole('button', { name: t('parents.tasks.reloadCurrent') }));
+
+    await waitFor(async () =>
+      expect(((await nameField()) as HTMLInputElement).value).toBe('Versão da outra pessoa'),
+    );
+  });
+
   it('does not change the occurrences that were already started', async () => {
     const { backend, tasks, children } = guardianBackend();
     const started = [...backend.occurrences.values()].find(

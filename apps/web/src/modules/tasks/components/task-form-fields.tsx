@@ -239,7 +239,13 @@ export function ConfirmationFields({
         label={t('parents.tasks.choice')}
         options={choiceOptions}
         value={values.choice}
-        onValueChange={(choice) => onChange({ choice })}
+        onValueChange={(choice) =>
+          onChange({
+            choice,
+            // Picking "Ordem livre" sets it; picking "Nenhuma" clears it; a group keeps what the task had.
+            freeOrder: choice === 'FREE_ORDER' || (choice === 'GROUP' && values.freeOrder),
+          })
+        }
       />
       {values.choice === 'GROUP' && groupLocked ? (
         <p className={sharedStyles.muted}>{t('parents.tasks.groupAlreadyPart')}</p>

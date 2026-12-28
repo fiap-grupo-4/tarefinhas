@@ -1,6 +1,6 @@
-import { t } from '@app/i18n';
-('use client');
+'use client';
 
+import { t } from '@app/i18n';
 import type { ProfileRef } from '@app/application';
 import type { Preferences } from '@app/domain';
 import { useQueryClient } from '@tanstack/react-query';

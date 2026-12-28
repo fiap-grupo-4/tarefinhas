@@ -679,6 +679,67 @@ describe('A removal waits for the child, and never drops what the child just did
     await db.deleteFrom('child').where('id', '=', theo).execute();
   });
 
+  it('a child action on an occurrence does not wait for the task row', async () => {
+    const fixture = await dailyTaskWithOccurrence();
+    const child = {
+      userId: ids.guardianUserA,
+      familyId: ids.family,
+      childId: ids.child,
+      mode: 'CHILD_MODE' as const,
+    };
+    let started: Promise<{ success: boolean }> | undefined;
+    const finished = await db.transaction().execute(async (trx) => {
+      // A save or an archive of the task holds its row: the child action must not need it.
+      await trx
+        .selectFrom('task')
+        .select('id')
+        .where('id', '=', fixture.taskId)
+        .forNoKeyUpdate()
+        .execute();
+      started = application.useCases.tasks.startOccurrence(child, fixture.occurrenceId);
+      return Promise.race([
+        started.then(() => true),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 3000)),
+      ]);
+    });
+    expect(finished).toBe(true);
+    expect((await started)?.success).toBe(true);
+  });
+
+  it('a sync and a child action on the same occurrence both end well, whichever holds it first', async () => {
+    const fixture = await dailyTaskWithOccurrence();
+    let syncing: Promise<{ success: boolean }> | undefined;
+    await db.transaction().execute(async (trx) => {
+      // The child action locks the occurrence joined to its task and category, as findOccurrence does.
+      await trx
+        .selectFrom('occurrence as o')
+        .innerJoin('task as t', 't.id', 'o.taskId')
+        .innerJoin('category as c', 'c.id', 't.categoryId')
+        .select('o.id')
+        .where('o.id', '=', fixture.occurrenceId)
+        .forUpdate()
+        .execute();
+      await trx
+        .updateTable('occurrence')
+        .set({ status: 'IN_PROGRESS' })
+        .where('id', '=', fixture.occurrenceId)
+        .execute();
+      syncing = application.useCases.tasks.syncTaskOccurrences(
+        guardianContext('A'),
+        fixture.taskId,
+      );
+      await waitUntilSyncIsBlocked();
+    });
+
+    expect((await syncing)?.success).toBe(true);
+    const occurrence = await db
+      .selectFrom('occurrence')
+      .select('status')
+      .where('id', '=', fixture.occurrenceId)
+      .executeTakeFirst();
+    expect(occurrence?.status).toBe('IN_PROGRESS');
+  });
+
   it('does not generate occurrences for a task archived while the sync waited for its row', async () => {
     // The one-off day is inside the generation window, so a sync that misses the archive creates it.
     const fixture = await dailyTaskWithOccurrence('2026-12-20', '2026-12-18');

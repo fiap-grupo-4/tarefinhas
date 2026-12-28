@@ -62,7 +62,10 @@ export interface TasksRepository {
   ): Promise<OccurrenceRecord | undefined>;
   listChildDayOccurrences(childId: string, day: string): Promise<OccurrenceRecord[]>;
   updateOccurrence(id: string, patch: OccurrencePatch): Promise<void>;
-  findTask(taskId: string, options?: { forUpdate?: boolean }): Promise<TaskAggregate | undefined>;
+  findTask(
+    taskId: string,
+    options?: { familyId?: string; forNoKeyUpdate?: boolean },
+  ): Promise<TaskAggregate | undefined>;
   listTaskOccurrences(taskId: string, fromDay: string): Promise<Occurrence[]>;
   insertOccurrences(familyId: string, occurrences: PlannedOccurrence[]): Promise<number>;
   updateOccurrenceSnapshots(
@@ -135,7 +138,8 @@ export function createTasksRepository(db: DbExecutor): TasksRepository {
 
     async findOccurrence(id, options) {
       let query = occurrenceQuery(db).where('o.id', '=', id);
-      if (options?.forUpdate) query = query.forUpdate();
+      // Only the occurrence row: the task and category joined here are not locked by a child action.
+      if (options?.forUpdate) query = query.forUpdate('o');
       const row = await query.executeTakeFirst();
       return row ? toRecord(row) : undefined;
     },
@@ -166,8 +170,12 @@ export function createTasksRepository(db: DbExecutor): TasksRepository {
     },
 
     async findTask(taskId, options) {
-      const query = db.selectFrom('task').selectAll().where('id', '=', taskId);
-      const task = await (options?.forUpdate ? query.forUpdate() : query).executeTakeFirst();
+      let query = db.selectFrom('task').selectAll().where('id', '=', taskId);
+      if (options?.familyId) query = query.where('familyId', '=', options.familyId);
+      // FOR NO KEY UPDATE conflicts with save_task and archive (their updates), so they still wait
+      // for a sync, but it does not conflict with the foreign-key checks of occurrence inserts.
+      if (options?.forNoKeyUpdate) query = query.forNoKeyUpdate();
+      const task = await query.executeTakeFirst();
       if (!task) return undefined;
       const [steps, assignments] = await Promise.all([
         db

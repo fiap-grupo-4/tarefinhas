@@ -223,8 +223,11 @@ export function createTasksUseCases(deps: TasksUseCaseDeps) {
       return deps.uow.transaction(async ({ tasks }) => {
         // The task row is locked before anything is read: two syncs of one task run one after the
         // other, and a sync that waited for an archive reads the archived task, not the old one.
-        const aggregate = await tasks.findTask(taskId, { forUpdate: true });
-        if (!aggregate || aggregate.task.familyId !== guardian.familyId) {
+        const aggregate = await tasks.findTask(taskId, {
+          familyId: guardian.familyId,
+          forNoKeyUpdate: true,
+        });
+        if (!aggregate) {
           return fail(new DomainError('NOT_FOUND', 'Task not found'));
         }
         const today = await familyToday(tasks, guardian.familyId);

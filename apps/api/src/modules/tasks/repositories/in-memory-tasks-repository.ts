@@ -43,8 +43,10 @@ export class InMemoryTasksRepository implements TasksRepository {
     this.occurrences.set(id, { ...current, ...rest });
   }
 
-  async findTask(taskId: string) {
-    return this.tasks.get(taskId);
+  async findTask(taskId: string, options?: { familyId?: string }) {
+    const aggregate = this.tasks.get(taskId);
+    if (options?.familyId && aggregate?.task.familyId !== options.familyId) return undefined;
+    return aggregate;
   }
 
   async listTaskOccurrences(taskId: string, fromDay: string): Promise<Occurrence[]> {

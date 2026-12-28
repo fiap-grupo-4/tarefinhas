@@ -1,3 +1,4 @@
+import { createUseCases } from './in-memory-application';
 import { createSampleFamily } from './sample-family';
 import {
   describeCategoryRepositoryContract,
@@ -10,6 +11,7 @@ import {
   describeRewardRepositoryContract,
   describeTaskAtomicityContract,
   describeTaskVersionContract,
+  describeWeeklyPanelContract,
   describeSchoolEventRepositoryContract,
   describeTaskRepositoryContract,
 } from './contracts';
@@ -94,4 +96,28 @@ describeTaskAtomicityContract('InMemoryBackend', async () => {
 describeTaskVersionContract('InMemoryBackend', async () => {
   const ctx = context();
   return { repository: ctx.backend.taskRepository, ...ctx };
+});
+
+describeWeeklyPanelContract('InMemoryBackend', async () => {
+  const { backend, children, tasks, choiceGroupId } = createSampleFamily();
+  const childId = children.lia;
+  const day = backend.dayAfter(0);
+  const pendingBeforeChoice = [...backend.occurrences.values()].filter(
+    (entry) => entry.childId === childId && entry.day === day && entry.status === 'PENDING',
+  ).length;
+  return {
+    panel: backend.weeklyPanel,
+    childId,
+    day,
+    pendingBeforeChoice,
+    chooseFirst: async () => {
+      backend.activeChildId = childId;
+      const chosen = await createUseCases(backend).tasks.chooseOption.execute({
+        choiceGroupId,
+        day,
+        taskId: tasks.readBook,
+      });
+      if (!chosen.success) throw new Error(chosen.error.message);
+    },
+  };
 });

@@ -13,6 +13,7 @@ import type { AppResult } from '../../shared';
 import type { DigestScheduleRepository } from '../../alerts';
 import type { ChildRepository } from '../../children';
 import type { HelpGateway } from '../../help';
+import type { WeeklyPanelQuery } from '../../dashboard';
 import type { SchoolEventRepository } from '../../school-calendar';
 import type { PreferencesRepository, ProfileRef } from '../../settings';
 import type { RewardRepository } from '../../store';
@@ -448,6 +449,35 @@ export function describeHelpHistoryContract(
         to: '1999-01-31',
       });
       expect(outside).toEqual({ success: true, data: [] });
+    });
+  });
+}
+
+export interface WeeklyPanelScenario {
+  panel: WeeklyPanelQuery;
+  childId: string;
+  day: string;
+  /** Pending rows the day shows while the child has not chosen between the two alternatives. */
+  pendingBeforeChoice: number;
+  /** Makes the child pick the first alternative of the day's choice group. */
+  chooseFirst: () => Promise<void>;
+}
+
+export function describeWeeklyPanelContract(
+  name: string,
+  factory: () => Promise<WeeklyPanelScenario>,
+) {
+  describe(`${name} satisfies WeeklyPanelQuery`, () => {
+    it('counts both alternatives until the child picks one, and never the other rows of the day', async () => {
+      const { panel, childId, day, pendingBeforeChoice, chooseFirst } = await factory();
+      const pendingOn = async () => {
+        const rows = await panel.occurrences(childId, day, day);
+        expect(rows.success).toBe(true);
+        return rows.success ? rows.data.filter((row) => row.status === 'PENDING').length : -1;
+      };
+      expect(await pendingOn()).toBe(pendingBeforeChoice);
+      await chooseFirst();
+      expect(await pendingOn()).toBe(pendingBeforeChoice - 1);
     });
   });
 }

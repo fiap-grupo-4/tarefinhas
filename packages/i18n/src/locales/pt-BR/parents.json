@@ -400,6 +400,8 @@
     "groupAlreadyPart": "Esta tarefa já faz parte de um grupo de escolha.",
     "saved": "Tarefa salva.",
     "archivedToast": "Tarefa arquivada.",
+    "failedFor": "{{title}}: {{reason}}",
+    "groupUnknown": "Não foi possível confirmar se a tarefa e o grupo foram salvos. Confira a lista antes de salvar de novo.",
     "pendingSync": "A tarefa foi salva, mas as ocorrências ainda não foram geradas. Gere de novo para as próximas aparecerem para a criança.",
     "occurrencesGenerated": "Ocorrências geradas. Esta ação não salva o que você mudou na tela.",
     "groupUnconfirmed": "Não foi possível confirmar se o grupo de escolha foi criado. Abra a tarefa de novo para ver.",

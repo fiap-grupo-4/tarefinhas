@@ -1,6 +1,7 @@
 'use client';
 
 import type { UseCases } from '@app/application/testing';
+import { appError } from '@app/application';
 import { ok, type Task } from '@app/domain';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -54,7 +55,17 @@ interface SavedTask {
   occurrencesPending: boolean;
 }
 
-async function writeTask(useCases: UseCases, familyId: string, input: SaveTaskInput) {
+/** Set by the screen when the guardian leaves it: a save not yet sent then is not sent. */
+export interface Cancellable {
+  signal?: AbortSignal | undefined;
+}
+
+async function writeTask(
+  useCases: UseCases,
+  familyId: string,
+  input: SaveTaskInput,
+  { signal }: Cancellable,
+) {
   const { input: changes, childIds } = toTaskInput(input.form);
   if (input.mode === 'create') {
     return unwrap(
@@ -71,6 +82,7 @@ async function writeTask(useCases: UseCases, familyId: string, input: SaveTaskIn
       expectedUpdatedAt: input.expectedUpdatedAt,
       changes,
       childIds,
+      signal,
     }),
   );
 }
@@ -92,8 +104,9 @@ async function saveTask(
   useCases: UseCases,
   familyId: string,
   input: SaveTaskInput,
+  cancellable: Cancellable,
 ): Promise<SaveTaskOutcome> {
-  const saved = await writeTask(useCases, familyId, input);
+  const saved = await writeTask(useCases, familyId, input, cancellable);
   const pending: TaskPending[] = [];
   let current: TaskVersion = saved;
   const group = toGroupRequest(input.form, {
@@ -121,10 +134,14 @@ export type OpenedTask = 'synced' | 'pending' | 'archived';
  * Opens a saved task. A lost answer leaves its occurrences ungenerated, so the sync runs here too;
  * it is idempotent. An archived task is not generated for, and an unreadable one is an error.
  */
-async function openSavedTask(useCases: UseCases, taskId: string): Promise<OpenedTask> {
+async function openSavedTask(
+  useCases: UseCases,
+  { taskId, signal }: { taskId: string } & Cancellable,
+): Promise<OpenedTask> {
   const read = await useCases.tasks.getTask.execute({ taskId });
   if (!read.success) throw new AppFailure(read.error);
   if (read.data.task.archived) return 'archived';
+  if (signal?.aborted) throw new AppFailure(appError('CANCELLED', 'The screen was left'));
   const synced = await useCases.tasks.syncTaskOccurrences.execute({ taskId });
   return synced.success ? 'synced' : 'pending';
 }
@@ -147,15 +164,20 @@ export function useTaskActions() {
   // later, when the network comes back, for a screen the guardian has already left.
   return {
     save: useAppMutation(
-      async (input: SaveTaskInput) => ok(await saveTask(useCases, familyId, input)),
+      async ({ input, signal }: { input: SaveTaskInput } & Cancellable) =>
+        ok(await saveTask(useCases, familyId, input, { signal })),
       { onSettled: refresh },
     ),
-    openSaved: useAppMutation(async (taskId: string) => ok(await openSavedTask(useCases, taskId)), {
-      onSettled: refresh,
-    }),
-    archive: useAppMutation((taskId: string) => useCases.tasks.archiveTask.execute({ taskId }), {
-      onSettled: refresh,
-    }),
+    openSaved: useAppMutation(
+      async (command: { taskId: string } & Cancellable) =>
+        ok(await openSavedTask(useCases, command)),
+      { onSettled: refresh },
+    ),
+    archive: useAppMutation(
+      ({ taskId, signal }: { taskId: string } & Cancellable) =>
+        useCases.tasks.archiveTask.execute({ taskId, signal }),
+      { onSettled: refresh },
+    ),
     syncOccurrences: useAppMutation(
       (taskId: string) => useCases.tasks.syncTaskOccurrences.execute({ taskId }),
       { onSettled: refresh },

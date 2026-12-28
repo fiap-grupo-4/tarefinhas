@@ -98,7 +98,12 @@ export interface UpdateTaskInput {
   expectedUpdatedAt: string;
   changes: Partial<TaskInput>;
   childIds?: string[];
+  /** Aborting it before the save stops the save; once the save is sent, it is not undone. */
+  signal?: AbortSignal | undefined;
 }
+
+// The caller left: the save it asked for must not be sent after the read answers.
+const CANCELLED = () => fail(appError('CANCELLED', 'The command was cancelled before it was saved'));
 
 export class UpdateTask implements UseCase<UpdateTaskInput, SavedTask> {
   constructor(
@@ -115,6 +120,7 @@ export class UpdateTask implements UseCase<UpdateTaskInput, SavedTask> {
     if (!children.success) return children;
     const task = fromDomain(updateTask(current.task, input.changes));
     if (!task.success) return task;
+    if (input.signal?.aborted) return CANCELLED();
     const saved = await this.deps.tasks.save(task.data, childIds, input.expectedUpdatedAt);
     if (!saved.success) return saved;
     return syncAfterSave(this.deps.commands, task.data, saved.data);
@@ -126,10 +132,11 @@ export class ArchiveTask implements UseCase<{ taskId: string }, SavedTask> {
     private readonly deps: { tasks: TaskRepository; commands: OccurrenceCommandGateway },
   ) {}
 
-  async execute(input: { taskId: string }) {
+  async execute(input: { taskId: string; signal?: AbortSignal | undefined }) {
     const found = await this.deps.tasks.get(input.taskId);
     if (!found.success) return found;
     if (!found.data) return fail(appError('NOT_FOUND', 'Task not found'));
+    if (input.signal?.aborted) return CANCELLED();
     const archived = archiveTask(found.data.task);
     const saved = await this.deps.tasks.save(archived, found.data.childIds, found.data.updatedAt);
     if (!saved.success) return saved;

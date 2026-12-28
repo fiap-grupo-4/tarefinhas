@@ -38,7 +38,7 @@ type SectionKey = 'what' | 'whoWhen' | 'steps' | 'confirm';
 /** What a refused save says, and the way out it offers, if any. */
 export interface Refusal {
   message: string;
-  recovery?: { label: string; run: () => unknown } | undefined;
+  recovery?: { label: string; onAction: () => unknown } | undefined;
 }
 
 // Each simple-mode step asks only for the fields in it, so an error never hides behind a later step.
@@ -167,7 +167,7 @@ export function TaskForm({
               tone="danger"
               message={refusal?.message ?? errorMessage(failure)}
               {...(refusal?.recovery
-                ? { actionLabel: refusal.recovery.label, onAction: refusal.recovery.run }
+                ? { actionLabel: refusal.recovery.label, onAction: refusal.recovery.onAction }
                 : {})}
             />
           </RefusalNotice>

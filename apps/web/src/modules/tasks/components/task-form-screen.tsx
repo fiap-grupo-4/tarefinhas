@@ -3,8 +3,10 @@
 import { t } from '@app/i18n';
 import { Banner } from '@app/ui-web';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { onlineManager } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import {
+  AppFailure,
   errorMessage,
   Failure,
   failureCode,
@@ -26,7 +28,8 @@ import {
   useTaskDetail,
   useTaskList,
 } from '../view-models/use-task-queries';
-import { RefusalNotice } from './refusal-notice';
+import { isFocusFree, RefusalNotice, ResultNotice } from './refusal-notice';
+import { LeaveGuard } from './leave-guard';
 import { type Refusal, TaskForm } from './task-form';
 import { toGroupRequest } from '../task-form';
 
@@ -78,10 +81,21 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   const [occurrencesPending, setOccurrencesPending] = useState(pending.includes('occurrences'));
   const [occurrencesGenerated, setOccurrencesGenerated] = useState(false);
   const [archivedWhileEditing, setArchivedWhileEditing] = useState(false);
+  // A group asked by a save whose answer was lost: the screen does not know whether it was formed.
+  const [groupUnknown, setGroupUnknown] = useState(false);
+  // The sync notices leave the focus alone unless it is free; the retry button keeps it on its own.
+  const retryArea = useRef<HTMLDivElement>(null);
+  // A read still waiting when the guardian leaves must not lead to a save.
+  const [leaving] = useState(() => new LeaveGuard());
+
+  useEffect(() => {
+    leaving.reopen();
+    return () => leaving.leave();
+  }, [leaving]);
 
   // The form remounts on reload, which takes the focus with the button that asked for it.
   useEffect(() => {
-    if (revision > 0) focusHeading();
+    if (revision > 0 && isFocusFree()) focusHeading();
   }, [revision]);
 
   if (
@@ -118,6 +132,8 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
 
   const savedTask = taskId === undefined ? undefined : baseline;
   const groupLocked = Boolean(savedTask?.task.choiceGroupId);
+  // Archived on load, or archived while the guardian edited (the reload tells it).
+  const archived = archivedWhileEditing || Boolean(savedTask?.task.archived);
   const savedChildIds = savedTask?.childIds ?? [];
   // An archived child stays choosable only on the tasks that already have it, so it can be removed.
   const formChildren = (children.data ?? []).filter(
@@ -132,6 +148,7 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
     setOccurrencesPending(outcome.pending.includes('occurrences'));
     setOccurrencesGenerated(false);
     setGroupPending(groupKindOf(outcome.pending));
+    setGroupUnknown(false);
     if (outcome.pending.length === 0) {
       toast.show(t('parents.tasks.saved'));
       router.push(backTo);
@@ -145,8 +162,8 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
   }
 
   function submit(form: TaskFormValues) {
-    // An archived task cannot be saved: the screen says so, and never reports it as saved.
-    if (archivedWhileEditing) return;
+    // An archived task cannot be saved: its notice stays on screen, and nothing is reported as saved.
+    if (archived) return;
     const input = savedTask
       ? {
           mode: 'edit' as const,
@@ -157,7 +174,7 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
         }
       : { mode: 'create' as const, draftId, form };
     // Callbacks of mutate do not run once the guardian has left, so a late answer moves nobody.
-    actions.save.mutate(input, {
+    actions.save.mutate({ input, signal: leaving.signal }, {
       onSuccess: (outcome) => {
         setUnknownBefore(false);
         finish(outcome);
@@ -166,18 +183,24 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
         if (!isUnknownOutcome(error)) return;
         setUnknownBefore(true);
         // The group comes after the task: when the task answer was lost, the group was never asked for.
+        // Neither the task nor the group is confirmed, so no notice may say that one of them was saved.
         const groupAsked = !groupLocked && Boolean(toGroupRequest(form, { groupLocked: false }));
-        if (groupAsked) setGroupPending('group');
+        if (groupAsked) {
+          setGroupPending(undefined);
+          setGroupUnknown(true);
+        }
       },
     });
   }
 
   /** Opens the task stored under the draft; the sync runs there, so a lost answer is made good. */
   function openSaved() {
-    actions.openSaved.mutate(draftId, {
+    actions.openSaved.mutate({ taskId: draftId, signal: leaving.signal }, {
       onSuccess: (opened) => {
         if (opened === 'archived') return;
-        const kinds: TaskPending[] = groupPending ? [groupPending] : [];
+        // An unknown group is still open: the stored task says whether it was formed.
+        const groupOpen = groupPending ?? (groupUnknown ? 'group' : undefined);
+        const kinds: TaskPending[] = groupOpen ? [groupOpen] : [];
         if (opened === 'pending') kinds.push('occurrences');
         if (kinds.length === 0) router.push(`/tarefas/${draftId}`);
         else router.replace(`/tarefas/${draftId}?pendencias=${kinds.join(',')}`);
@@ -195,18 +218,23 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
     if (taskId === undefined) {
       return {
         message: t('parents.tasks.createConflictHint'),
-        recovery: { label: t('parents.tasks.openSaved'), run: openSaved },
+        recovery: { label: t('parents.tasks.openSaved'), onAction: openSaved },
       };
     }
     return {
       message: t(
         unknownBefore ? 'parents.tasks.conflictAfterUnknown' : 'parents.tasks.conflictHint',
       ),
-      recovery: { label: t('parents.tasks.reloadCurrent'), run: reloadCurrent },
+      recovery: { label: t('parents.tasks.reloadCurrent'), onAction: reloadCurrent },
     };
   }
 
   async function reloadCurrent() {
+    // Offline, the refetch would wait and replace what is typed once the network returns: say so now.
+    if (!onlineManager.isOnline()) {
+      setReloadFailure(new AppFailure({ code: 'NETWORK_ERROR', message: 'Offline' }));
+      return;
+    }
     const fresh = await detail.refetch();
     if (fresh.error) {
       setReloadFailure(fresh.error);
@@ -223,8 +251,10 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
     }
     setArchivedWhileEditing(false);
     setBaseline(fresh.data);
-    // A group the reloaded task has is formed; otherwise the reload does not change what is pending.
-    if (fresh.data.task.choiceGroupId) setGroupPending(undefined);
+    // A group the reloaded task has is formed; otherwise the group that was open stays open.
+    const groupOpen = groupPending ?? (groupUnknown ? 'group' : undefined);
+    setGroupUnknown(false);
+    setGroupPending(fresh.data.task.choiceGroupId ? undefined : groupOpen);
     setOccurrencesGenerated(false);
     setRevision((current) => current + 1);
     // The reload may have been the answer to a lost save: the occurrences follow the stored task.
@@ -254,37 +284,48 @@ export function TaskFormScreen({ title, backTo, taskId, pending }: TaskFormScree
         <Banner tone="info" message={t('parents.tasks.openingSaved')} />
       ) : null}
       {occurrencesGenerated ? (
-        // The retry button leaves with the pending notice: the focus moves to this one.
-        <RefusalNotice cause={occurrencesGenerated}>
+        // The retry button leaves with the pending notice: the focus moves to this one, if it is free.
+        <ResultNotice cause={occurrencesGenerated} ownArea={retryArea}>
           <Banner tone="success" message={t('parents.tasks.occurrencesGenerated')} />
-        </RefusalNotice>
+        </ResultNotice>
       ) : null}
-      {occurrencesPending ? (
-        <Banner
-          tone="warning"
-          message={t('parents.tasks.pendingSync')}
-          actionLabel={t('parents.tasks.retrySync')}
-          onAction={retrySync}
-        />
-      ) : null}
+      <div ref={retryArea}>
+        {occurrencesPending ? (
+          <Banner
+            tone="warning"
+            message={t('parents.tasks.pendingSync')}
+            actionLabel={t('parents.tasks.retrySync')}
+            onAction={retrySync}
+          />
+        ) : null}
+      </div>
       {actions.syncOccurrences.error ? (
-        <RefusalNotice cause={actions.syncOccurrences.error}>
+        <ResultNotice cause={actions.syncOccurrences.error} ownArea={retryArea}>
           <Banner tone="danger" message={errorMessage(actions.syncOccurrences.error)} />
-        </RefusalNotice>
+        </ResultNotice>
       ) : null}
       {groupPending === 'group' ? (
-        <Banner tone="warning" message={t('parents.tasks.pendingGroup')} />
+        <ResultNotice cause={groupPending}>
+          <Banner tone="warning" message={t('parents.tasks.pendingGroup')} />
+        </ResultNotice>
       ) : null}
       {groupPending === 'groupUnconfirmed' ? (
-        <Banner tone="warning" message={t('parents.tasks.groupUnconfirmed')} />
+        <ResultNotice cause={groupPending}>
+          <Banner tone="warning" message={t('parents.tasks.groupUnconfirmed')} />
+        </ResultNotice>
+      ) : null}
+      {groupUnknown ? (
+        <ResultNotice cause={groupUnknown}>
+          <Banner tone="warning" message={t('parents.tasks.groupUnknown')} />
+        </ResultNotice>
       ) : null}
       {reloadFailure ? (
         <RefusalNotice cause={reloadFailure}>
           <Banner tone="danger" message={errorMessage(reloadFailure)} />
         </RefusalNotice>
       ) : null}
-      {archivedWhileEditing ? (
-        <RefusalNotice cause={archivedWhileEditing}>
+      {archived ? (
+        <RefusalNotice cause={archived}>
           <Banner tone="danger" message={t('parents.tasks.archivedWhileEditing')} />
         </RefusalNotice>
       ) : null}

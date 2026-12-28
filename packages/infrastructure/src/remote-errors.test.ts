@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SupabaseAuthGateway, SupabaseFamilyGateway } from './account';
-import { SupabaseNotificationsRepository } from './alerts';
+import { SupabaseDigestScheduleRepository, SupabaseNotificationsRepository } from './alerts';
 import { createApiClient } from './api-client';
 import { SupabaseChildRepository } from './children';
 import { HybridConfirmationGateway } from './confirmation';
@@ -11,7 +11,11 @@ import { SupabaseSchoolEventRepository } from './school-calendar';
 import { SupabasePreferencesRepository } from './settings';
 import { ApiRedemptionGateway, SupabaseBalanceQuery, SupabaseRewardRepository } from './store';
 import type { DbClient } from './supabase';
-import { SupabaseTaskRepository } from './tasks';
+import {
+  SupabaseCategoryRepository,
+  SupabaseChoiceGroupRepository,
+  SupabaseTaskRepository,
+} from './tasks';
 
 type Response = { data: unknown; error: unknown };
 
@@ -123,6 +127,24 @@ const operations: [string, () => Promise<unknown>][] = [
   ['guardians', () => new SupabaseFamilyGateway(offline()).listGuardians()],
   ['paired child', () => new SupabaseFamilyGateway(offline()).currentPairedChild()],
   ['open help requests', () => new HybridHelpGateway(api, offline()).listActive()],
+  [
+    'help history',
+    () => new HybridHelpGateway(api, offline()).listByDay({ childId: 'c', ...range }),
+  ],
+  ['current guardian', () => new SupabaseFamilyGateway(offline()).currentGuardian()],
+  ['categories list', () => new SupabaseCategoryRepository(offline()).list()],
+  [
+    'choice group create',
+    () =>
+      new SupabaseChoiceGroupRepository(offline()).create({
+        id: 'g',
+        familyId: 'f',
+        title: 'T',
+        taskIds: ['a', 'b'],
+      }),
+  ],
+  ['digest time get', () => new SupabaseDigestScheduleRepository(offline()).get()],
+  ['digest time save', () => new SupabaseDigestScheduleRepository(offline()).save('18:00')],
   ['preferences get', () => new SupabasePreferencesRepository(offline()).get(profile)],
   [
     'preferences save',

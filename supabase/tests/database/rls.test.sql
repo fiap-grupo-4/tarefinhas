@@ -230,11 +230,6 @@ select isnt_empty(
     where child_id = 'aaaaaaaa-2222-0000-0000-000000000001' returning id$$,
   'guardian sets the support options and quiet hours of a family profile'
 );
-select isnt_empty(
-  $$update public.preferences set quiet_hours_start = '22:00', quiet_hours_end = '06:00'
-    where guardian_id = 'aaaaaaaa-1111-0000-0000-000000000002' returning id$$,
-  'preferences are editable by every guardian of the same family (RN-52)'
-);
 select throws_ok(
   $$update public.preferences set quiet_hours_end = null where child_id = 'aaaaaaaa-2222-0000-0000-000000000001'$$,
   '23514', null, 'quiet hours need both ends'
@@ -242,29 +237,6 @@ select throws_ok(
 select throws_ok(
   $$update public.preferences set default_support = 'NONE' where child_id = 'aaaaaaaa-2222-0000-0000-000000000001'$$,
   '23514', null, 'unknown support options are rejected'
-);
-select isnt_empty(
-  $$update public.guardian set digest_time = '18:00'
-    where id = 'aaaaaaaa-1111-0000-0000-000000000000' returning id$$,
-  'guardian sets the own digest time'
-);
-select is_empty(
-  $$update public.guardian set digest_time = '18:00'
-    where id = 'aaaaaaaa-1111-0000-0000-000000000002' returning id$$,
-  'guardian cannot change the digest time of another guardian of the family'
-);
-select is_empty(
-  $$update public.guardian set digest_time = '18:00'
-    where id = 'bbbbbbbb-1111-0000-0000-000000000000' returning id$$,
-  'guardian cannot change the digest time of another family'
-);
-select throws_ok(
-  $$update public.guardian set family_id = 'bbbbbbbb-0000-0000-0000-000000000000'$$,
-  '42501', null, 'guardian cannot move to another family'
-);
-select throws_ok(
-  $$update public.guardian set auth_user_id = '44444444-4444-4444-4444-444444444444'$$,
-  '42501', null, 'guardian cannot reassign the account'
 );
 select isnt_empty(
   $$update public.task set support_level = 'MILESTONES'
@@ -283,16 +255,6 @@ select lives_ok(
 
 set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
 
-select is_empty(
-  $$update public.preferences set read_aloud = false, quiet_hours_start = null, quiet_hours_end = null
-    where family_id = 'aaaaaaaa-0000-0000-0000-000000000000' returning id$$,
-  'other family support options cannot be changed'
-);
-select is_empty(
-  $$update public.task set support_level = 'FULL'
-    where id = 'aaaaaaaa-4444-0000-0000-000000000001' returning id$$,
-  'other family support levels cannot be changed'
-);
 select throws_ok(
   $$select public.create_choice_group(gen_random_uuid(), 'Steal',
     array['aaaaaaaa-4444-0000-0000-000000000001', 'bbbbbbbb-4444-0000-0000-000000000001']::uuid[])$$,
@@ -300,23 +262,11 @@ select throws_ok(
 );
 select is(
   (select count(*) from public.choice_group)::int, 0,
-  'a rejected group leaves nothing behind and other family groups are invisible'
+  'guardian B sees no choice group: none of family A, none left by the rejected call'
 );
 
 set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated","is_anonymous":true}';
 
-select is_empty(
-  $$update public.preferences set read_aloud = false returning id$$,
-  'child cannot change the support options'
-);
-select is_empty(
-  $$update public.task set support_level = 'FULL' returning id$$,
-  'child cannot change the support level'
-);
-select is_empty(
-  $$update public.guardian set digest_time = null returning id$$,
-  'child cannot change digest times'
-);
 select throws_ok(
   $$select public.create_choice_group(gen_random_uuid(), 'Mine',
     array['aaaaaaaa-4444-0000-0000-000000000001', 'aaaaaaaa-4444-0000-0000-000000000002']::uuid[])$$,
@@ -524,6 +474,69 @@ select is_empty(
 select throws_ok(
   $$update public.notification set payload = '{}' where id = 'aaaaaaaa-7777-0000-0000-000000000001'$$,
   '42501', null, 'child changes nothing but the read mark'
+);
+
+-- Characterisation of rules that already existed before these changes. They record behaviour the
+-- new columns and functions rely on; none of them is evidence that a change of this branch works.
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+
+select isnt_empty(
+  $$update public.preferences set quiet_hours_start = '22:00', quiet_hours_end = '06:00'
+    where guardian_id = 'aaaaaaaa-1111-0000-0000-000000000002' returning id$$,
+  'preferences are editable by every guardian of the same family (RN-52)'
+);
+select isnt_empty(
+  $$update public.guardian set digest_time = '18:00'
+    where id = 'aaaaaaaa-1111-0000-0000-000000000000' returning id$$,
+  'guardian sets the own digest time'
+);
+select is_empty(
+  $$update public.guardian set digest_time = '18:00'
+    where id = 'aaaaaaaa-1111-0000-0000-000000000002' returning id$$,
+  'guardian cannot change the digest time of another guardian of the family'
+);
+select is_empty(
+  $$update public.guardian set digest_time = '18:00'
+    where id = 'bbbbbbbb-1111-0000-0000-000000000000' returning id$$,
+  'guardian cannot change the digest time of another family'
+);
+select throws_ok(
+  $$update public.guardian set family_id = 'bbbbbbbb-0000-0000-0000-000000000000'$$,
+  '42501', null, 'guardian cannot move to another family'
+);
+select throws_ok(
+  $$update public.guardian set auth_user_id = '44444444-4444-4444-4444-444444444444'$$,
+  '42501', null, 'guardian cannot reassign the account'
+);
+
+set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
+
+select is_empty(
+  $$update public.preferences set read_aloud = false, quiet_hours_start = null, quiet_hours_end = null
+    where family_id = 'aaaaaaaa-0000-0000-0000-000000000000' returning id$$,
+  'other family support options cannot be changed'
+);
+select is_empty(
+  $$update public.task set support_level = 'FULL'
+    where id = 'aaaaaaaa-4444-0000-0000-000000000001' returning id$$,
+  'other family support levels cannot be changed'
+);
+
+set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated","is_anonymous":true}';
+
+select is_empty(
+  $$update public.preferences set read_aloud = false returning id$$,
+  'child cannot change the support options'
+);
+select is_empty(
+  $$update public.task set support_level = 'FULL' returning id$$,
+  'child cannot change the support level'
+);
+select is_empty(
+  $$update public.guardian set digest_time = null returning id$$,
+  'child cannot change digest times'
 );
 
 -- History is append-only and the revoked device loses access.

@@ -42,7 +42,9 @@ export function AlertsScreen() {
                   <HelpRequestItem
                     request={request}
                     pending={answer.isPending}
-                    onAnswer={(value) => answer.mutate({ helpRequestId: request.id, answer: value })}
+                    onAnswer={(value) =>
+                      answer.mutate({ helpRequestId: request.id, answer: value })
+                    }
                   />
                 </li>
               ))}

@@ -66,7 +66,9 @@ describe('help requests on the alerts screen', () => {
     await askForHelp(sample);
     emitFamilyEvent(backend, 'help_request');
 
-    expect(await screen.findByText(t('parents.help.asked', { name: 'Lia', task: 'Escovar os dentes' }))).toBeTruthy();
+    expect(
+      await screen.findByText(t('parents.help.asked', { name: 'Lia', task: 'Escovar os dentes' })),
+    ).toBeTruthy();
   });
 
   it('retries a failed answer with the same idempotency key', async () => {
@@ -135,7 +137,9 @@ describe('failures and waiting on the alerts screen', () => {
   it('announces a failed answer and keeps the request there to try again', async () => {
     const sample = guardianBackend();
     await askForHelp(sample);
-    vi.spyOn(sample.backend.help, 'answer').mockResolvedValueOnce(fail(appError('UNAVAILABLE', 'Offline')));
+    vi.spyOn(sample.backend.help, 'answer').mockResolvedValueOnce(
+      fail(appError('UNAVAILABLE', 'Offline')),
+    );
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
     await view.user.click(await screen.findByRole('button', { name: t('parents.help.resolved') }));
     expect(await screen.findByRole('alert')).toBeTruthy();
@@ -144,27 +148,44 @@ describe('failures and waiting on the alerts screen', () => {
 
   it('announces a failed mark as read', async () => {
     const sample = guardianBackend();
-    sample.backend.notifications.push({ id: 'n1', kind: 'DAILY_DIGEST', payload: {}, createdAt: new Date().toISOString() });
-    vi.spyOn(sample.backend.notificationsRepository, 'markRead').mockResolvedValueOnce(fail(appError('UNAVAILABLE', 'Offline')));
+    sample.backend.notifications.push({
+      id: 'n1',
+      kind: 'DAILY_DIGEST',
+      payload: {},
+      createdAt: new Date().toISOString(),
+    });
+    vi.spyOn(sample.backend.notificationsRepository, 'markRead').mockResolvedValueOnce(
+      fail(appError('UNAVAILABLE', 'Offline')),
+    );
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
-    await view.user.click(await screen.findByRole('button', { name: t('parents.alerts.markRead') }));
+    await view.user.click(
+      await screen.findByRole('button', { name: t('parents.alerts.markRead') }),
+    );
     expect(await screen.findByRole('alert')).toBeTruthy();
   });
 
   it('announces a failed digest save, and offers no clicks while it saves', async () => {
     const sample = guardianBackend();
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
-    vi.spyOn(sample.backend.digestSchedule, 'save').mockImplementationOnce(() => new Promise(() => {}));
+    vi.spyOn(sample.backend.digestSchedule, 'save').mockImplementationOnce(
+      () => new Promise(() => {}),
+    );
     await view.user.click(await screen.findByRole('radio', { name: '18h' }));
     expect((screen.getByRole('radio', { name: '20h' }) as HTMLInputElement).disabled).toBe(true);
   });
 
   it('retries a digest time that did not load', async () => {
     const sample = guardianBackend();
-    vi.spyOn(sample.backend.digestSchedule, 'get').mockResolvedValueOnce(fail(appError('UNAVAILABLE', 'Offline')));
+    vi.spyOn(sample.backend.digestSchedule, 'get').mockResolvedValueOnce(
+      fail(appError('UNAVAILABLE', 'Offline')),
+    );
     const view = renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
-    await view.user.click(await screen.findByRole('button', { name: t('common.actions.tryAgain') }));
-    expect(await screen.findByRole('radiogroup', { name: t('parents.alerts.digestTime') })).toBeTruthy();
+    await view.user.click(
+      await screen.findByRole('button', { name: t('common.actions.tryAgain') }),
+    );
+    expect(
+      await screen.findByRole('radiogroup', { name: t('parents.alerts.digestTime') }),
+    ).toBeTruthy();
   });
 });
 
@@ -172,9 +193,16 @@ describe('what the screen shows', () => {
   it('lists help requests first, then the other notices, and the digest last', async () => {
     const sample = guardianBackend();
     await askForHelp(sample);
-    sample.backend.notifications.push({ id: 'n2', kind: 'HELP_ANSWERED', payload: {}, createdAt: new Date().toISOString() });
+    sample.backend.notifications.push({
+      id: 'n2',
+      kind: 'HELP_ANSWERED',
+      payload: {},
+      createdAt: new Date().toISOString(),
+    });
     renderApp(<AlertsScreen />, { backend: sample.backend, path: '/avisos' });
-    const help = await screen.findByText(t('parents.help.asked', { name: 'Lia', task: 'Escovar os dentes' }));
+    const help = await screen.findByText(
+      t('parents.help.asked', { name: 'Lia', task: 'Escovar os dentes' }),
+    );
     const notice = await screen.findByText(t('parents.alerts.kindHelpAnswered'));
     const digest = screen.getByRole('radiogroup', { name: t('parents.alerts.digestTime') });
     expect(help.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

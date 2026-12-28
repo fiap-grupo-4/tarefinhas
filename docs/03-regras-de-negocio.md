@@ -14,7 +14,7 @@ Valores numéricos (limites, limiares) são propostas iniciais e ficam em config
 | RN-04 | Convite para outro responsável é um link de uso único, válido por 7 dias, e pode ser cancelado antes do aceite. |
 | RN-05 | Uma família deve manter pelo menos um responsável. O último não pode sair sem excluir a família. |
 | RN-06 | A criança não tem e-mail nem senha. Seu perfil é aberto pelo modo criança ou por pareamento de dispositivo com código de 6 dígitos válido por 10 minutos. |
-| RN-07 | Sair do modo criança exige o PIN do responsável (4 dígitos, definido no cadastro). |
+| RN-07 | Sair do modo criança exige o PIN do responsável (4 dígitos, definido no cadastro). Sair da conta, entrar de novo na mesma família ou abrir o link de recuperação de senha não encerra o modo criança. |
 | RN-08 | Arquivar uma criança oculta o perfil e interrompe a geração de ocorrências, mas preserva o histórico. |
 
 ## Tarefas e ocorrências

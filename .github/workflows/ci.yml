@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -89,7 +92,8 @@ jobs:
         run: |
           eval "$(pnpm exec supabase status -o env | grep -E '^(PUBLISHABLE_KEY|SERVICE_ROLE_KEY)=')"
           echo "::add-mask::$SERVICE_ROLE_KEY"
-          test -n "$PUBLISHABLE_KEY" && test -n "$SERVICE_ROLE_KEY"
+          test -n "$PUBLISHABLE_KEY"
+          test -n "$SERVICE_ROLE_KEY"
           export SUPABASE_PUBLISHABLE_KEY="$PUBLISHABLE_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
           pnpm --filter @app/infrastructure test:integration
           pnpm --filter @app/api test:integration

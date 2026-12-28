@@ -183,6 +183,18 @@ describe('Signing out that fails', () => {
     const session = await useCases.account.getCurrentSession.execute();
     expect(session.success && session.data.status).toBe('PASSWORD_RECOVERY');
   });
+
+  it('does not turn a deleted family into a failure, and drops the session locally', async () => {
+    const { backend } = createSampleFamily();
+    const useCases = createUseCases(backend);
+    const signOut = vi.spyOn(backend.auth, 'signOut').mockImplementation(offline);
+    const deleted = await useCases.account.deleteFamily.execute({
+      pin: '1234',
+      confirmation: true,
+    });
+    expect(deleted.success).toBe(true);
+    expect(signOut).toHaveBeenCalledWith({ localOnly: true });
+  });
 });
 
 describe('Device storage that fails', () => {

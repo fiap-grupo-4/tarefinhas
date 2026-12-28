@@ -1,9 +1,14 @@
-import { fail, ok } from '@app/domain';
+import { defaultPreferences, fail, ok } from '@app/domain';
 import { describe, expect, it } from 'vitest';
 import { appError } from '../shared';
 import { createUseCases, createSampleFamily } from '../testing';
 
-import { GetPreferences, type PreferencesCache, type PreferencesRepository } from './index';
+import {
+  GetPreferences,
+  SavePreferences,
+  type PreferencesCache,
+  type PreferencesRepository,
+} from './index';
 
 const newerFields = {
   readAloud: false,
@@ -54,9 +59,39 @@ describe('GetPreferences', () => {
       read: () => Promise.resolve(undefined),
       write: () => Promise.resolve(),
     };
+    // Without a cache, defaults would pass for the saved choices and could overwrite them.
     const fallback = new GetPreferences({ preferences: preferencesRepository, cache: emptyCache });
-    const defaults = await fallback.execute({ profile });
-    expect(defaults.success && defaults.data.theme).toBe('light');
+    expect(await fallback.execute({ profile })).toMatchObject({
+      success: false,
+      error: { code: 'REMOTE_ERROR' },
+    });
+  });
+
+  it('treats the cache as best effort', async () => {
+    const broken: PreferencesCache = {
+      read: () => Promise.reject(new Error('storage unavailable')),
+      write: () => Promise.reject(new Error('storage full')),
+    };
+    const stored = defaultPreferences({ colorScheme: 'dark' });
+    const online: PreferencesRepository = {
+      get: async () => ok(stored),
+      save: async () => ok(undefined),
+    };
+    const offline: PreferencesRepository = {
+      get: async () => fail(appError('NETWORK_ERROR', 'offline')),
+      save: async () => ok(undefined),
+    };
+    const deps = { preferences: online, cache: broken };
+    expect(await new GetPreferences(deps).execute({ profile })).toMatchObject({
+      success: true,
+      data: { theme: 'dark' },
+    });
+    expect(await new SavePreferences(deps).execute({ profile, preferences: stored })).toMatchObject(
+      { success: true },
+    );
+    expect(
+      await new GetPreferences({ preferences: offline, cache: broken }).execute({ profile }),
+    ).toMatchObject({ success: false, error: { code: 'NETWORK_ERROR' } });
   });
 });
 

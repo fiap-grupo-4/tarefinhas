@@ -23,6 +23,23 @@ export interface PreferencesCache {
   write(profile: ProfileRef, preferences: Preferences): Promise<void>;
 }
 
+// The cache is a convenience: its failures never change the outcome of a read or a save.
+async function readCache(cache: PreferencesCache, profile: ProfileRef) {
+  try {
+    return await cache.read(profile);
+  } catch {
+    return undefined;
+  }
+}
+
+async function writeCache(cache: PreferencesCache, profile: ProfileRef, value: Preferences) {
+  try {
+    await cache.write(profile, value);
+  } catch {
+    // Best effort.
+  }
+}
+
 export class GetPreferences implements UseCase<
   { profile: ProfileRef; system?: SystemSettings },
   Preferences
@@ -34,8 +51,10 @@ export class GetPreferences implements UseCase<
   async execute(input: { profile: ProfileRef; system?: SystemSettings }) {
     const remote = await this.deps.preferences.get(input.profile);
     let saved = remote.success ? remote.data : undefined;
-    if (saved) await this.deps.cache.write(input.profile, saved);
-    saved ??= await this.deps.cache.read(input.profile);
+    if (saved) await writeCache(this.deps.cache, input.profile, saved);
+    saved ??= await readCache(this.deps.cache, input.profile);
+    // Defaults stand for "nothing saved", which a failed read cannot tell.
+    if (!remote.success && !saved) return remote;
     return ok(resolvePreferences(saved, input.system));
   }
 }
@@ -53,7 +72,7 @@ export class SavePreferences implements UseCase<
     if (!preferences.success) return preferences;
     const saved = await this.deps.preferences.save(input.profile, preferences.data);
     if (!saved.success) return saved;
-    await this.deps.cache.write(input.profile, preferences.data);
+    await writeCache(this.deps.cache, input.profile, preferences.data);
     return preferences;
   }
 }

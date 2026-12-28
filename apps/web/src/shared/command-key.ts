@@ -27,8 +27,9 @@ export function useCommandKeys() {
 const UNKNOWN_OUTCOME_CODES = new Set(['NETWORK_ERROR', 'REMOTE_ERROR', 'IDEMPOTENCY_CONFLICT']);
 
 /**
- * When the answer never arrived or the server failed, the command may have been applied: its retry
- * must keep the key. Any other refusal ends the action, so its key can be settled.
+ * When the connection was lost (NETWORK_ERROR), or the server did not answer for certain
+ * (REMOTE_ERROR, IDEMPOTENCY_CONFLICT), the command may have been applied: its retry must keep the
+ * key. Any other refusal ends the action, so its key can be settled.
  */
 export const isUnknownOutcome = (cause: unknown) =>
   UNKNOWN_OUTCOME_CODES.has(failureCode(cause) ?? '');

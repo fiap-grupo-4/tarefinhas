@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { ok } from '@app/domain';
+import { AnswerHelpRequest, type HelpGateway } from './index';
 import { createUseCases, createSampleFamily } from '../testing';
 
 const clock = { now: () => new Date('2030-01-05T09:00:00') };
@@ -85,5 +87,34 @@ describe('Help requests', () => {
     });
     const result = await useCases.help.requestHelp.execute({ occurrenceId: occurrence.id });
     expect(result.success ? undefined : result.error.code).toBe('HELP_NOT_ALLOWED');
+  });
+});
+
+describe('Answering a help request', () => {
+  it('sends the key the caller gives, so a retry of the same answer reuses it', async () => {
+    const sentKeys: string[] = [];
+    const gateway = {
+      answer: (_id: string, _answer: string, key: string) => {
+        sentKeys.push(key);
+        return Promise.resolve(ok({ helpRequestId: 'help-1', status: 'ON_THE_WAY' as const }));
+      },
+    } as unknown as HelpGateway;
+    let minted = 0;
+    const keys = { create: () => `minted-${++minted}` };
+    const answer = new AnswerHelpRequest({ help: gateway, keys });
+
+    await answer.execute({
+      helpRequestId: 'help-1',
+      answer: 'ON_THE_WAY',
+      idempotencyKey: 'key-1',
+    });
+    await answer.execute({
+      helpRequestId: 'help-1',
+      answer: 'ON_THE_WAY',
+      idempotencyKey: 'key-1',
+    });
+    await answer.execute({ helpRequestId: 'help-1', answer: 'ON_THE_WAY' });
+
+    expect(sentKeys).toEqual(['key-1', 'key-1', 'minted-1']);
   });
 });

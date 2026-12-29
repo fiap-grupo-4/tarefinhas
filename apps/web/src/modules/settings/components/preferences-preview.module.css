@@ -1,0 +1,12 @@
+/* The preview takes the body's type, so its paragraphs match the app they stand for. */
+.preview {
+  font-family: var(--font-family), sans-serif;
+  line-height: var(--line-height);
+  color: var(--color-text-default);
+}
+
+.count {
+  margin: 0;
+  font-size: var(--font-size-display);
+  font-weight: 700;
+}

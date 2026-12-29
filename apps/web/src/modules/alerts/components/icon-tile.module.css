@@ -1,0 +1,9 @@
+.tile {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: var(--radius-chip);
+  background: var(--color-surface-card);
+}

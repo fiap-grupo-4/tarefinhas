@@ -49,6 +49,7 @@ export class RequestHelp implements UseCase<
   }
 }
 
+/** A caller that retries the same answer passes the same `idempotencyKey` again. */
 export class AnswerHelpRequest implements UseCase<
   { helpRequestId: string; answer: HelpAnswer; idempotencyKey?: string | undefined },
   { helpRequestId: string; status: HelpRequestStatus }

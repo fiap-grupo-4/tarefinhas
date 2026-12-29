@@ -1,7 +1,7 @@
 'use client';
 
 import type { AppResult } from '@app/application';
-import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
+import { useMutation, useQuery, type MutationKey, type QueryKey } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { sendNow, unwrap } from './result';
 
@@ -36,7 +36,12 @@ export function useAppMutation<Input, Output>(
  */
 export function useSecretMutation<Input, Output>(
   run: (input: Input) => Promise<AppResult<Output>>,
-  options: { onSuccess?: (output: Output) => unknown; onSettled?: () => unknown } = {},
+  options: {
+    onSuccess?: (output: Output) => unknown;
+    onSettled?: () => unknown;
+    mutationKey?: MutationKey;
+    gcTime?: number;
+  } = {},
 ) {
   const secret = useRef<Input>(undefined);
   const { isPending, isSuccess, error, reset, mutateAsync } = useMutation({

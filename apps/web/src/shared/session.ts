@@ -16,7 +16,9 @@ import { AppFailure, sendNow, unwrap } from './result';
 import { useUseCases } from './services';
 import { useToast } from './toast';
 
-const SIGN_OUT = ['sign-out'];
+/** Marks a sign out by choice, deletion included, while it runs: the gate then sends no return path. */
+export const SIGN_OUT_KEY = ['sign-out'];
+const SIGN_OUT = SIGN_OUT_KEY;
 /**
  * How long one try of the check may take. A screen already shown gets no second try, so this is also
  * how long it stays in reach; the first load tries twice.
@@ -88,9 +90,12 @@ export function useRefreshSession() {
   }, [queryClient]);
 }
 
-/** The guard keeps no return path for who left on purpose: the next person is somebody else. */
-export const useSignedOutByChoice = () =>
-  useMutationState({ filters: { mutationKey: SIGN_OUT } }).length > 0;
+/** Only a sign out on its way or done counts: a refused one (a wrong PIN) must not send anyone to the sign in page. */
+export function useSignedOutByChoice() {
+  const running = useMutationState({ filters: { mutationKey: SIGN_OUT, status: 'pending' } });
+  const done = useMutationState({ filters: { mutationKey: SIGN_OUT, status: 'success' } });
+  return running.length > 0 || done.length > 0;
+}
 
 export function useSignOut(destination = '/entrar') {
   const useCases = useUseCases();

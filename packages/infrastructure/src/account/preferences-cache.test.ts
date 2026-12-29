@@ -35,4 +35,29 @@ describe('LocalPreferencesCache', () => {
       expect(await cache.read(profile)).toBeUndefined();
     }
   });
+
+  it('clear removes every entry this device kept, and nothing else', async () => {
+    const storage = createMemoryStorage();
+    const cache = new LocalPreferencesCache(storage);
+    const other = { profileId: 'guardian-1', profileType: 'GUARDIAN' as const };
+    await cache.write(profile, {
+      ...legacy,
+      readAloud: false,
+      hideClock: false,
+      defaultSupport: 'FULL',
+      quietHours: null,
+    } as never);
+    await cache.write(other, {
+      ...legacy,
+      readAloud: false,
+      hideClock: false,
+      defaultSupport: 'FULL',
+      quietHours: null,
+    } as never);
+    await storage.setItem('unrelated', 'kept');
+    await cache.clear();
+    expect(await cache.read(profile)).toBeUndefined();
+    expect(await cache.read(other)).toBeUndefined();
+    expect(await storage.getItem('unrelated')).toBe('kept');
+  });
 });

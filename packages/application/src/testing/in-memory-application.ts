@@ -17,6 +17,7 @@ import {
   SetGuardianPin,
   SignIn,
   SignOut,
+  SignOutOnThisDevice,
   UpdatePassword,
 } from '../account';
 import {
@@ -148,7 +149,16 @@ export function createUseCases(backend: Ports) {
     account: {
       createFamily: new CreateFamily({ auth: backend.auth, families: backend.families }),
       signIn: new SignIn({ auth: backend.auth, recovery: backend.recovery }),
-      signOut: new SignOut({ auth: backend.auth, recovery: backend.recovery }),
+      signOutOnThisDevice: new SignOutOnThisDevice({
+        auth: backend.auth,
+        recovery: backend.recovery,
+        preferences: backend.preferencesCache,
+      }),
+      signOut: new SignOut({
+        auth: backend.auth,
+        recovery: backend.recovery,
+        preferences: backend.preferencesCache,
+      }),
       requestPasswordReset: new RequestPasswordReset(backend.auth),
       setGuardianPin: new SetGuardianPin(backend.account),
       openChildMode: new OpenChildMode({
@@ -183,6 +193,7 @@ export function createUseCases(backend: Ports) {
       deleteFamily: new DeleteFamily({
         account: backend.account,
         auth: backend.auth,
+        preferences: backend.preferencesCache,
         families: backend.families,
         activeChild: backend.activeChild,
         recovery: backend.recovery,

@@ -1,0 +1,65 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+}
+
+.lavender {
+  background: var(--color-surface-pastel-lavender);
+}
+
+.vanilla {
+  background: var(--color-surface-pastel-vanilla);
+}
+
+.mint {
+  background: var(--color-surface-pastel-mint);
+}
+
+.sky {
+  background: var(--color-surface-pastel-sky);
+}
+
+.peach {
+  background: var(--color-surface-pastel-peach);
+}
+
+.text {
+  display: flex;
+  flex: 1 1 15rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid currentcolor;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-card);
+  color: var(--color-feedback-attention);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}

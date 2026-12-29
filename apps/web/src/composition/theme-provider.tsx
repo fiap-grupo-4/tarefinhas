@@ -22,6 +22,8 @@ interface ThemeContextValue {
   preferences: ThemePreferences;
   theme: ResolvedTheme;
   updatePreferences: (patch: Partial<ThemePreferences>) => void;
+  /** Puts exactly this look in place: nothing from the previous look survives. */
+  replacePreferences: (next: ThemePreferences) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -74,6 +76,7 @@ export function ThemeProvider({
       preferences,
       theme,
       updatePreferences: (patch) => setPreferences((current) => ({ ...current, ...patch })),
+      replacePreferences: (next) => setPreferences(next),
     }),
     [preferences, theme],
   );

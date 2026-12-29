@@ -61,5 +61,6 @@
   "RECOVERY_LINK_OTHER_DEVICE": "Abra o link no mesmo aparelho e navegador em que pediu a nova senha. Se for este, o link já foi usado: peça um novo.",
   "RECOVERY_LINK_INTERRUPTED": "Não foi possível abrir o link, e ele não pode ser usado de novo. Peça um novo link de recuperação.",
   "PIN_NOT_SET": "Crie o PIN de 4 números antes de usar o modo criança.",
-  "STORAGE_ERROR": "Não foi possível salvar neste aparelho. Feche e abra o app e tente novamente."
+  "STORAGE_ERROR": "Não foi possível salvar neste aparelho. Feche e abra o app e tente novamente.",
+  "DELETE_RESULT_UNKNOWN": "Não foi possível confirmar se a família foi excluída. Tente de novo para verificar."
 }

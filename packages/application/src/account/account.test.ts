@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { appError } from '../shared';
+import { fail } from '@app/domain';
 import { InMemoryBackend, createUseCases, createSampleFamily } from '../testing';
 
 const clock = { now: () => new Date('2030-01-05T09:00:00') };
@@ -170,6 +172,66 @@ describe('Invites', () => {
     const useCases = createUseCases(backend);
     const result = await useCases.account.acceptInvite.execute({ token: 'x', displayName: ' ' });
     expect(result.success ? undefined : result.error.code).toBe('INVALID_GUARDIAN');
+  });
+});
+
+describe('SignOutOnThisDevice', () => {
+  it('signs out only this device and clears what it kept', async () => {
+    const { backend } = createSampleFamily({ clock });
+    backend.cachedPreferences.set('CHILD:child-1', { theme: 'dark' } as never);
+    const useCases = createUseCases(backend);
+    const signOut = vi.spyOn(backend.auth, 'signOut');
+    expect((await useCases.account.signOutOnThisDevice.execute()).success).toBe(true);
+    expect(signOut).toHaveBeenCalledWith({ localOnly: true });
+    expect(backend.cachedPreferences.size).toBe(0);
+  });
+});
+
+describe('SignOutOnThisDevice when the server call fails', () => {
+  it('is done when the local session is gone, and clears what the device kept', async () => {
+    const { backend } = createSampleFamily({ clock });
+    backend.cachedPreferences.set('CHILD:child-1', { theme: 'dark' } as never);
+    await backend.recovery.set('recovering-user');
+    const useCases = createUseCases(backend);
+    // auth-js removes the local session first, then the request to the server fails.
+    vi.spyOn(backend.auth, 'signOut').mockImplementationOnce(async () => {
+      backend.currentUserId = undefined;
+      return fail(appError('REMOTE_ERROR', 'Could not reach the server'));
+    });
+    expect((await useCases.account.signOutOnThisDevice.execute()).success).toBe(true);
+    expect(backend.cachedPreferences.size).toBe(0);
+    expect(await backend.recovery.get()).toBeUndefined();
+  });
+
+  it('keeps the failure when the session is still there, and still clears what the device kept', async () => {
+    const { backend } = createSampleFamily({ clock });
+    backend.cachedPreferences.set('CHILD:child-1', { theme: 'dark' } as never);
+    await backend.recovery.set('recovering-user');
+    const useCases = createUseCases(backend);
+    vi.spyOn(backend.auth, 'signOut').mockResolvedValueOnce(
+      fail(appError('REMOTE_ERROR', 'Could not reach the server')),
+    );
+    expect((await useCases.account.signOutOnThisDevice.execute()).success).toBe(false);
+    expect(backend.cachedPreferences.size).toBe(0);
+    expect(await backend.recovery.get()).toBeUndefined();
+  });
+});
+
+describe('children preferences kept on this device', () => {
+  it('are cleared when the guardian signs out', async () => {
+    const { backend } = createSampleFamily({ clock });
+    backend.cachedPreferences.set('CHILD:child-1', { theme: 'dark' } as never);
+    const useCases = createUseCases(backend);
+    expect((await useCases.account.signOut.execute()).success).toBe(true);
+    expect(backend.cachedPreferences.size).toBe(0);
+  });
+
+  it('are cleared when the family is deleted', async () => {
+    const { backend } = createSampleFamily({ clock });
+    backend.cachedPreferences.set('CHILD:child-1', { theme: 'dark' } as never);
+    const useCases = createUseCases(backend);
+    await useCases.account.deleteFamily.execute({ pin: '1234', confirmation: true });
+    expect(backend.cachedPreferences.size).toBe(0);
   });
 });
 

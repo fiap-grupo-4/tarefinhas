@@ -24,6 +24,7 @@ export function createMemoryStorage(): KeyValueStorage {
 const ACTIVE_CHILDREN_KEY = 'tarefinhas.activeChildren';
 const RECOVERY_USER_KEY = 'tarefinhas.recoveryUserId';
 const PREFERENCES_PREFIX = 'tarefinhas.preferences.';
+const PREFERENCES_KEYS_KEY = 'tarefinhas.preferences-keys';
 
 export class LocalActiveChildStore implements ActiveChildStore {
   constructor(private readonly storage: KeyValueStorage) {}
@@ -84,7 +85,30 @@ export class LocalPreferencesCache implements PreferencesCache {
   }
 
   async write(profile: ProfileRef, preferences: Preferences) {
-    await this.storage.setItem(this.key(profile), JSON.stringify(preferences));
+    const key = this.key(profile);
+    await this.storage.setItem(key, JSON.stringify(preferences));
+    const keys = await this.indexedKeys();
+    if (!keys.includes(key))
+      await this.storage.setItem(PREFERENCES_KEYS_KEY, JSON.stringify([...keys, key]));
+  }
+
+  /** Storage cannot list its keys, so the entries written here are listed under one key of their own. */
+  async clear() {
+    for (const key of await this.indexedKeys()) await this.storage.removeItem(key);
+    await this.storage.removeItem(PREFERENCES_KEYS_KEY);
+  }
+
+  private async indexedKeys(): Promise<string[]> {
+    const raw = await this.storage.getItem(PREFERENCES_KEYS_KEY);
+    if (!raw) return [];
+    try {
+      const keys: unknown = JSON.parse(raw);
+      return Array.isArray(keys)
+        ? keys.filter((key): key is string => typeof key === 'string')
+        : [];
+    } catch {
+      return [];
+    }
   }
 }
 

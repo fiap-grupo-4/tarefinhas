@@ -9,8 +9,10 @@ export type WebButtonProps = (
   | (ButtonProps & { submit?: false })
   | (WithoutPress<ButtonProps> & { submit: true; onPress?: never })
 ) & {
-  /** Shows the action running without disabling, which would drop the focus. */
+  /** Same as `loading`: the action is running. */
   busy?: boolean;
+  /** Waits for another action to finish, without showing itself as the one running. */
+  blocked?: boolean;
 };
 
 export function Button({
@@ -23,24 +25,30 @@ export function Button({
   iconName,
   loading = false,
   busy = false,
+  blocked = false,
   disabled = false,
   testID,
   submit = false,
 }: WebButtonProps) {
+  // Never the `disabled` attribute while something runs: it drops the focus, and a dialog then
+  // loses Escape and its focus trap.
+  const running = loading || busy;
+  const unavailable = running || blocked;
   return (
     <button
       type={submit ? 'submit' : 'button'}
       className={`${styles.button} ${styles[variant]} ${styles[size]}`}
-      onClick={onPress}
-      disabled={disabled || loading}
-      aria-busy={loading || busy || undefined}
-      aria-disabled={busy || undefined}
+      // Preventing the default also stops the form, which Enter in a field submits by this button.
+      onClick={unavailable ? (event) => event.preventDefault() : onPress}
+      disabled={disabled}
+      aria-busy={running || undefined}
+      aria-disabled={unavailable || undefined}
       aria-label={accessibilityLabel}
       aria-description={accessibilityHint}
       data-testid={testID}
     >
-      {loading || busy ? <span aria-hidden="true" className={styles.spinner} /> : null}
-      {!loading && !busy && iconName ? <Icon name={iconName} /> : null}
+      {running ? <span aria-hidden="true" className={styles.spinner} /> : null}
+      {!running && iconName ? <Icon name={iconName} /> : null}
       {label ? <span>{label}</span> : null}
     </button>
   );

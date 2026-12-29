@@ -78,22 +78,22 @@ export class GetConfirmationQueue implements UseCase<
 }
 
 export class ApproveOccurrences implements UseCase<
-  { occurrenceIds: string[] },
+  { occurrenceIds: string[]; idempotencyKey?: string | undefined },
   ApprovalItemResult[]
 > {
   constructor(
     private readonly deps: { confirmations: ConfirmationGateway; keys: IdempotencyKeyFactory },
   ) {}
 
-  async execute(input: { occurrenceIds: string[] }) {
-    const ids = [...new Set(input.occurrenceIds)];
+  /** A retry of the same action passes the key of its first attempt. */
+  async execute(input: { occurrenceIds: string[]; idempotencyKey?: string | undefined }) {
+    // A fixed order: the same selection always sends the same body, so its key matches.
+    const ids = [...new Set(input.occurrenceIds)].sort();
+    const key = input.idempotencyKey ?? this.deps.keys.create();
     if (ids.length === 0) return fail(appError('VALIDATION_ERROR', 'Select at least one task'));
-    if (ids.length > 1) return this.deps.confirmations.approveBatch(ids, this.deps.keys.create());
+    if (ids.length > 1) return this.deps.confirmations.approveBatch(ids, key);
     const occurrenceId = ids[0] as string;
-    const result = await this.deps.confirmations.decide(
-      { occurrenceId, decision: 'APPROVE' },
-      this.deps.keys.create(),
-    );
+    const result = await this.deps.confirmations.decide({ occurrenceId, decision: 'APPROVE' }, key);
     if (result.success) return ok([{ occurrenceId, outcome: 'APPROVED' as const }]);
     return result.error.code === 'OCCURRENCE_ALREADY_APPROVED'
       ? ok([{ occurrenceId, outcome: 'ALREADY_HANDLED' as const, errorCode: result.error.code }])
@@ -102,19 +102,23 @@ export class ApproveOccurrences implements UseCase<
 }
 
 export class ReturnOccurrence implements UseCase<
-  { occurrenceId: string; message: string },
+  { occurrenceId: string; message: string; idempotencyKey?: string | undefined },
   DecisionResult
 > {
   constructor(
     private readonly deps: { confirmations: ConfirmationGateway; keys: IdempotencyKeyFactory },
   ) {}
 
-  async execute(input: { occurrenceId: string; message: string }) {
+  async execute(input: {
+    occurrenceId: string;
+    message: string;
+    idempotencyKey?: string | undefined;
+  }) {
     const message = fromDomain(validateReturnMessage(input.message));
     if (!message.success) return message;
     return this.deps.confirmations.decide(
       { occurrenceId: input.occurrenceId, decision: 'RETURN', message: message.data },
-      this.deps.keys.create(),
+      input.idempotencyKey ?? this.deps.keys.create(),
     );
   }
 }

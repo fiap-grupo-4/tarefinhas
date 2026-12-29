@@ -1,3 +1,4 @@
+export { isUnknownOutcome, useCommandKeys } from './command-key';
 export { KeepOnFailure } from './keep-on-failure';
 export { useFieldErrors } from './use-field-errors';
 export { Brand, BrandMark } from './brand';
@@ -22,6 +23,10 @@ export {
   sessionIdentity,
 } from './session';
 export { default as sharedStyles } from './shared.module.css';
+
 export { useSessionSignal, useToast } from './toast';
+
+export { useRecoverFocus } from './recover-focus';
+
 export { useSimpleMode } from './use-simple-mode';
 export { LeaveGuardProvider, useLeaveGuard, useUnsavedChanges } from './unsaved-changes';

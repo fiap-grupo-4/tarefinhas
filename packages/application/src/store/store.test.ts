@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { fail, ok } from '@app/domain';
+import { appError } from '../shared';
 import { createUseCases, createSampleFamily } from '../testing';
 
 const clock = { now: () => new Date('2030-01-05T09:00:00') };
@@ -100,5 +102,38 @@ describe('Redemptions', () => {
 
     const missing = await useCases.store.cancelRedemption.execute({ redemptionId: 'missing' });
     expect(missing.success ? undefined : missing.error.code).toBe('NOT_FOUND');
+  });
+});
+
+describe('Retrying a redemption command', () => {
+  function recordingGateway(outcomes: string[]) {
+    const keys: string[] = [];
+    const sample = setup();
+    const answer = async (redemptionId: string, key: string) => {
+      keys.push(key);
+      const code = outcomes.shift();
+      return code
+        ? fail(appError(code, 'failed'))
+        : ok({ redemptionId, status: 'DELIVERED' as const, balance: 0 });
+    };
+    sample.backend.redemptionGateway.deliver = answer;
+    sample.backend.redemptionGateway.cancel = answer;
+    return { ...sample, useCases: createUseCases(sample.backend), keys };
+  }
+
+  it('reuses the key while the outcome is unknown', async () => {
+    const { useCases, keys } = recordingGateway(['NETWORK_ERROR', 'IDEMPOTENCY_CONFLICT']);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await useCases.store.deliverRedemption.execute({ redemptionId: 'r1' });
+    }
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  it('uses a new key after a definitive answer and for another redemption', async () => {
+    const { useCases, keys } = recordingGateway(['INVALID_REDEMPTION_TRANSITION', 'NETWORK_ERROR']);
+    await useCases.store.cancelRedemption.execute({ redemptionId: 'r1' });
+    await useCases.store.cancelRedemption.execute({ redemptionId: 'r1' });
+    await useCases.store.cancelRedemption.execute({ redemptionId: 'r2' });
+    expect(new Set(keys).size).toBe(3);
   });
 });

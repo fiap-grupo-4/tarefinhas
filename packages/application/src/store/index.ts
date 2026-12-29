@@ -161,23 +161,59 @@ export class RequestRedemption implements UseCase<
   }
 }
 
+/** Failures that do not tell whether the server ran the command. */
+const UNKNOWN_OUTCOMES = new Set([
+  'NETWORK_ERROR',
+  'REMOTE_ERROR',
+  'INTERNAL_ERROR',
+  'IDEMPOTENCY_CONFLICT',
+]);
+
+/**
+ * Keeps the idempotency key of a command until its outcome is known, so that trying the same
+ * action again cannot run it twice.
+ */
+class RetryableCommand {
+  private readonly pendingKeys = new Map<string, string>();
+
+  constructor(private readonly keys: IdempotencyKeyFactory) {}
+
+  async run<T>(target: string, send: (key: string) => Promise<AppResult<T>>) {
+    const key = this.pendingKeys.get(target) ?? this.keys.create();
+    this.pendingKeys.set(target, key);
+    const result = await send(key);
+    if (result.success || !UNKNOWN_OUTCOMES.has(result.error.code)) this.pendingKeys.delete(target);
+    return result;
+  }
+}
+
 export class DeliverRedemption implements UseCase<{ redemptionId: string }, RedemptionResult> {
+  private readonly command: RetryableCommand;
+
   constructor(
     private readonly deps: { redemptions: RedemptionGateway; keys: IdempotencyKeyFactory },
-  ) {}
+  ) {
+    this.command = new RetryableCommand(deps.keys);
+  }
 
-  execute(input: { redemptionId: string }) {
-    return this.deps.redemptions.deliver(input.redemptionId, this.deps.keys.create());
+  execute({ redemptionId }: { redemptionId: string }) {
+    return this.command.run(redemptionId, (key) =>
+      this.deps.redemptions.deliver(redemptionId, key),
+    );
   }
 }
 
 export class CancelRedemption implements UseCase<{ redemptionId: string }, RedemptionResult> {
+  private readonly command: RetryableCommand;
+
   constructor(
     private readonly deps: { redemptions: RedemptionGateway; keys: IdempotencyKeyFactory },
-  ) {}
+  ) {
+    this.command = new RetryableCommand(deps.keys);
+  }
 
-  execute(input: { redemptionId: string }) {
-    return this.deps.redemptions.cancel(input.redemptionId, this.deps.keys.create());
+  execute({ redemptionId }: { redemptionId: string }) {
+    return this.command.run(redemptionId, (key) => this.deps.redemptions.cancel(redemptionId, key));
   }
 }
 

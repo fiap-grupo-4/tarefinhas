@@ -26,10 +26,15 @@
   outline-offset: var(--focus-offset);
 }
 
-.button:disabled {
+.button:disabled,
+.button[aria-disabled='true']:not([aria-busy]) {
   border-style: dashed;
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.button[aria-busy] {
+  cursor: progress;
 }
 
 .primary {

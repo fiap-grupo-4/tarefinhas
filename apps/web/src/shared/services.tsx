@@ -4,6 +4,7 @@ import type { AppResult, AuthUser } from '@app/application';
 import type { UseCases } from '@app/application/testing';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { createContext, useContext, type ReactNode } from 'react';
+import { LeaveGuardProvider } from './unsaved-changes';
 import { RouteFocus } from './route-focus';
 import { ToastProvider } from './toast';
 
@@ -33,10 +34,12 @@ export function AppProviders({
   return (
     <QueryClientProvider client={queryClient}>
       <ServicesContext.Provider value={services}>
-        <ToastProvider>
-          <RouteFocus />
-          {children}
-        </ToastProvider>
+        <LeaveGuardProvider>
+          <ToastProvider>
+            <RouteFocus />
+            {children}
+          </ToastProvider>
+        </LeaveGuardProvider>
       </ServicesContext.Provider>
     </QueryClientProvider>
   );

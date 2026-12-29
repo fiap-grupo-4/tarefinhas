@@ -50,6 +50,7 @@ describe('GetPreferences', () => {
     const cache: PreferencesCache = {
       read: () => Promise.resolve(cached),
       write: () => Promise.resolve(),
+      clear: () => Promise.resolve(),
     };
     const useCase = new GetPreferences({ preferences: preferencesRepository, cache });
     const result = await useCase.execute({ profile });
@@ -58,6 +59,7 @@ describe('GetPreferences', () => {
     const emptyCache: PreferencesCache = {
       read: () => Promise.resolve(undefined),
       write: () => Promise.resolve(),
+      clear: () => Promise.resolve(),
     };
     // Without a cache, defaults would pass for the saved choices and could overwrite them.
     const fallback = new GetPreferences({ preferences: preferencesRepository, cache: emptyCache });
@@ -71,6 +73,7 @@ describe('GetPreferences', () => {
     const broken: PreferencesCache = {
       read: () => Promise.reject(new Error('storage unavailable')),
       write: () => Promise.reject(new Error('storage full')),
+      clear: () => Promise.resolve(),
     };
     const stored = defaultPreferences({ colorScheme: 'dark' });
     const online: PreferencesRepository = {

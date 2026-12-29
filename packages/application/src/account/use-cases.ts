@@ -1,6 +1,7 @@
 import { isPairingCodeFormat, ok, fail, validateGuardianPin } from '@app/domain';
 import type { ChildRepository } from '../children';
 import { appError, fromDomain, type AppResult, type UseCase } from '../shared';
+import type { PreferencesCache } from '../settings';
 import { resolveActiveChild, storageFailed } from './active-child';
 import type {
   AccountGateway,
@@ -94,13 +95,46 @@ export class SignIn implements UseCase<{ email: string; password: string }, Auth
 
 // Child mode is left alone: it is suspended without a session and applies again on sign-in (RN-07).
 export class SignOut implements UseCase<void, void> {
-  constructor(private readonly deps: { auth: AuthGateway; recovery: RecoverySessionStore }) {}
+  constructor(
+    private readonly deps: {
+      auth: AuthGateway;
+      recovery: RecoverySessionStore;
+      preferences: PreferencesCache;
+    },
+  ) {}
 
   async execute() {
     const signedOut = await this.deps.auth.signOut();
     // A session that is still alive must stay a recovery session.
-    if (signedOut.success) await bestEffort(() => this.deps.recovery.set(undefined));
+    if (signedOut.success) {
+      await bestEffort(() => this.deps.recovery.set(undefined));
+      await bestEffort(() => this.deps.preferences.clear());
+    }
     return signedOut;
+  }
+}
+
+/**
+ * Leaves this device. The local mode still calls the server, to revoke the refresh token, but auth-js
+ * removes the local session first: a failed call can leave the person signed out here. So the device
+ * data is cleared on every path, and the outcome is decided by whether the session is really gone.
+ */
+export class SignOutOnThisDevice implements UseCase<void, void> {
+  constructor(
+    private readonly deps: {
+      auth: AuthGateway;
+      recovery: RecoverySessionStore;
+      preferences: PreferencesCache;
+    },
+  ) {}
+
+  async execute() {
+    const signedOut = await this.deps.auth.signOut({ localOnly: true });
+    await bestEffort(() => this.deps.recovery.set(undefined));
+    await bestEffort(() => this.deps.preferences.clear());
+    if (signedOut.success) return signedOut;
+    const current = await this.deps.auth.currentUser();
+    return current.success && current.data === undefined ? ok(undefined) : signedOut;
   }
 }
 
@@ -356,6 +390,7 @@ export class DeleteFamily implements UseCase<{ pin: string; confirmation: boolea
     private readonly deps: {
       account: AccountGateway;
       auth: AuthGateway;
+      preferences: PreferencesCache;
       families: FamilyGateway;
       activeChild: ActiveChildStore;
       recovery: RecoverySessionStore;
@@ -374,8 +409,10 @@ export class DeleteFamily implements UseCase<{ pin: string; confirmation: boolea
     if (!deleted.success) return deleted;
     if (familyId) await bestEffort(() => this.deps.activeChild.set(familyId, undefined));
     await bestEffort(() => this.deps.recovery.set(undefined));
-    // The account is gone, so this stays a success even if signing out reports a failure. The
-    // local session is dropped without depending on the server.
+    await bestEffort(() => this.deps.preferences.clear());
+    // The family is gone; the guardians' logins (e-mail and password) are not deleted. This stays
+    // a success even if signing out reports a failure: the local session is dropped without
+    // depending on the server.
     await this.deps.auth.signOut({ localOnly: true });
     return deleted;
   }

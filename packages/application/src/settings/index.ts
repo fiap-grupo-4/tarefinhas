@@ -21,6 +21,8 @@ export interface PreferencesRepository {
 export interface PreferencesCache {
   read(profile: ProfileRef): Promise<Preferences | undefined>;
   write(profile: ProfileRef, preferences: Preferences): Promise<void>;
+  /** Forgets every profile kept on this device: called when the account leaves it. */
+  clear(): Promise<void>;
 }
 
 // The cache is a convenience: its failures never change the outcome of a read or a save.

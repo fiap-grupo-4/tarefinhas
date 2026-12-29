@@ -4,7 +4,15 @@ import { t } from '@app/i18n';
 import { Button, Dialog, SideNav, TabBar } from '@app/ui-web';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import { BrandMark, sharedStyles, useFamilyRealtime, useSession, useSignOut } from '@/shared';
+import {
+  BrandMark,
+  sharedStyles,
+  useFamilyRealtime,
+  useLeaveGuard,
+  useSession,
+  useSignOut,
+} from '@/shared';
+import { OwnPreferencesSync } from '@/modules/settings';
 import styles from './family-shell.module.css';
 import {
   activeDestination,
@@ -23,6 +31,7 @@ export function FamilyShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const signOut = useSignOut();
   const session = useSession().data;
+  const guard = useLeaveGuard();
   const [moreOpen, setMoreOpen] = useState(false);
   const familyId = session?.status === 'GUARDIAN' ? session.familyId : undefined;
   useFamilyRealtime(familyId);
@@ -51,13 +60,15 @@ export function FamilyShell({ children }: { children: ReactNode }) {
 
   function open(key: string) {
     setMoreOpen(false);
-    if (key === EXIT) signOut();
-    else if (key === MORE) setMoreOpen(true);
-    else router.push(key);
+    if (key === MORE) setMoreOpen(true);
+    else guard.request(() => (key === EXIT ? signOut() : router.push(key)));
   }
 
   return (
     <div className={styles.shell}>
+      {session?.status === 'GUARDIAN' ? (
+        <OwnPreferencesSync guardianId={session.guardianId} />
+      ) : null}
       <a className={sharedStyles.skip} href="#conteudo">
         {t('common.a11yNav.skipToContent')}
       </a>

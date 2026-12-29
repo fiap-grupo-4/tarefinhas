@@ -1,0 +1,17 @@
+/* A switch sits beside its label and hint: the label and hint on the left, the switch on the right. */
+.switchRow > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  align-items: center;
+}
+
+.switchRow > div > button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.switchRow > div > span,
+.switchRow > div > p {
+  grid-column: 1;
+}

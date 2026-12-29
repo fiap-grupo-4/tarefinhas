@@ -39,7 +39,7 @@ function toEntry(row: MyDayRow): MyDayEntry {
     title: row.title ?? '',
     icon: row.icon ?? 'check',
     period: (row.period ?? 'MORNING') as Period,
-    scheduledTime: row.scheduled_time ?? undefined,
+    scheduledTime: row.scheduled_time?.slice(0, 5) ?? undefined,
   };
   if (row.item_type === 'SCHOOL_EVENT') {
     return {
@@ -84,16 +84,20 @@ export class SupabaseMyDayQuery implements MyDayQuery {
 export class SupabaseWeeklyPanelQuery implements WeeklyPanelQuery {
   constructor(private readonly supabase: DbClient) {}
 
+  // my_day leaves out the alternatives the child did not choose, and keeps every past day and archived task.
   async occurrences(childId: string, from: string, to: string) {
     const { data, error } = await this.supabase
-      .from('occurrence')
+      .from('my_day')
       .select('day, status')
+      .eq('item_type', 'OCCURRENCE')
       .eq('child_id', childId)
       .gte('day', from)
       .lte('day', to);
     if (error) return fail(remoteError(error));
     return ok(
-      (data ?? []).map((row) => ({ day: row.day, status: row.status as OccurrenceStatus })),
+      (data ?? []).flatMap((row) =>
+        row.day ? [{ day: row.day, status: (row.status ?? 'PENDING') as OccurrenceStatus }] : [],
+      ),
     );
   }
 }

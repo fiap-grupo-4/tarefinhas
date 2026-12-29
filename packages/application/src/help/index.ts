@@ -51,14 +51,21 @@ export class RequestHelp implements UseCase<
 
 /** A caller that retries the same answer passes the same `idempotencyKey` again. */
 export class AnswerHelpRequest implements UseCase<
-  { helpRequestId: string; answer: HelpAnswer; idempotencyKey?: string },
+  { helpRequestId: string; answer: HelpAnswer; idempotencyKey?: string | undefined },
   { helpRequestId: string; status: HelpRequestStatus }
 > {
   constructor(private readonly deps: { help: HelpGateway; keys: IdempotencyKeyFactory }) {}
 
-  execute(input: { helpRequestId: string; answer: HelpAnswer; idempotencyKey?: string }) {
-    const key = input.idempotencyKey ?? this.deps.keys.create();
-    return this.deps.help.answer(input.helpRequestId, input.answer, key);
+  execute(input: {
+    helpRequestId: string;
+    answer: HelpAnswer;
+    idempotencyKey?: string | undefined;
+  }) {
+    return this.deps.help.answer(
+      input.helpRequestId,
+      input.answer,
+      input.idempotencyKey ?? this.deps.keys.create(),
+    );
   }
 }
 

@@ -1,0 +1,265 @@
+.layout {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.weekNav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.weekLabel {
+  min-width: 8rem;
+  font-weight: var(--font-weight-bold);
+  text-align: center;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-3);
+}
+
+.tableRegion {
+  position: relative;
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.table {
+  width: 100%;
+  min-width: 20rem;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-1);
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.table tbody th {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.dayHeader {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: var(--space-1) var(--space-2);
+  white-space: nowrap;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-default);
+  text-decoration: none;
+  font-weight: var(--font-weight-semibold);
+}
+
+.dayHeader[aria-current='date'] {
+  background: var(--color-text-default);
+  color: var(--color-surface-page);
+}
+
+.dayHeader:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.future {
+  color: var(--color-text-muted);
+}
+
+.eventList,
+.helpList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.helpActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+@media (min-width: 80rem) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    align-items: start;
+  }
+}
+
+.childHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.childHeader h2 {
+  margin: 0;
+}
+
+.helpBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.primaryLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-button);
+  white-space: nowrap;
+  background: var(--color-action-primary);
+  color: var(--color-action-onPrimary);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.primaryLink:focus-visible,
+.chip:focus-visible,
+.iconLink:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.total {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  min-height: 7rem;
+}
+
+.totalValue {
+  font-size: var(--font-size-display);
+  font-weight: var(--font-weight-black);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.totalLabel {
+  font-weight: var(--font-weight-semibold);
+}
+
+.totalAction {
+  margin-top: auto;
+}
+
+.iconTile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-pastel-sky);
+}
+
+.helpText {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.helpText p {
+  margin: 0;
+}
+
+.dayNav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.iconLink {
+  display: inline-grid;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  border: var(--border-width) solid var(--color-border-default);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-default);
+}
+
+.chip {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--color-border-default);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-card);
+  color: var(--color-text-default);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--color-text-default);
+  background: var(--color-text-default);
+  color: var(--color-surface-card);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.period {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.occurrenceList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.occurrenceRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.occurrenceText {
+  display: flex;
+  flex: 1 1 10rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dayLabel {
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+}

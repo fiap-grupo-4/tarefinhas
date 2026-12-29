@@ -11,13 +11,16 @@ import {
   describeTaskVersionContract,
   describeSchoolEventRepositoryContract,
   describeTaskRepositoryContract,
+  describeWeeklyPanelContract,
 } from '@app/application/testing/contracts';
 import { beforeAll, describe, expect, it } from 'vitest';
+import type { Points } from '@app/domain';
 import { SupabaseFamilyGateway } from './account';
 import { SupabaseDigestScheduleRepository } from './alerts';
 import { createApiClient } from './api-client';
 import { SupabaseChildRepository } from './children';
 import { HybridHelpGateway } from './help';
+import { SupabaseWeeklyPanelQuery } from './dashboard';
 import { SupabasePreferencesRepository } from './settings';
 import { SupabaseRewardRepository } from './store';
 import { SupabaseSchoolEventRepository } from './school-calendar';
@@ -231,3 +234,92 @@ describeTaskAtomicityContract('SupabaseTaskRepository', async () => ({
   repository: new SupabaseTaskRepository(fixture.supabase),
   ...(await context()),
 }));
+
+describeWeeklyPanelContract('SupabaseWeeklyPanelQuery', async () => {
+  const admin = adminClient();
+  const childId = fixture.childIds[0] as string;
+  // A day of its own: nothing else of the seed is pending on it.
+  const day = '2041-05-12';
+  const randomId = () =>
+    (globalThis as unknown as { crypto: { randomUUID(): string } }).crypto.randomUUID();
+  const groupId = randomId();
+  const alternatives = [randomId(), randomId()] as const;
+  const tasks = new SupabaseTaskRepository(fixture.supabase);
+
+  // Rows of an earlier run on this day would be counted again, so the day is cleared first.
+  for (const table of ['daily_choice', 'occurrence', 'school_event'] as const) {
+    const cleared = await admin.from(table).delete().eq('child_id', childId).eq('day', day);
+    if (cleared.error) throw new Error(cleared.error.message);
+  }
+  for (const taskId of alternatives) {
+    const saved = await tasks.save(
+      {
+        id: taskId,
+        familyId: fixture.familyId,
+        categoryId: fixture.categoryId,
+        title: 'Alternativa do painel',
+        icon: 'gift',
+        recurrence: { type: 'DAILY' },
+        period: 'NIGHT',
+        confirmationLevel: 'TRUST',
+        points: 5 as Points,
+        freeOrder: false,
+        archived: false,
+        supportLevel: 'FULL',
+      },
+      [childId],
+    );
+    expect(saved.success).toBe(true);
+  }
+  const created = await new SupabaseChoiceGroupRepository(fixture.supabase).create({
+    id: groupId,
+    familyId: fixture.familyId,
+    title: 'Escolha do painel',
+    taskIds: [...alternatives],
+  });
+  expect(created.success).toBe(true);
+  for (const taskId of alternatives) {
+    const occurrence = await admin.from('occurrence').upsert(
+      {
+        family_id: fixture.familyId,
+        task_id: taskId,
+        child_id: childId,
+        day,
+        points_snapshot: 5,
+        title_snapshot: 'Alternativa do painel',
+        status: 'PENDING',
+      },
+      { onConflict: 'task_id,child_id,day' },
+    );
+    if (occurrence.error) throw new Error(occurrence.error.message);
+  }
+  // A school event is not an occurrence and must not be counted as one.
+  const event = await admin.from('school_event').insert({
+    family_id: fixture.familyId,
+    child_id: childId,
+    type: 'EVENT',
+    title: 'Evento do painel',
+    day,
+  });
+  if (event.error) throw new Error(event.error.message);
+
+  return {
+    panel: new SupabaseWeeklyPanelQuery(fixture.supabase),
+    childId,
+    day,
+    pendingBeforeChoice: alternatives.length,
+    chooseFirst: async () => {
+      const chosen = await admin.from('daily_choice').upsert(
+        {
+          family_id: fixture.familyId,
+          choice_group_id: groupId,
+          child_id: childId,
+          day,
+          chosen_task_id: alternatives[0],
+        },
+        { onConflict: 'choice_group_id,child_id,day' },
+      );
+      if (chosen.error) throw new Error(chosen.error.message);
+    },
+  };
+});

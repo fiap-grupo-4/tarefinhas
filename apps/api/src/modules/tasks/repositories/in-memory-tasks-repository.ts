@@ -43,8 +43,10 @@ export class InMemoryTasksRepository implements TasksRepository {
     this.occurrences.set(id, { ...current, ...rest });
   }
 
-  async findTask(taskId: string) {
-    return this.tasks.get(taskId);
+  async findTask(taskId: string, options?: { familyId?: string }) {
+    const aggregate = this.tasks.get(taskId);
+    if (options?.familyId && aggregate?.task.familyId !== options.familyId) return undefined;
+    return aggregate;
   }
 
   async listTaskOccurrences(taskId: string, fromDay: string): Promise<Occurrence[]> {
@@ -100,8 +102,14 @@ export class InMemoryTasksRepository implements TasksRepository {
   }
 
   async deleteOccurrences(ids: string[]) {
-    for (const id of ids)
-      if (this.occurrences.get(id)?.status === 'PENDING') this.occurrences.delete(id);
+    const deleted: string[] = [];
+    for (const id of ids) {
+      const occurrence = this.occurrences.get(id);
+      if (occurrence?.status !== 'PENDING' || occurrence.helpRequested) continue;
+      this.occurrences.delete(id);
+      deleted.push(id);
+    }
+    return deleted;
   }
 
   async findChoiceGroup(id: string) {

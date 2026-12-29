@@ -75,7 +75,8 @@ export function Dialog({
     <div
       className={styles.scrim}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
+        // The second press of a double click on the button that opened the dialog lands here.
+        if (event.target === event.currentTarget && event.detail < 2) {
           onClose();
         }
       }}

@@ -42,6 +42,9 @@ export interface StepperProps extends FieldProps {
   max?: number;
   step?: number;
   onValueChange: (value: number) => void;
+  /** Accessible names of the two buttons; the defaults are English. */
+  increaseLabel?: string;
+  decreaseLabel?: string;
 }
 
 export interface TimeFieldProps extends FieldProps {

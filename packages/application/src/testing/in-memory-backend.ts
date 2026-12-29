@@ -661,7 +661,7 @@ export class InMemoryBackend {
       const existing = [...this.occurrences.values()].filter(
         (occurrence) => occurrence.taskId === taskId && occurrence.day >= today,
       );
-      const changes = applyTaskChangeToOccurrences(entry.task, existing, today);
+      const changes = applyTaskChangeToOccurrences(entry.task, existing, today, entry.childIds);
       for (const occurrence of changes.update) this.occurrences.set(occurrence.id, occurrence);
       for (const id of changes.remove) this.occurrences.delete(id);
       const window = generationWindow(today);

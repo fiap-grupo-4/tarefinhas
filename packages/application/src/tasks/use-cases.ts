@@ -35,6 +35,8 @@ import type {
 export type TaskInput = Omit<Task, 'id' | 'familyId' | 'archived' | 'supportLevel'> & {
   /** Defaults to FULL on creation. */
   supportLevel?: SupportLevel | undefined;
+  /** Chosen by the caller, so a retried create reuses the id instead of making a second task. */
+  id?: string | undefined;
 };
 
 export interface SavedTask {
@@ -72,13 +74,19 @@ export class CreateTask implements UseCase<
     },
   ) {}
 
-  async execute(input: { familyId: string; task: TaskInput; childIds: string[] }) {
+  async execute(input: {
+    familyId: string;
+    task: TaskInput;
+    childIds: string[];
+    signal?: CancelSignal | undefined;
+  }) {
     const children = requireChildren(input.childIds);
     if (!children.success) return children;
+    if (input.signal?.aborted) return CANCELLED();
     const task = fromDomain(
       createTask({
         ...input.task,
-        id: this.deps.ids.next(),
+        id: input.task.id ?? this.deps.ids.next(),
         familyId: input.familyId,
         archived: false,
       }),
@@ -96,7 +104,18 @@ export interface UpdateTaskInput {
   expectedUpdatedAt: string;
   changes: Partial<TaskInput>;
   childIds?: string[];
+  /** Aborted before the save: the save is not sent. Once sent, an abort does not undo it. */
+  signal?: CancelSignal | undefined;
 }
+
+/** Any abort signal fits: the application layer does not depend on the DOM types. */
+export interface CancelSignal {
+  readonly aborted: boolean;
+}
+
+// The caller left: the save it asked for must not be sent after the read answers.
+const CANCELLED = () =>
+  fail(appError('CANCELLED', 'The command was cancelled before it was saved'));
 
 export class UpdateTask implements UseCase<UpdateTaskInput, SavedTask> {
   constructor(
@@ -113,6 +132,7 @@ export class UpdateTask implements UseCase<UpdateTaskInput, SavedTask> {
     if (!children.success) return children;
     const task = fromDomain(updateTask(current.task, input.changes));
     if (!task.success) return task;
+    if (input.signal?.aborted) return CANCELLED();
     const saved = await this.deps.tasks.save(task.data, childIds, input.expectedUpdatedAt);
     if (!saved.success) return saved;
     return syncAfterSave(this.deps.commands, task.data, saved.data);
@@ -124,8 +144,10 @@ export class ArchiveTask implements UseCase<{ taskId: string }, SavedTask> {
     private readonly deps: { tasks: TaskRepository; commands: OccurrenceCommandGateway },
   ) {}
 
-  async execute(input: { taskId: string }) {
+  async execute(input: { taskId: string; signal?: CancelSignal | undefined }) {
     const found = await this.deps.tasks.get(input.taskId);
+    // A read that answers after the caller gave up, or fails, ends as a cancel: nothing was sent.
+    if (input.signal?.aborted) return CANCELLED();
     if (!found.success) return found;
     if (!found.data) return fail(appError('NOT_FOUND', 'Task not found'));
     const archived = archiveTask(found.data.task);

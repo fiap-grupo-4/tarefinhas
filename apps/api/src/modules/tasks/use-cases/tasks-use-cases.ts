@@ -222,27 +222,37 @@ export function createTasksUseCases(deps: TasksUseCaseDeps) {
       taskId: string,
     ): Promise<Result<{ created: number; updated: number; removed: number }, DomainError>> {
       return deps.uow.transaction(async ({ tasks }) => {
-        const aggregate = await tasks.findTask(taskId);
-        if (!aggregate || aggregate.task.familyId !== guardian.familyId) {
+        // The task row is locked before anything is read: two syncs of one task run one after the
+        // other, and a sync that waited for an archive reads the archived task, not the old one.
+        const aggregate = await tasks.findTask(taskId, {
+          familyId: guardian.familyId,
+          forNoKeyUpdate: true,
+        });
+        if (!aggregate) {
           return fail(new DomainError('NOT_FOUND', 'Task not found'));
         }
         const today = await familyToday(tasks, guardian.familyId);
         const existing = await tasks.listTaskOccurrences(taskId, today);
-        const changes = applyTaskChangeToOccurrences(aggregate.task, existing, today);
+        const changes = applyTaskChangeToOccurrences(
+          aggregate.task,
+          existing,
+          today,
+          aggregate.childIds,
+        );
         await tasks.updateOccurrenceSnapshots(changes.update);
-        await tasks.deleteOccurrences(changes.remove);
+        const deleted = await tasks.deleteOccurrences(changes.remove);
 
         const window = generationWindow(today);
         const planned = planOccurrences({
           tasks: [aggregate.task],
           assignments: aggregate.childIds.map((childId) => ({ taskId, childId })),
           archivedChildIds: new Set(aggregate.archivedChildIds),
-          existing: existing.filter((occurrence) => !changes.remove.includes(occurrence.id)),
+          existing: existing.filter((occurrence) => !deleted.includes(occurrence.id)),
           from: window.from,
           to: window.to,
         });
         const created = await tasks.insertOccurrences(guardian.familyId, planned);
-        return ok({ created, updated: changes.update.length, removed: changes.remove.length });
+        return ok({ created, updated: changes.update.length, removed: deleted.length });
       });
     },
 

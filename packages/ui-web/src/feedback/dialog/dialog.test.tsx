@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { describe, expect, it, vi } from 'vitest';
@@ -28,6 +28,19 @@ describe('Dialog', () => {
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(dialog.getAttribute('aria-labelledby')).toBeTruthy();
     expect(dialog.getAttribute('aria-describedby')).toBeTruthy();
+  });
+
+  it('stays open when the second press of a double click lands on the scrim', () => {
+    const onClose = vi.fn();
+    render(<Dialog open title="Remove task" closeLabel="Close" onClose={onClose} />);
+    const scrim = screen.getByRole('dialog').parentElement as HTMLElement;
+
+    // A double click on the button that opened the dialog presses the scrim with detail 2.
+    fireEvent.mouseDown(scrim, { detail: 2 });
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(scrim, { detail: 1 });
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('closes on Escape', async () => {

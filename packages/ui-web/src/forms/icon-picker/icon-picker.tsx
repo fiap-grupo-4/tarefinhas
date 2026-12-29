@@ -71,6 +71,7 @@ export function IconPicker({
                 }}
                 disabled={disabled}
                 aria-checked={selected}
+                aria-invalid={error ? true : undefined}
                 aria-label={optionLabels[iconName] ?? iconName}
                 tabIndex={selected || (!options.includes(value!) && index === 0) ? 0 : -1}
               >

@@ -16,6 +16,8 @@ export function Stepper({
   required = false,
   accessibilityHint,
   testID,
+  increaseLabel = `Increase ${label}`,
+  decreaseLabel = `Decrease ${label}`,
 }: StepperProps) {
   const canDecrease = !disabled && value - step >= min;
   const canIncrease = !disabled && value + step <= max;
@@ -35,7 +37,7 @@ export function Stepper({
             className={styles.button}
             onClick={() => onValueChange(value - step)}
             disabled={!canDecrease}
-            aria-label={`Decrease ${label}`}
+            aria-label={decreaseLabel}
           >
             <Icon name="minus" />
           </button>
@@ -47,7 +49,7 @@ export function Stepper({
             className={styles.button}
             onClick={() => onValueChange(value + step)}
             disabled={!canIncrease}
-            aria-label={`Increase ${label}`}
+            aria-label={increaseLabel}
             aria-description={accessibilityHint}
           >
             <Icon name="plus" />

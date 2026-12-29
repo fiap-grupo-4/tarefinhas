@@ -44,4 +44,19 @@ describe('Stepper', () => {
     await user.press(screen.getByLabelText('Decrease Points'));
     expect(onValueChange).not.toHaveBeenCalled();
   });
+
+  it('takes the increase and decrease names from the caller', async () => {
+    await render(
+      <Stepper
+        label="Pontos"
+        value={5}
+        onValueChange={() => {}}
+        increaseLabel="Aumentar pontos"
+        decreaseLabel="Diminuir pontos"
+      />,
+      { wrapper: Wrapper },
+    );
+    expect(screen.getByLabelText('Aumentar pontos')).toBeTruthy();
+    expect(screen.getByLabelText('Diminuir pontos')).toBeTruthy();
+  });
 });

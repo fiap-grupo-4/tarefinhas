@@ -380,6 +380,79 @@ describe('Task occurrence sync (RN-12 to RN-14)', () => {
     );
   });
 
+  it('removes pending occurrences the task no longer produces after a recurrence or child change', async () => {
+    await setup((ctx) => {
+      seedTask(ctx);
+      seedOccurrence(ctx, {
+        id: '0a000000-0000-4000-8000-0000000000d1',
+        day: '2026-12-17',
+        childId: ids.childA,
+      });
+      seedOccurrence(ctx, {
+        id: '0a000000-0000-4000-8000-0000000000d2',
+        day: '2026-12-18',
+        childId: ids.childB,
+      });
+    });
+    const task = context.repositories.tasks.tasks.get(ids.task);
+    if (!task) throw new Error('The sample task is missing');
+    context.repositories.tasks.tasks.set(ids.task, {
+      ...task,
+      task: { ...task.task, recurrence: { type: 'ONCE', date: '2026-12-30' } },
+    });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/tasks/${ids.task}/sync-occurrences`,
+      headers: auth.guardianA,
+    });
+
+    expect(response.json()).toMatchObject({ removed: 2 });
+    expect(context.repositories.tasks.occurrences.has('0a000000-0000-4000-8000-0000000000d1')).toBe(
+      false,
+    );
+    expect(context.repositories.tasks.occurrences.has('0a000000-0000-4000-8000-0000000000d2')).toBe(
+      false,
+    );
+  });
+
+  it('keeps a pending occurrence a child asked help for, and counts only what it removed', async () => {
+    await setup((ctx) => {
+      seedTask(ctx);
+      seedOccurrence(ctx, {
+        id: '0a000000-0000-4000-8000-0000000000e1',
+        day: '2026-12-17',
+        childId: ids.childA,
+        helpRequested: true,
+      });
+      seedOccurrence(ctx, {
+        id: '0a000000-0000-4000-8000-0000000000e2',
+        day: '2026-12-18',
+        childId: ids.childB,
+      });
+    });
+    const task = context.repositories.tasks.tasks.get(ids.task);
+    if (!task) throw new Error('The sample task is missing');
+    context.repositories.tasks.tasks.set(ids.task, {
+      ...task,
+      task: { ...task.task, recurrence: { type: 'ONCE', date: '2026-12-30' } },
+    });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/tasks/${ids.task}/sync-occurrences`,
+      headers: auth.guardianA,
+    });
+
+    expect(response.json()).toMatchObject({ removed: 1 });
+    expect(context.repositories.tasks.occurrences.has('0a000000-0000-4000-8000-0000000000e1')).toBe(
+      true,
+    );
+    expect(context.repositories.tasks.occurrences.has('0a000000-0000-4000-8000-0000000000e2')).toBe(
+      false,
+    );
+  });
+
   it('is restricted to the task family', async () => {
     await setup((ctx) => seedTask(ctx));
     const response = await app.inject({

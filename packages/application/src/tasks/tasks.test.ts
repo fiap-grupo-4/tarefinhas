@@ -53,6 +53,41 @@ describe('CreateTask, UpdateTask and ArchiveTask', () => {
     expect(occurrences.length).toBeGreaterThan(0);
   });
 
+  it('does not report a retried create as saved when the stored task differs', async () => {
+    const { useCases, familyId, children, backend } = setup();
+    const draftId = '0a000000-0000-4000-8000-0000000000e1';
+    const first = await useCases.tasks.createTask.execute({
+      familyId,
+      task: taskInput({ id: draftId, title: 'Ler' }),
+      childIds: [children.lia],
+    });
+    expect(first.success).toBe(true);
+
+    const retry = await useCases.tasks.createTask.execute({
+      familyId,
+      task: taskInput({ id: draftId, title: 'Ler um conto' }),
+      childIds: [children.lia],
+    });
+
+    expect(retry).toMatchObject({ success: false, error: { code: 'CONFLICT' } });
+    expect(backend.tasks.get(draftId)?.task.title).toBe('Ler');
+  });
+
+  it('does not save a task whose command was cancelled before it was sent', async () => {
+    const { useCases, familyId, children, backend } = setup();
+    const before = backend.tasks.size;
+
+    const result = await useCases.tasks.createTask.execute({
+      familyId,
+      task: taskInput({ title: 'Ler' }),
+      childIds: [children.lia],
+      signal: { aborted: true },
+    });
+
+    expect(result).toMatchObject({ success: false, error: { code: 'CANCELLED' } });
+    expect(backend.tasks.size).toBe(before);
+  });
+
   it('updates future pending occurrences but keeps started ones', async () => {
     const { useCases, tasks, children, backend } = setup();
     const taskId = tasks.brushTeeth;

@@ -3,7 +3,7 @@ export { KeepOnFailure } from './keep-on-failure';
 export { useFieldErrors } from './use-field-errors';
 export { Brand, BrandMark } from './brand';
 export { errorMessage } from './errors';
-export { focusHeading, focusIfNotTaken } from './focus-heading';
+export { focusHeading, focusIfNotTaken, isFocusLost } from './focus-heading';
 export { Form } from './form';
 export { ComingSoon, Page, StandalonePage } from './page';
 export { useAppMutation, useAppQuery, useSecretMutation } from './query';
@@ -23,7 +23,10 @@ export {
   sessionIdentity,
 } from './session';
 export { default as sharedStyles } from './shared.module.css';
-export { useToast } from './toast';
+
+export { useSessionSignal, useToast } from './toast';
+
 export { useRecoverFocus } from './recover-focus';
+
 export { useSimpleMode } from './use-simple-mode';
 export { LeaveGuardProvider, useLeaveGuard, useUnsavedChanges } from './unsaved-changes';

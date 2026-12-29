@@ -19,6 +19,8 @@ export function Stepper({
   required = false,
   accessibilityHint,
   testID,
+  increaseLabel = `Increase ${label}`,
+  decreaseLabel = `Decrease ${label}`,
 }: StepperProps) {
   const theme = useUiTheme();
   const styles = createStepperStyles(theme);
@@ -32,7 +34,7 @@ export function Stepper({
           onPress={() => onValueChange(value - step)}
           disabled={!canDecrease}
           accessibilityRole="button"
-          accessibilityLabel={`Decrease ${label}`}
+          accessibilityLabel={decreaseLabel}
           accessibilityState={{ disabled: !canDecrease }}
           style={({ pressed }) => [
             styles.button,
@@ -52,7 +54,7 @@ export function Stepper({
           onPress={() => onValueChange(value + step)}
           disabled={!canIncrease}
           accessibilityRole="button"
-          accessibilityLabel={`Increase ${label}`}
+          accessibilityLabel={increaseLabel}
           accessibilityHint={accessibilityHint}
           accessibilityState={{ disabled: !canIncrease }}
           style={({ pressed }) => [

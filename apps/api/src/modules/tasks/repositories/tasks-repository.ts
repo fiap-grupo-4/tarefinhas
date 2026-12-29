@@ -62,13 +62,17 @@ export interface TasksRepository {
   ): Promise<OccurrenceRecord | undefined>;
   listChildDayOccurrences(childId: string, day: string): Promise<OccurrenceRecord[]>;
   updateOccurrence(id: string, patch: OccurrencePatch): Promise<void>;
-  findTask(taskId: string): Promise<TaskAggregate | undefined>;
+  findTask(
+    taskId: string,
+    options?: { familyId?: string; forNoKeyUpdate?: boolean },
+  ): Promise<TaskAggregate | undefined>;
   listTaskOccurrences(taskId: string, fromDay: string): Promise<Occurrence[]>;
   insertOccurrences(familyId: string, occurrences: PlannedOccurrence[]): Promise<number>;
   updateOccurrenceSnapshots(
     occurrences: Pick<Occurrence, 'id' | 'titleSnapshot' | 'pointsSnapshot'>[],
   ): Promise<void>;
-  deleteOccurrences(ids: string[]): Promise<void>;
+  /** Removes the pending occurrences that no open help request holds; returns the ids removed. */
+  deleteOccurrences(ids: string[]): Promise<string[]>;
   findChoiceGroup(id: string): Promise<ChoiceGroup | undefined>;
   findDailyChoice(groupId: string, childId: string, day: string): Promise<DailyChoice | undefined>;
   saveDailyChoice(choice: DailyChoice & { familyId: string }): Promise<void>;
@@ -134,7 +138,8 @@ export function createTasksRepository(db: DbExecutor): TasksRepository {
 
     async findOccurrence(id, options) {
       let query = occurrenceQuery(db).where('o.id', '=', id);
-      if (options?.forUpdate) query = query.forUpdate();
+      // Only the occurrence row: the task and category joined here are not locked by a child action.
+      if (options?.forUpdate) query = query.forUpdate('o');
       const row = await query.executeTakeFirst();
       return row ? toRecord(row) : undefined;
     },
@@ -164,12 +169,13 @@ export function createTasksRepository(db: DbExecutor): TasksRepository {
         .execute();
     },
 
-    async findTask(taskId) {
-      const task = await db
-        .selectFrom('task')
-        .selectAll()
-        .where('id', '=', taskId)
-        .executeTakeFirst();
+    async findTask(taskId, options) {
+      let query = db.selectFrom('task').selectAll().where('id', '=', taskId);
+      if (options?.familyId) query = query.where('familyId', '=', options.familyId);
+      // FOR NO KEY UPDATE conflicts with save_task and archive (their updates), so they still wait
+      // for a sync, but it does not conflict with the foreign-key checks of occurrence inserts.
+      if (options?.forNoKeyUpdate) query = query.forNoKeyUpdate();
+      const task = await query.executeTakeFirst();
       if (!task) return undefined;
       const [steps, assignments] = await Promise.all([
         db
@@ -282,12 +288,47 @@ export function createTasksRepository(db: DbExecutor): TasksRepository {
     },
 
     async deleteOccurrences(ids) {
-      if (ids.length === 0) return;
-      await db
-        .deleteFrom('occurrence')
+      if (ids.length === 0) return [];
+      // The lock is the one requestHelp and startOccurrence take on the occurrence. Once it is held,
+      // a child cannot start it or open a help request, so the status and the help check below are
+      // the current ones. Ids are locked in order so two syncs cannot deadlock.
+      const locked = await db
+        .selectFrom('occurrence')
+        .select(['id', 'status', 'taskId', 'childId', 'day'])
         .where('id', 'in', ids)
-        .where('status', '=', 'PENDING')
+        .orderBy('id')
+        .forUpdate()
         .execute();
+      const pending = locked.filter((occurrence) => occurrence.status === 'PENDING');
+      if (pending.length === 0) return [];
+      const withHelp = await db
+        .selectFrom('helpRequest')
+        .select('occurrenceId')
+        .where(
+          'occurrenceId',
+          'in',
+          pending.map((occurrence) => occurrence.id),
+        )
+        .where('status', 'in', ['OPEN', 'ON_THE_WAY'])
+        .execute();
+      const helpIds = new Set(withHelp.map((request) => request.occurrenceId));
+      const removableIds = pending
+        .map((occurrence) => occurrence.id)
+        .filter((id) => !helpIds.has(id));
+      if (removableIds.length === 0) return [];
+      // Frees the choice made for a removed occurrence, for its child and its day only.
+      await sql`delete from daily_choice dc using occurrence o join task t on t.id = o.task_id
+        where o.id = any(${removableIds}::uuid[])
+        and dc.choice_group_id = t.choice_group_id
+        and dc.child_id = o.child_id and dc.day = o.day
+        and dc.chosen_task_id = o.task_id`.execute(db);
+      const deleted = await db
+        .deleteFrom('occurrence')
+        .where('id', 'in', removableIds)
+        .where('status', '=', 'PENDING')
+        .returning('id')
+        .execute();
+      return deleted.map((row) => row.id);
     },
 
     async findChoiceGroup(id) {
